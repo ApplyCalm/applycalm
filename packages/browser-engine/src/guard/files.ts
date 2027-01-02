@@ -11,7 +11,9 @@ import { asksForFile, onlyAsksForFile } from "./takes-file.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 // Words that ask for a file by themselves.
-const TAKES = setOf("upload attach browse ارفاق ارفق ارفقي رفع ارفع ارفعي تصفح تصفحي استعراض");
+export const TAKES = setOf(
+  "upload attach browse ارفاق ارفق ارفقي رفع ارفع ارفعي تصفح تصفحي استعراض",
+);
 // Words that may ask for anything, so one asks for a file only beside a word for a file.
 const PICKS = setOf(
   "choose select add drop drag pick insert اختر اختاري اختيار حدد حددي تحديد اضف اضيفي اضافه اسحب اسحبي سحب اسحبه",

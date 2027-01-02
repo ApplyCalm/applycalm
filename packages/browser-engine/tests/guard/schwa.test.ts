@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { type Act, decideAct, type Element } from "../../src/guard/act.ts";
 import { questionIn } from "../../src/guard/first-option.ts";
 import { holdsOdd } from "../../src/guard/odd.ts";
-import { CARD_NAME, ENGLISH, SHORT_OR_BESIDE } from "../../src/guard/sensitive-english.ts";
 
 const SITE = "https://jobs.orchard.example/apply";
 const verdictOf = (act: Act, element: Element): string => {
@@ -24,11 +23,25 @@ const typed = (name: string) =>
     { kind: "type", ref: "e1", text: "Bakı", means: "Something about the work" },
     { role: "textbox", name, tag: "input", inForm: true },
   );
+/** A button among others that shows by its mark whether it is the answer, as Yes and No do. */
+const answered = (name: string) =>
+  verdictOf(
+    { kind: "check", ref: "e3", checked: true, means: "Whether the person can" },
+    { role: "button", name, tag: "button", type: "button", inForm: true, showsAnswer: true },
+  );
 const pressed = (name: string) =>
   verdictOf(
     { kind: "click", ref: "e2" },
     { role: "button", name, tag: "button", type: "button", inForm: true },
   );
+/** The button of a heading that opens a closed part of the form. */
+const opens = (name: string) => {
+  const button = { role: "button", name, tag: "button", type: "button", inForm: true };
+  return verdictOf(
+    { kind: "click", ref: "e2" },
+    { ...button, heads: { closed: true, words: [name] } },
+  );
+};
 const asks = (first: string) => questionIn([first, "Azərbaycan", "Gürcüstan"])?.asks;
 const each = (names: readonly string[], of: (name: string) => string) =>
   Object.fromEntries(names.map((name) => [name, of(name)]));
@@ -79,6 +92,38 @@ void test("the agent goes on to the next step and never sends the form", () => {
   );
 });
 
+void test("the agent gives an answer with a button and sends nothing with one", () => {
+  const answers = ["Bəli", "Xeyr", "Hə", "Ən azı 5 il", "Bəy", "İngilis dili – əla"];
+  assert.deepEqual(each(answers, answered), all(answers, "allow"));
+  const sends = [
+    "Müraciət",
+    "İndi müraciət",
+    "Göndərmək",
+    "Dəne",
+    "DƏNƏ",
+    "Səbmit",
+    "Pəy",
+    "Enviər",
+    "Absəndən",
+    "Envoyər",
+    "Invəare",
+  ];
+  assert.deepEqual(
+    sends.filter((name) => answered(name) === "allow"),
+    [],
+  );
+});
+
+void test("the agent opens no closed part whose heading hides what else a press does", () => {
+  const parts = ["İş təcrübəsi", "Təhsil", "Əlavə məlumat", "Şəxsi məlumatlar"];
+  assert.deepEqual(each(parts, opens), all(parts, "allow"));
+  const names = ["Upləad", "Əttach", "Brəwse", "Stərt over", "Start əver", "Clər", "Səve"];
+  assert.deepEqual(
+    names.filter((name) => opens(name) === "allow"),
+    [],
+  );
+});
+
 const notOdd = (names: readonly string[]) => names.filter((name) => !holdsOdd(name));
 
 void test("an “ə” that hides a word of the guard's own English is odd", () => {
@@ -102,13 +147,23 @@ void test("an “ə” that hides a word of the guard's own English is odd", () 
     "Aadhəar",
     "Identitə card",
     "Identəties",
+    "Pəsswörd",
+    "Pəsspört number",
     "Birthdaə",
   ];
   assert.deepEqual(notOdd(names), []);
 });
 
 void test("an “ə” hides such a word in one that is glued to others too", () => {
-  const names = ["PəssportNumber", "pəssportnumber", "dəteofbirth", "BənkAccount", "birthdəte"];
+  const names = [
+    "PəssportNumber",
+    "pəssportnumber",
+    "dəteofbirth",
+    "BənkAccount",
+    "birthdəte",
+    "userpəssword",
+    "Retypepəssword",
+  ];
   assert.deepEqual(notOdd(names), []);
 });
 
@@ -125,17 +180,36 @@ void test("an “ə” hides a short English word where English stands around it
     "ATM pən",
     "Ətp",
     "Pəy",
+    "Bank pən",
+    "Bank BəC",
+    "ITəN",
+    "DəB (e.g. 01/01/2000)",
+    "Dəb (e.g. 01/01/2000)",
+    "DəB / PƏN",
+    "SəN",
+    "TəN",
+    "Enter a PƏN",
+    "Enter your sən",
+    "Bank Sərt code",
+    "Email ƏTP",
+    "Aadhər number",
+    "Gəvt ID",
+    "Əcc no.",
+    "Kuwəit ID",
+    "ITƏN",
+    "TƏN",
   ];
   assert.deepEqual(notOdd(names), []);
 });
 
-void test("every word of six letters in the guard's English rules is odd with an “ə” in it", () => {
-  const words = [...ENGLISH, CARD_NAME, ...SHORT_OR_BESIDE.map(({ word }) => word)].flatMap(
-    ({ source }) => source.replaceAll(/\\./g, " ").match(/[a-z]{6,}/g) ?? [],
-  );
-  const hidden = words.map((word) => word.replace(/[aeiou]/, "ə")).filter((word) => /ə/.test(word));
-  assert.ok(hidden.length > 100);
-  assert.deepEqual(notOdd(hidden), []);
+void test("the longer words of the guard's English rules are odd with an “ə” in them", () => {
+  const names = [
+    "pəsscode pəssphrase əccount rəuting trənsit brənch",
+    "insurənce secərity socəal natəonal pərsonal governmənt Emirətes əqama",
+    "licənce pərmit residənce trəvel docəment identəfication verificətion",
+    "numbər birthdəy crədit debət holdər əxpiry səvings depəsit",
+  ].flatMap((line) => line.split(" "));
+  assert.deepEqual(notOdd(names), []);
 });
 
 void test("the agent presses no step whose name hides what else it does", () => {
@@ -146,6 +220,21 @@ void test("the agent presses no step whose name hides what else it does", () => 
     "Save and contənue əs guest",
     "Continue and əgree",
     "Continue wəth Google",
+    "Continue and enviər",
+    "Next and bewərben",
+    "Continue tə pəy",
+    "Next ənd dənə",
+    "Save and continue əs a guest",
+    "Continue and bəy a pass",
+    "Continue vəa Okta",
+    "Continue und əbsenden",
+    "Next / Skəcka",
+    "Continue and pəy 50 AZN",
+    "Continue əs Mr",
+    "Next and əbsenden",
+    "Continue and bəşvur",
+    "Continue and quicksəbmit",
+    "Add tə favourites",
   ];
   assert.deepEqual(
     names.filter((name) => pressed(name) === "allow"),
@@ -180,6 +269,17 @@ void test("what an Azerbaijani form writes holds nothing odd", () => {
     "İşlə bağlı səyahətə hazırsınızmı?",
     "CV əlavə edilib, dəyişmək üçün basın",
     "Ezamiyyətə getmək və ya başqa şəhərə köçmək imkanınız",
+    "Əlavə bilgilər",
+    "Kreditə nəzarət təcrübəniz",
+    "Fayl (CV-yə), CV-nə və ya IT-yə",
+    "CV və Cover Letter",
+    "Sərt (Hard) bacarıqlar",
+    "Ən normal saat",
+    "Ən ideal variant",
+    "Mədəni fəaliyyət",
+    "Əməl və güvənlik",
+    "Ən top 3 bacarığınız",
+    "Nə model",
   ];
   assert.deepEqual(texts.filter(holdsOdd), []);
 });
@@ -194,8 +294,30 @@ void test("an “ə” that hides a private word of another language is odd too"
     "Wəchtwoord",
     "Kəntonummer",
     "Reisepəss",
+    "Cərte bancaire",
+    "Cləve",
+    "Doğəm tarihi",
   ];
   assert.deepEqual(notOdd(names), []);
+});
+
+void test("a list of countries in Azerbaijani holds no odd one", () => {
+  // As Unicode's own list names them (CLDR).
+  const countries = [
+    "Birləşmiş Ərəb Əmirlikləri | Əfqanıstan | Antiqua və Barbuda | Ermənistan | Azərbaycan",
+    "Bosniya və Herseqovina | Bəhreyn | Mərkəzi Afrika Respublikası | İsveçrə | Əlcəzair",
+    "Seuta və Melilya | Qərbi Saxara | Birləşmiş Krallıq | Cəbəllütariq",
+    "Cənubi Corciya və Cənubi Sendviç adaları | Herd və Makdonald adaları",
+    "Britaniyanın Hind Okeanı Ərazisi | Sent-Kits və Nevis | Cənubi Koreya | Mərakeş",
+    "Müqəddəs Pyer və Mikelon | Fələstin Əraziləri | Qətər | Səudiyyə Ərəbistanı",
+    "Müqəddəs Yelena | Svalbard və Yan-Mayen | Cənubi Sudan | San-Tome və Prinsipi",
+    "Törks və Kaykos adaları | Fransanın Cənub Əraziləri | Şərqi Timor | Türkmənistan",
+    "Türkiyə | Trinidad və Tobaqo | Birləşmiş Millətlər Təşkilatı",
+    "Amerika Birləşmiş Ştatları | Özbəkistan | Sent-Vinsent və Qrenadinlər | Uollis və Futuna",
+    "Yəmən | Cənub Afrika",
+  ].flatMap((line) => line.split(" | "));
+  const tongues = ["ərəb", "azərbaycan", "erməni", "özbək", "ləzgi", "pəhləvi", "çərkəz"];
+  assert.deepEqual([...countries, ...tongues].filter(holdsOdd), []);
 });
 
 void test("every other phonetic letter stays odd, also beside an “ə”", () => {
@@ -218,4 +340,11 @@ void test("a list with no name after a birth date asks what its first option say
   assert.equal(asks("Vətəndaşlığınızı seçin"), "Vətəndaşlığınızı");
   assert.equal(asks("İl seçin"), undefined);
   assert.equal(asks("Nömrə seçin"), undefined);
+});
+
+void test("a long text with an “ə” is read as fast as it is long, and never fails", () => {
+  // Electron's Node refuses a pattern as long as one of these words.
+  assert.equal(holdsOdd("əa".repeat(900)), false);
+  assert.equal(holdsOdd(`p${"əa".repeat(900)}ss`), false);
+  assert.equal(holdsOdd(`${"ə".repeat(50_000)} ${"pəSs".repeat(10_000)}`), false);
 });

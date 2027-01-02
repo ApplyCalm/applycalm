@@ -40,7 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2027-01-02 The agent fills a form in Azerbaijani. The guard no longer takes its letter "ə" for one that tricks a reader, except in an English word of a private field or of a button, as "Pəssport" and "Səbmit" (Next 1200).
+- 2027-01-02 The agent fills a form in Azerbaijani. The guard no longer takes its letter "ə" for one that tricks a reader, except in a word of a private field or of a button in English or another language, as "Pəssport" and "Enviər" (Next 1200).
 - 2027-01-02 Two companies under one end of a country, as one.co.uk and two.co.uk, count as two websites. The person's Submit on one no longer waits beside an agent on the other, and both can be worked on at once (Next 1307).
 - 2027-01-02 The owner's six answers of the evening are written down: drafts stay on disk, the computer's CV review shows everything, the letter "ə", a short list for co.uk and com.sa, when the ten real applications come, and only a guide for the AI tool that needs Node.
 - 2027-01-02 The phone sends a new CV's text only where it said, also after a wait for the run before it. What the person typed for an AI in Settings counts, and the phone then names no company. Remove reaches no file that is still opening, and a file turned away leaves why the last run brought nothing (council on 1160, round 2).
