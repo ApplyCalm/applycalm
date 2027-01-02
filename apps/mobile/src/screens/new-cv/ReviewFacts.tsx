@@ -40,21 +40,48 @@ function useMending({ problems, first, theirs }: ReviewFields) {
   };
 }
 
-/** The CV's name, its title, its language and its summary. */
+/** The summary of the CV, which the person keeps or leaves out. */
+function Summary({ text, fields }: { readonly text: string; readonly fields: ReviewFields }) {
+  const { t } = useTranslation();
+  const own = useDirection();
+  const { get, write, off, theirs } = fields;
+  const name = FIELD.cvSummary(0);
+  return (
+    <View style={{ gap: SPACE.s, padding: SPACE.l }}>
+      <Toggle
+        label={t("cvs.summary")}
+        on={get(name) === "on"}
+        disabled={off}
+        onTurn={(on) => write(name, on ? "on" : "")}
+      />
+      {get(name) === "on" ? (
+        <View style={{ direction: directionOf(text, own) }}>
+          <Words size="small">{text}</Words>
+        </View>
+      ) : (
+        <Words size="small" tone="inkMuted">
+          {t("newCv.review.leftOut")}
+        </Words>
+      )}
+      <TheirPart kind="switch" there={theirs[name]} />
+    </View>
+  );
+}
+
+/** The CV's name, its title, which file employers get, its language and its summary. */
 export function CvPart({ review, fields }: PartProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const own = useDirection();
   const mending = useMending(fields);
   const [cv] = review.cvs;
   if (cv === undefined) return null;
   const { get, write, off } = fields;
-  const [name, title, summary] = [FIELD.cvName(0), FIELD.cvTitle(0), FIELD.cvSummary(0)];
+  const [name, title] = [FIELD.cvName(0), FIELD.cvTitle(0)];
   return (
     <>
       <TextPart
         short
-        label={t("cvs.name")}
+        label={t("newCv.review.cvName")}
         hint={t("cvs.nameHint")}
         value={get(name)}
         maxLength={IMPORT_MAX.cvName}
@@ -73,29 +100,13 @@ export function CvPart({ review, fields }: PartProps) {
         onChange={(value) => write(title, value)}
       />
       <Card>
+        <Fact name={t("cvs.sent")}>
+          <Words size="small">{t("newCv.review.whichFile")}</Words>
+        </Fact>
         <Fact name={t("cvs.language")}>
           <Words>{nameOfLanguage(cv.language, language) ?? cv.language}</Words>
         </Fact>
-        {cv.summary === undefined ? null : (
-          <View style={{ gap: SPACE.s, padding: SPACE.l }}>
-            <Toggle
-              label={t("cvs.summary")}
-              on={get(summary) === "on"}
-              disabled={off}
-              onTurn={(on) => write(summary, on ? "on" : "")}
-            />
-            {get(summary) === "on" ? (
-              <View style={{ direction: directionOf(cv.summary, own) }}>
-                <Words size="small">{cv.summary}</Words>
-              </View>
-            ) : (
-              <Words size="small" tone="inkMuted">
-                {t("newCv.review.leftOut")}
-              </Words>
-            )}
-            <TheirPart kind="switch" there={fields.theirs[summary]} />
-          </View>
-        )}
+        {cv.summary === undefined ? null : <Summary text={cv.summary} fields={fields} />}
       </Card>
     </>
   );

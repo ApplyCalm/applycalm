@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The check of a new CV on the phone says what Edit changes, what comes after Save and which file employers get, and its question about an end before its start names both dates.
 - 2027-01-02 When the phone and the computer changed the same place in the check of a new CV, the phone shows both and asks. Before, it saved its own without a word.
 - 2027-01-02 The computer says so when a phone saved the new CV, and a phone's Save leads its page to no application. A phone's file that takes too long to read is no longer called damaged.
 - 2027-01-02 A look at the import that began before a press on the phone no longer gives Save and the fields back while that press waits for its answer.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 On the phone, the last step of setting up Tailscale names Settings, where the computer stands as Connected, as Help and the computer's page have no applications to look at. The text of a long notice lines up with its button on a tablet too (council on the guide, round 1).
 - 2027-01-02 What the computer notes of a phone's way over Tailscale changes only by the phone's own word or as it comes here. A file that could not be read is read again as Settings looks, and another port is taken also where the note of it fails (council on the guide, round 1).
 - 2027-01-02 The phone's page of its computer shows how Tailscale is set up too, under Connect again, while the computer can't be reached. Its words name Tailscale there and no longer said how to get it.
-- 2027-01-02 The phone shows the button that opens Tailscale in its store before the words on signing in to it, and under the line for a person who set Tailscale up before. Its last step says how the person sees that it works.

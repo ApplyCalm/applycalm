@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   changed,
   draftOf,
+  endsToGive,
   fieldsIn,
   isChanged,
   onto,
@@ -81,6 +82,23 @@ void test("the end of an entry and its year stand or go together", () => {
   // Both say the same by now, whatever year stands behind it.
   const same = onto(changed(draftOf(first), end, "now"), asked({ values: { [end]: "now" } }));
   assert.deepEqual([same.changes, same.theirs], [{}, {}]);
+});
+
+void test("an end is asked of what is kept, and of a job that keeps something under it", () => {
+  const draft = draftOf(asked());
+  assert.deepEqual([...endsToGive(draft)], ["help"]);
+  assert.deepEqual([...endsToGive(changed(draft, "keep-help", ""))], []);
+  const { review: found } = given();
+  const [group] = found.groups;
+  const [under] = group?.entries ?? [];
+  assert.ok(group !== undefined && under !== undefined);
+  const own = { ...under, id: "job", type: "role", from: "2021", askedEnd: "2019" } as const;
+  const job = { ...group, role: "Engineer", entries: [own, under] };
+  const both = draftOf(given({ review: { ...found, groups: [job] } }));
+  // The job is saved with its dates as long as something under it is.
+  assert.deepEqual([...endsToGive(changed(both, "keep-job", ""))], ["job"]);
+  const none = changed(changed(both, "keep-job", ""), "keep-help", "");
+  assert.deepEqual([...endsToGive(none)], []);
 });
 
 void test("an entry corrected here and left out on the computer asks which of the two it is", () => {

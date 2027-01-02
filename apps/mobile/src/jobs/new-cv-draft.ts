@@ -1,8 +1,8 @@
 // What the person changes in the review of a new CV on the phone. It holds their changes alone, over
 // what the computer gave, so a review read again keeps them. They are in memory until Save.
 import { FIELD, fieldNames, fieldsOf } from "@applycalm/core/import-fields";
-import { type ProblemsByField, readSave } from "@applycalm/core/import-read";
-import type { ImportReview, ImportSave } from "@applycalm/core/import-review";
+import { agentsEnd, type ProblemsByField, readSave } from "@applycalm/core/import-read";
+import { endsAsked, type ImportReview, type ImportSave } from "@applycalm/core/import-review";
 import type { ImportNow } from "@applycalm/core/phone-link/cv-import";
 
 /** An import whose review waits for the person. */
@@ -98,6 +98,18 @@ export function onto(draft: NewCvDraft, now: Review): NewCvDraft {
 }
 
 export const isChanged = ({ changes }: NewCvDraft): boolean => Object.keys(changes).length > 0;
+
+/** The entries whose end the person has to give as the review stands, by id. */
+export function endsToGive(draft: NewCvDraft): ReadonlySet<string> {
+  const { review } = draft.base;
+  const fields = fieldsIn(draft);
+  const kept = entriesIn(review).filter(({ entry }) => fields[FIELD.keep(entry.id)] === "on");
+  const asked = endsAsked(
+    review,
+    kept.map(({ entry }) => entry.id),
+  );
+  return new Set(asked.filter((entry) => agentsEnd(entry) === undefined).map(({ id }) => id));
+}
 
 /** What Save sends, or what keeps it from that, by field. */
 export function readDraft(

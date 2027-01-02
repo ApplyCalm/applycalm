@@ -60,6 +60,18 @@ export function entryTime(t: TFunction, entry: ReviewEntry, get: Get, language: 
     : timeWords(t, from, end, language);
 }
 
+/** Asks when the entry `name` ended, by the two dates of the file that can't both be right. */
+export function endAskWords(
+  t: TFunction,
+  { from, askedEnd }: ReviewEntry,
+  name: string,
+  language: Language,
+): string {
+  const date = (at: string | null | undefined) => isolated(monthYear(at ?? "", language));
+  const dates = { from: date(from), to: date(askedEnd) };
+  return t("newCv.review.endAsk", { entry: isolated(name), ...dates });
+}
+
 /** What a row is called: the entry's name as it stands, or the file's while that is empty. A new job's
  * own work is called by the job. */
 export const entryName = (
@@ -97,7 +109,7 @@ export const contactLabels = (t: TFunction): Readonly<Record<ContactChoice["fiel
 
 /** What the field `name` of `review` is called, each entry by its own name. */
 function calledIn(t: TFunction, review: ImportReview, get: Get, name: string): string | undefined {
-  if (name === FIELD.cvName(0)) return t("cvs.name");
+  if (name === FIELD.cvName(0)) return t("newCv.review.cvName");
   if (name === FIELD.cvTitle(0)) return t("cvs.titleOf");
   if (name === FIELD.cvSummary(0)) return t("cvs.summary");
   if (name === FIELD.fullName) return t("profile.fullName");

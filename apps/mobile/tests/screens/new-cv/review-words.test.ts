@@ -8,6 +8,7 @@ import type { TFunction } from "i18next";
 import { changed, draftOf, fieldsIn } from "../../../src/jobs/new-cv-draft.ts";
 import {
   changedNames,
+  endAskWords,
   entryName,
   entryTime,
   jobTime,
@@ -62,6 +63,12 @@ void test("an end the person has to give stands beside the start once they gave 
   assert.equal(plain(jobTime(t, asked, half, "en")), "Mar 2021");
 });
 
+void test("the question about an end names the entry and both dates that can't be right", () => {
+  const study = entry({ from: "2021-03", to: "2019", askedEnd: "2019" });
+  const asks = plain(endAskWords(t, study, "BA in Design", "en"));
+  assert.match(asks, /BA in Design began in Mar 2021 and ended before that, in 2019\./u);
+});
+
 void test("a study says its years, and a certificate the day it was given with no now", () => {
   const study = entry({ from: "2015", to: "2018" });
   assert.match(plain(entryTime(t, study, none, "en")), /2015.*2018/u);
@@ -113,7 +120,12 @@ void test("what was changed is named once each, and an entry by its own name", (
     ["entry-help-text", "Wrote it."],
   ].reduce((now, [name = "", value = ""]) => changed(now, name, value), draftOf(given));
   const names = changedNames(t, draft, of(fieldsIn(draft)));
-  assert.deepEqual(names, [t("cvs.name"), t("profile.email"), t("profile.links"), "Help centre"]);
+  assert.deepEqual(names, [
+    t("newCv.review.cvName"),
+    t("profile.email"),
+    t("profile.links"),
+    "Help centre",
+  ]);
   // What the computer changed too is a part of it.
   const both = { ...draft, theirs: { "entry-help-text": "Wrote more." } };
   assert.deepEqual(changedNames(t, both, of(fieldsIn(both)), both.theirs), ["Help centre"]);

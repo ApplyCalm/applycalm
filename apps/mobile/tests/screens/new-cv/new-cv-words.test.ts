@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TFunction } from "i18next";
+import { MOST_MB } from "../../../src/screens/cv/file-words.ts";
 import {
   endedWords,
   goesToWords,
@@ -27,16 +28,22 @@ void test("who gets the text is named by the company of the AI, or by where that
 });
 
 void test("each end of a run has its own words, and says when something is to do at the computer", () => {
-  const whys = ["nothing", "failed", "agentChanged", "provider", "usageLimit", "stopped"];
-  const titles = whys.map((why) => ended(why).title);
-  assert.equal(new Set(titles).size, whys.length);
-  assert.deepEqual(
-    whys.filter((why) => ended(why).there === true),
-    ["provider"],
-  );
-  assert.equal(ended("signedOut").there, true);
-  // A word from a later computer still says that the AI stopped.
-  assert.deepEqual(ended("somethingNew"), ended("stopped"));
+  const [here, there] = [{}, { there: true }];
+  const signIn = [t("finds.end.signIn"), t("newCv.then")].join(" ");
+  for (const [why, title, help, where] of [
+    ["nothing", t("newCv.nothing"), t("newCv.nothingHelp"), here],
+    ["failed", t("newCv.failed"), t("newCv.failedHelp"), here],
+    ["agentChanged", t("newCv.agentChanged"), t("newCv.agentChangedHelp"), here],
+    ["provider", t("newCv.provider"), t("newCv.providerHelp"), there],
+    ["signedOut", t("finds.end.signedOut"), signIn, there],
+    ["cliMissing", t("finds.end.missing"), t("newCv.missingHelp"), there],
+    ["signInLocked", t("finds.end.setup"), t("newCv.setupHelp"), there],
+    ["piFailed", t("finds.end.failed"), t("newCv.stoppedHelp"), here],
+    ["stopped", t("finds.end.stopped"), t("newCv.stoppedHelp"), here],
+    // A word from a later computer still says that the AI stopped.
+    ["somethingNew", t("finds.end.stopped"), t("newCv.stoppedHelp"), here],
+  ] as const)
+    assert.deepEqual(ended(why), { title, help, ...where }, why);
 });
 
 void test("a limit says when it is over, and what the person does then", () => {
@@ -48,33 +55,25 @@ void test("a limit says when it is over, and what the person does then", () => {
 });
 
 void test("a file that was not taken is told beside its button, and a press over the page", () => {
-  const files = [
-    "fileBusy",
-    "fileTooBig",
-    "fileNotCv",
-    "fileUnopened",
-    "filePictures",
-    "fileUnread",
-    "fileStopped",
-    "fileCut",
-    "fileNotKept",
-  ] as const;
-  const presses = [
-    "lost",
-    "notArrived",
-    "notTaken",
-    "changedSince",
-    "agentChanged",
-    "runStopped",
-  ] as const;
-  assert.equal(new Set(files.map((told) => whyNoNewFile(t, told))).size, files.length);
-  assert.equal(new Set(presses.map((told) => toldWords(t, told))).size, presses.length);
-  assert.ok(files.every((told) => toldWords(t, told) === undefined));
-  assert.ok(presses.every((told) => whyNoNewFile(t, told) === undefined));
-});
-
-void test("a press whose answer was lost is said to be unknown, and neither saved nor not", () => {
-  const words = toldWords(t, "lost") ?? "";
-  assert.match(words, /can’t tell yet/u);
-  assert.doesNotMatch(words, /saved/u);
+  for (const [told, words] of [
+    ["fileBusy", t("newCv.busy")],
+    ["fileTooBig", t("cvs.file.tooBig", { size: MOST_MB })],
+    ["fileNotCv", t("cvs.file.notCv")],
+    ["fileUnopened", t("cvs.file.unopened")],
+    ["filePictures", t("newCv.pictures")],
+    ["fileUnread", t("cvs.file.unread")],
+    ["fileStopped", t("cvs.file.stopped")],
+    ["fileCut", t("cvs.file.cut")],
+    ["fileNotKept", t("newCv.notKept")],
+  ] as const)
+    assert.deepEqual([whyNoNewFile(t, told), toldWords(t, told)], [words, undefined], told);
+  for (const [told, words] of [
+    ["lost", t("newCv.told.lost")],
+    ["notArrived", t("finds.notArrived")],
+    ["notTaken", t("finds.notTaken")],
+    ["changedSince", t("newCv.told.changedSince")],
+    ["agentChanged", t("newCv.agentChangedHelp")],
+    ["runStopped", t("newCv.told.stopped")],
+  ] as const)
+    assert.deepEqual([toldWords(t, told), whyNoNewFile(t, told)], [words, undefined], told);
 });

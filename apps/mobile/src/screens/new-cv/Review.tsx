@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
 import { isolated } from "../../isolated.ts";
-import { fieldsIn, type NewCvDraft, readDraft } from "../../jobs/new-cv-draft.ts";
+import { endsToGive, fieldsIn, type NewCvDraft, readDraft } from "../../jobs/new-cv-draft.ts";
 import { Banner } from "../../parts/Banner.tsx";
 import { Button } from "../../parts/Button.tsx";
 import { Outside } from "../../parts/Outside.tsx";
@@ -108,6 +108,7 @@ function useFields({ now: { open, sending, told }, draft }: ReviewProps) {
     problems,
     first: { field: met.names[0], tries: met.tries },
     theirs: draft.theirs,
+    asked: endsToGive(draft),
   };
   const save = () => {
     Keyboard.dismiss();
@@ -171,9 +172,6 @@ export function Review({ now, draft }: ReviewProps) {
       <Outside>
         <Words size="small" tone="inkMuted">
           {t("newCv.review.later")}
-        </Words>
-        <Words size="small" tone="inkMuted">
-          {t("newCv.review.whichFile")}
         </Words>
       </Outside>
       <Discard
