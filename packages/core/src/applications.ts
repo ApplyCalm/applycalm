@@ -367,15 +367,18 @@ export const statusOf = (id: number) =>
     return found.value.status;
   });
 
-/** When application `id` last moved to Applied, by itself or by the person, also as a correction. */
+/**
+ * When application `id` last moved to Applied, by itself or by the person, also as a correction, or
+ * null where the person took it back to work or to the Inbox since, whatever it moved to after.
+ */
 export const lastMovedToApplied = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ readonly at: string }>`
-      SELECT moved_at AS at FROM status_moves
-      WHERE application_id = ${id} AND status = 'applied' ORDER BY id DESC LIMIT 1
+    const rows = yield* sql<{ readonly status: string; readonly at: string }>`
+      SELECT status, moved_at AS at FROM status_moves WHERE application_id = ${id}
+        AND ${sql.in("status", ["inbox", ...AT_WORK, "applied"])} ORDER BY id DESC LIMIT 1
     `;
-    return rows[0]?.at ?? null;
+    return rows[0]?.status === "applied" ? rows[0].at : null;
   });
 
 /** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */

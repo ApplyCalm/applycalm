@@ -49,8 +49,13 @@ export class AppSettings {
     return () => this.#listeners.delete(changed);
   };
 
-  async start(): Promise<void> {
+  /**
+   * Reads the choices, and gives whether it could. `isOpen` says whether the phone's safe still
+   * opens: one that locked meanwhile refuses choices it holds, so they are not lost.
+   */
+  async start(isOpen: () => boolean = () => true): Promise<boolean> {
     const [read] = await Promise.allSettled([this.#box.read()]);
+    if (read.status === "rejected" && !isOpen()) return false;
     if (read.status === "fulfilled" && read.value === null)
       this.#show({ choices: FIRST, unread: false });
     else {
@@ -58,6 +63,7 @@ export class AppSettings {
       const choices = Option.getOrElse(kept, () => LOST);
       this.#show({ choices, unread: Option.isNone(kept) });
     }
+    return true;
   }
 
   /** Keeps a choice and then shows it. When the phone cannot keep it, it fails and nothing changed. */

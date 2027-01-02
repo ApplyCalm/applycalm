@@ -1,6 +1,11 @@
 // What the command line tool reads of the workspace, in the shape its JSON has. A program reads it,
 // so a field changes its name or its meaning only with VERSION.
-import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
+import {
+  ApplicationNotFound,
+  appliedAtOf,
+  lastMovedToApplied,
+  listApplications,
+} from "@applycalm/core/applications";
 import type { StoredApplication } from "@applycalm/core/applications";
 import type { Attention } from "@applycalm/core/attention";
 import { waitsUnanswered } from "@applycalm/core/next-step";
@@ -64,7 +69,7 @@ export const showEntry = (id: number) =>
       savedAt: found.createdAt,
       appliedAt: yield* appliedAtOf(id),
       stage,
-      steps: phoneHistory({ runs, cvs: yield* cvsOfJob(runs) }),
+      steps: phoneHistory({ runs, cvs: yield* cvsOfJob(runs) }, yield* lastMovedToApplied(id)),
     };
     return shown;
   });

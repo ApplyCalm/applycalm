@@ -27,7 +27,7 @@ import { useLockScreen } from "./lock-screen/use-lock-screen.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
 import { useNotices } from "./notices/use-notices.ts";
-import { onceInFront } from "./once-in-front.ts";
+import { readInFront } from "./once-in-front.ts";
 import { Cover } from "./parts/Cover.tsx";
 import { beforeLeaving, link, newNeeds, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
@@ -264,7 +264,7 @@ export function App() {
   const phones = usePhoneLanguage();
   const language = choices?.language === "system" ? phones : choices?.language;
   const turning = language !== undefined && !fitsDirection(language);
-  useEffect(() => onceInFront(AppState, () => void settings.start()), []);
+  useEffect(() => readInFront(AppState, (isInFront) => settings.start(isInFront)), []);
   useEffect(() => {
     if (choices !== undefined)
       Appearance.setColorScheme(choices.appearance === "system" ? "auto" : choices.appearance);
