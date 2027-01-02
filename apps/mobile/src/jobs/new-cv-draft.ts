@@ -2,7 +2,7 @@
 // what the computer gave, so a review read again keeps them. They are in memory until Save.
 import { fieldsOf, startingFields } from "@applycalm/core/import-fields";
 import { type ProblemsByField, readSave } from "@applycalm/core/import-read";
-import type { ImportSave } from "@applycalm/core/import-review";
+import type { ImportReview, ImportSave } from "@applycalm/core/import-review";
 import type { ImportNow } from "@applycalm/core/phone-link/cv-import";
 
 /** An import whose review waits for the person. */
@@ -48,3 +48,7 @@ export function readDraft(
   const fields = fieldsIn(draft);
   return readSave(draft.base.review, (name) => fields[name] ?? "");
 }
+
+/** The entries of `review` with the heading each stands under. */
+export const entriesIn = ({ groups }: ImportReview) =>
+  groups.flatMap((group) => group.entries.map((entry) => ({ group, entry })));

@@ -44,6 +44,7 @@ import { FoundJobs } from "./screens/FoundJobs.tsx";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
 import { NewCv } from "./screens/NewCv.tsx";
+import { NewCvEntry } from "./screens/NewCvEntry.tsx";
 import { NewNeed } from "./screens/NewNeed.tsx";
 import { PrepareJobs } from "./screens/PrepareJobs.tsx";
 import { Searches } from "./screens/Searches.tsx";
@@ -104,6 +105,11 @@ const cvScreens = (t: TFunction) => (
     <Stack.Screen name="cvEntries" component={CvEntries} options={{ title: t("cvs.addEntry") }} />
     <Stack.Screen name="cvSkills" component={CvSkills} options={{ title: t("cvs.skills") }} />
     <Stack.Screen name="newCv" component={NewCv} options={{ title: t("newCv.title") }} />
+    <Stack.Screen
+      name="newCvEntry"
+      component={NewCvEntry}
+      options={{ title: t("newCv.review.editTitle") }}
+    />
   </>
 );
 
