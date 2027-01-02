@@ -11,10 +11,6 @@
         display: grid;
         grid-template-columns: repeat(7, 2em);
       }
-      .ui-datepicker-rtl .ui-datepicker-prev,
-      .hijri .prev {
-        float: inline-start;
-      }
     </style>
   </head>
   <body>
@@ -23,12 +19,17 @@
       <form method="post" action="/applications" id="fields"></form>
     </main>
     <script>
-      // Calendars whose month turns by arrows alone, each drawn with the tags, classes and labels that
-      // its library's documentation shows and heard by the event the library listens for. No library is
-      // loaded, and the code that draws them is made up.
+      // Calendars whose month turns by arrows alone, each drawn with the tags, classes and labels of its
+      // library and heard by the event the library listens for. No library is loaded, and the code that
+      // draws them is made up.
+      const asked = new URLSearchParams(location.search);
+      if (asked.has("live")) new WebSocket(`ws://${location.host}/live`);
+      // The page saves by itself to this address.
+      void fetch("/typed/month", { method: "POST", body: "opened" });
       const form = document.getElementById("fields");
       const kept = {};
-      const presses = {};
+      const presses = { ups: 0 };
+      document.addEventListener("mouseup", () => (presses.ups += 1));
       const two = (number) => String(number).padStart(2, "0");
       const arabic = (number) => String(number).replace(/\d/g, (one) => "٠١٢٣٤٥٦٧٨٩"[one]);
       const list = (words) => words.split("|");
@@ -47,12 +48,35 @@
       const GERMAN = list(
         "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember",
       );
-      const daysIn = ({ year, month }) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const daysIn = ({ year, month }) =>
+        year < 1900 ? 30 - (month % 2) : new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
       const turned = ({ year, month }, by) => {
         const all = year * 12 + month + by;
         return { year: Math.floor(all / 12), month: all % 12 };
       };
-      const run = (count, draw) => Array.from({ length: count }, (_, at) => draw(at + 1)).join("");
+      /**
+       * The weeks of a month, each seven days as `draws(day, outside)` gives them, with those of the
+       * months around it, whose first weekday is `starts`.
+       */
+      const weeks = (at, draws, starts = 0) => {
+        const first =
+          at.year < 1900 ? at.month : new Date(Date.UTC(at.year, at.month, 1)).getUTCDay();
+        const before = (first - starts + 7) % 7;
+        const [count, last] = [daysIn(at), daysIn(turned(at, -1))];
+        const all = Array.from({ length: Math.ceil((before + count) / 7) * 7 }, (_, place) => {
+          const day = place - before + 1;
+          if (day < 1) return draws(last + day, true);
+          return day > count ? draws(day - count, true) : draws(day, false);
+        });
+        return Array.from({ length: all.length / 7 }, (_, week) =>
+          all.slice(week * 7, week * 7 + 7).join(""),
+        );
+      };
+      const names = (words, tag, name) =>
+        list(words)
+          .map((word) => `<${tag} class="${name}">${word}</${tag}>`)
+          .join("");
+      const SHORT = "Su|Mo|Tu|We|Th|Fr|Sa";
       const dashes = ({ year, month, day }) => `${year}-${two(month + 1)}-${two(day)}`;
       const slashes = ({ year, month, day }) => `${year}/${two(month + 1)}/${two(day)}`;
 
@@ -102,20 +126,20 @@
       };
       /** Hears arrows and days by a selector of each. */
       const by =
-        (next, previous, day, steps = 1) =>
+        (next, previous, day = "[data-on]") =>
         (target, { turn, pick }) => {
-          if (target.closest(next)) turn(steps);
-          else if (target.closest(previous)) turn(-steps);
+          if (target.closest(next)) turn(1);
+          else if (target.closest(previous)) turn(-1);
           else if (target.closest(day)) pick(Number(target.closest(day).dataset.on));
         };
 
       // flatpickr 4.0 to 4.5: spans with a drawing, the month in words and the year in a box.
-      const arrowDrawing =
+      const drawing =
         '<svg version="1.1" viewBox="0 0 17 17"><g></g><path d="M13 8l-7 7"></path></svg>';
       const flatpickr = (at) => `
         <div class="flatpickr-calendar animate open" tabindex="-1">
           <div class="flatpickr-month">
-            <span class="flatpickr-prev-month"${at.first ? ' style="display: none"' : ""}>${arrowDrawing}</span>
+            <span class="flatpickr-prev-month"${at.first ? ' style="display: none"' : ""}>${drawing}</span>
             <div class="flatpickr-current-month">
               <span class="cur-month" title="Scroll to increment">${ENGLISH[at.month]} </span>
               <div class="numInputWrapper">
@@ -123,15 +147,17 @@
                 <span class="arrowUp"></span><span class="arrowDown"></span>
               </div>
             </div>
-            <span class="flatpickr-next-month">${arrowDrawing}</span>
+            <span class="flatpickr-next-month">${drawing}</span>
           </div>
           <div class="flatpickr-innerContainer"><div class="flatpickr-rContainer">
-            <div class="flatpickr-weekdays">${run(7, (one) => `<span class="flatpickr-weekday">${"MTWTFSS"[one - 1]}</span>`)}</div>
-            <div class="flatpickr-days" tabindex="-1"><div class="dayContainer">
-              <span class="flatpickr-day prevMonthDay" tabindex="-1">30</span>
-              ${run(daysIn(at), (day) => `<span class="flatpickr-day" tabindex="-1" data-on="${day}">${day}</span>`)}
-              ${run(6, (day) => `<span class="flatpickr-day nextMonthDay" tabindex="-1">${day}</span>`)}
-            </div></div>
+            <div class="flatpickr-weekdays">${names("Sun|Mon|Tue|Wed|Thu|Fri|Sat", "span", "flatpickr-weekday")}</div>
+            <div class="flatpickr-days" tabindex="-1"><div class="dayContainer">${weeks(
+              at,
+              (day, outside) =>
+                outside
+                  ? `<span class="flatpickr-day prevMonthDay" tabindex="-1">${day}</span>`
+                  : `<span class="flatpickr-day" tabindex="-1" data-on="${day}">${day}</span>`,
+            ).join("")}</div></div>
           </div></div>
         </div>`;
       box(
@@ -141,7 +167,7 @@
         {
           html: flatpickr,
           on: "mousedown",
-          hears: by(".flatpickr-next-month", ".flatpickr-prev-month", "[data-on]"),
+          hears: by(".flatpickr-next-month", ".flatpickr-prev-month"),
         },
       );
       // The same as it slides: for a moment the month that leaves stands beside the one that comes.
@@ -152,7 +178,7 @@
         {
           html: flatpickr,
           on: "mousedown",
-          hears: (target, { at, turn, pick, draw, calendar }) => {
+          hears: (target, { turn, pick, draw, calendar }) => {
             const day = target.closest("[data-on]");
             if (day) return pick(Number(day.dataset.on));
             if (!target.closest(".flatpickr-next-month") || calendar.children.length > 1) return;
@@ -164,19 +190,23 @@
         },
       );
 
-      // bootstrap-datepicker: a table whose first row is the arrows and the title, and a second
-      // table of months that stays hidden.
+      // bootstrap-datepicker: a table whose first row is the arrows and the title, and a second table of
+      // months that stays hidden.
       const bootstrap = (at) => `
         <div class="datepicker datepicker-dropdown dropdown-menu">
           <div class="datepicker-days"><table class="table-condensed">
             <thead>
               <tr><th colspan="7" class="datepicker-title" style="display: none"></th></tr>
               <tr><th class="prev">«</th><th colspan="5" class="datepicker-switch">${ENGLISH[at.month]} ${at.year}</th><th class="next">»</th></tr>
-              <tr>${run(7, (one) => `<th class="dow">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][one - 1]}</th>`)}</tr>
+              <tr>${names(SHORT, "th", "dow")}</tr>
             </thead>
-            <tbody><tr><td class="old day">29</td><td class="old day">30</td>
-              ${run(daysIn(at), (day) => `<td class="day" data-on="${day}">${day}</td>${day % 7 === 5 ? "</tr><tr>" : ""}`)}
-              <td class="new day">1</td><td class="new day">2</td></tr></tbody>
+            <tbody>${weeks(at, (day, outside) =>
+              outside
+                ? `<td class="old day">${day}</td>`
+                : `<td class="day" data-on="${day}">${day}</td>`,
+            )
+              .map((week) => `<tr>${week}</tr>`)
+              .join("")}</tbody>
             <tfoot><tr><th colspan="7" class="today" style="display: none">Today</th></tr></tfoot>
           </table></div>
           <div class="datepicker-months" style="display: none"><table class="table-condensed"><thead>
@@ -187,32 +217,45 @@
         "bootstrap",
         "Notice ends",
         { year: 2027, month: 1 },
-        { html: bootstrap, hears: by(".next", ".prev", "[data-on]") },
+        { html: bootstrap, hears: by(".next", ".prev") },
       );
 
-      // jQuery UI: links that lead nowhere, and days whose link leads to "#".
+      // jQuery UI: links that lead nowhere, days whose link leads to "#", empty cells, and its two
+      // buttons below.
       const jquery =
-        ({ months, next, previous, rtl, digits = String }) =>
+        ({ months, next, previous, rtl, digits = String, starts = 0 }) =>
         (at) =>
           `
         <div class="ui-datepicker ui-widget ui-widget-content${rtl ? " ui-datepicker-rtl" : ""}"${rtl ? ' dir="rtl"' : ""}>
-          <div class="ui-datepicker-header ui-widget-header ui-helper-clearfix">
+          <div class="ui-datepicker-header ui-widget-header ui-helper-clearfix ui-corner-all">
             <a class="ui-datepicker-prev ui-corner-all" data-handler="prev" data-event="click" title="${previous}"><span class="ui-icon ui-icon-circle-triangle-${rtl ? "e" : "w"}">${previous}</span></a>
             <a class="ui-datepicker-next ui-corner-all" data-handler="next" data-event="click" title="${next}"><span class="ui-icon ui-icon-circle-triangle-${rtl ? "w" : "e"}">${next}</span></a>
             <div class="ui-datepicker-title"><span class="ui-datepicker-month">${months[at.month]}</span>&nbsp;<span class="ui-datepicker-year">${digits(at.year)}</span></div>
           </div>
-          <table class="ui-datepicker-calendar"><tbody><tr>
-            <td class="ui-datepicker-other-month ui-state-disabled">&nbsp;</td>
-            ${run(daysIn(at), (day) => `<td data-handler="selectDay" data-event="click" data-month="${at.month}" data-year="${at.year}" data-on="${day}"><a class="ui-state-default" href="#">${digits(day)}</a></td>${day % 7 === 6 ? "</tr><tr>" : ""}`)}
-          </tr></tbody></table>
+          <table class="ui-datepicker-calendar"><tbody>${weeks(
+            at,
+            (day, outside) =>
+              outside
+                ? '<td class="ui-datepicker-other-month ui-state-disabled">&nbsp;</td>'
+                : `<td data-handler="selectDay" data-event="click" data-month="${at.month}" data-year="${at.year}" data-on="${day}"><a class="ui-state-default" href="#">${digits(day)}</a></td>`,
+            starts,
+          )
+            .map((week) => `<tr>${week}</tr>`)
+            .join("")}</tbody></table>
+          <div class="ui-datepicker-buttonpane ui-widget-content"><button type="button" class="ui-datepicker-current ui-state-default" data-handler="today" data-event="click">Today</button><button type="button" class="ui-datepicker-close ui-state-default" data-handler="hide" data-event="click">Done</button></div>
         </div>`;
-      const jqueryHears = by("[data-handler=next]", "[data-handler=prev]", "[data-on]");
+      const jqueryHears = by("[data-handler=next]", "[data-handler=prev]");
       box(
         "jquery",
         "Graduation date",
         { year: 2027, month: 0 },
         {
-          html: jquery({ months: GERMAN, next: "Vor&#x3E;", previous: "&#x3C;Zurück" }),
+          html: jquery({
+            months: GERMAN,
+            next: "Vor&#x3E;",
+            previous: "&#x3C;Zurück",
+            starts: 1,
+          }),
           hears: jqueryHears,
           writes: ({ year, month, day }) => `${two(day)}.${two(month + 1)}.${year}`,
         },
@@ -229,23 +272,27 @@
             previous: "&#x3C;السابق",
             rtl: true,
             digits: arabic,
+            starts: 6,
           }),
           hears: jqueryHears,
           writes: (day) => arabic(slashes(day)),
         },
       );
 
-      // react-datepicker: buttons with a label, drawn beside the month, and a line for a screen reader.
+      // react-datepicker: buttons with a label beside the month, and a line for a screen reader.
       const react = (at) => `
         <div class="react-datepicker-popper"><div class="react-datepicker" role="dialog" aria-label="Choose Date" aria-modal="true">
           <button type="button" class="react-datepicker__navigation react-datepicker__navigation--previous" aria-label="Previous Month"><span class="react-datepicker__navigation-icon react-datepicker__navigation-icon--previous">Previous Month</span></button>
           <button type="button" class="react-datepicker__navigation react-datepicker__navigation--next" aria-label="Next Month"><span class="react-datepicker__navigation-icon react-datepicker__navigation-icon--next">Next Month</span></button>
           <div class="react-datepicker__month-container">
-            <div class="react-datepicker__header"><h2 class="react-datepicker__current-month">${ENGLISH[at.month]} ${at.year}</h2></div>
-            <div class="react-datepicker__month" role="listbox" aria-label="Month ${ENGLISH[at.month]}, ${at.year}"><div class="react-datepicker__week">
-              <div class="react-datepicker__day react-datepicker__day--030 react-datepicker__day--outside-month" role="option">30</div>
-              ${run(daysIn(at), (day) => `<div class="react-datepicker__day react-datepicker__day--0${two(day)}" tabindex="-1" role="option" aria-disabled="false" data-on="${day}">${day}</div>`)}
-            </div></div>
+            <div class="react-datepicker__header"><h2 class="react-datepicker__current-month">${ENGLISH[at.month]} ${at.year}</h2><div class="react-datepicker__day-names">${names(SHORT, "div", "react-datepicker__day-name")}</div></div>
+            <div class="react-datepicker__month" role="listbox" aria-label="Month ${ENGLISH[at.month]}, ${at.year}">${weeks(
+              at,
+              (day, outside) =>
+                `<div class="react-datepicker__day react-datepicker__day--0${two(day)}${outside ? " react-datepicker__day--outside-month" : ""}" tabindex="-1" role="option" aria-disabled="false"${outside ? "" : ` data-on="${day}"`}>${day}</div>`,
+            )
+              .map((week) => `<div class="react-datepicker__week">${week}</div>`)
+              .join("")}</div>
           </div>
           <span role="alert" aria-live="polite" class="react-datepicker__aria-live">${ENGLISH[at.month]} ${at.year}</span>
         </div></div>`;
@@ -258,7 +305,6 @@
           hears: by(
             ".react-datepicker__navigation--next",
             ".react-datepicker__navigation--previous",
-            "[data-on]",
           ),
           writes: ({ year, month, day }) => `${two(month + 1)}/${two(day)}/${year}`,
         },
@@ -272,10 +318,11 @@
             <div class="air-datepicker-nav--title">${LEVANTINE[at.month]}, <i>${at.year}</i></div>
             <div class="air-datepicker-nav--action" data-action="next"><svg><path d="M 14,12 l 5,5 l -5,5"></path></svg></div>
           </div></div>
-          <div class="air-datepicker--content"><div class="air-datepicker-body -days-"><div class="air-datepicker-body--cells -days-">
-            <div class="air-datepicker-cell -day- -other-month-">30</div>
-            ${run(daysIn(at), (day) => `<div class="air-datepicker-cell -day-" data-year="${at.year}" data-month="${at.month}" data-date="${day}" data-on="${day}">${day}</div>`)}
-          </div></div></div>
+          <div class="air-datepicker--content"><div class="air-datepicker-body -days-"><div class="air-datepicker-body--cells -days-">${weeks(
+            at,
+            (day, outside) =>
+              `<div class="air-datepicker-cell -day-${outside ? " -other-month-" : ""}" data-year="${at.year}" data-month="${at.month}" data-date="${day}"${outside ? "" : ` data-on="${day}"`}>${day}</div>`,
+          ).join("")}</div></div></div>
         </div>`;
       box(
         "air",
@@ -283,119 +330,133 @@
         { year: 2026, month: 9 },
         {
           html: air,
-          hears: by("[data-action=next]", "[data-action=prev]", "[data-on]"),
+          hears: by("[data-action=next]", "[data-action=prev]"),
           writes: ({ year, month, day }) => `${day} ${LEVANTINE[month]} ${year}`,
         },
       );
 
       // A Hijri calendar from right to left in Arabic digits, as bootstrap's Hijri pickers draw it.
       const hijri = (at) => `
-        <div class="bootstrap-datetimepicker-widget hijri" dir="rtl"><div class="datepicker-days"><table class="table-condensed">
+        <div class="bootstrap-datetimepicker-widget" dir="rtl"><div class="datepicker-days"><table class="table-condensed">
           <thead><tr>
             <th class="prev" data-action="previous"><span class="glyphicon glyphicon-chevron-right" title="الشهر السابق"></span></th>
             <th class="picker-switch" data-action="pickerSwitch" colspan="5" title="اختر الشهر">${HIJRI[at.month]} ${arabic(at.year)}</th>
             <th class="next" data-action="next"><span class="glyphicon glyphicon-chevron-left" title="الشهر التالي"></span></th>
           </tr></thead>
-          <tbody><tr>${run(at.month % 2 === 0 ? 30 : 29, (day) => `<td class="day" data-action="selectDay" data-on="${day}">${arabic(day)}</td>${day % 7 === 0 ? "</tr><tr>" : ""}`)}</tr></tbody>
+          <tbody>${weeks(at, (day, outside) =>
+            outside
+              ? `<td class="day old">${arabic(day)}</td>`
+              : `<td class="day" data-action="selectDay" data-on="${day}">${arabic(day)}</td>`,
+          )
+            .map((week) => `<tr>${week}</tr>`)
+            .join("")}</tbody>
         </table></div></div>`;
+      const hijriHears = by("[data-action=next]", "[data-action=previous]");
       box(
         "hijri",
         "تاريخ المباشرة",
         { year: 1448, month: 6 },
-        {
-          html: hijri,
-          hears: by("[data-action=next]", "[data-action=previous]", "[data-on]"),
-          writes: (day) => arabic(slashes(day)),
-        },
+        { html: hijri, hears: hijriHears, writes: (day) => arabic(slashes(day)) },
       );
+      // It is asked for a day of 2027, which no number of presses reaches.
+      box("far", "Entry date", { year: 1448, month: 6 }, { html: hijri, hears: hijriHears });
 
       // What only the person fills, in a calendar that the agent could turn.
       box(
         "born",
         "Date of birth",
         { year: 2026, month: 11 },
-        { html: bootstrap, hears: by(".next", ".prev", "[data-on]") },
+        { html: bootstrap, hears: by(".next", ".prev") },
       );
 
-      // From here on, calendars that go to the person. Each is plain but for its arrows or its title.
-      const plain =
-        (next, title = (at) => `${ENGLISH[at.month]} ${at.year}`, previous = "") =>
-        (at) =>
-          `
-        <div class="picker"><div class="top">${previous}<b>${title(at)}</b>${next}</div>
-          <div class="days">${run(daysIn(at), (day) => `<span data-on="${day}">${day}</span>`)}</div></div>`;
-      const NEXT = '<button type="button" class="picker-next">›</button>';
+      // From here on, one plain calendar with other arrows, and what its page does for them.
       const AT = () => ({ year: 2026, month: 11 });
-      const days = (target, { pick }) =>
-        target.closest("[data-on]") && pick(Number(target.closest("[data-on]").dataset.on));
-      /** Hears one arrow of any kind, by the class it has here. */
+      const NEXT = '<button type="button" class="picker-next">›</button>';
+      const plain =
+        (next, foot = "") =>
+        (at, shown = at) =>
+          `
+        <div class="pop"><div class="picker">
+          <div class="top"><b>${ENGLISH[at.month]} ${at.year}</b>${next}</div>
+          <div class="days">${weeks(shown, (day, outside) =>
+            outside ? `<span>${day}</span>` : `<span data-on="${day}">${day}</span>`,
+          ).join("")}</div>
+        </div>${foot}</div>`;
+      /** Hears the arrow with `moves`, and a day. */
       const arrow = (moves) => (target, told) => {
-        if (target.closest(".picker-next, .told")) moves(told);
-        else days(target, told);
+        const day = target.closest("[data-on]");
+        if (target.closest(".picker-next")) moves(told);
+        else if (day) told.pick(Number(day.dataset.on));
       };
-      const one = arrow(({ turn }) => turn(1));
-      const stays = arrow(({ count }) => count());
-      box("stays", "End date", AT(), { html: plain(NEXT), hears: stays, holds: "4 May 2026" });
-      box("jumps", "Visit date", AT(), {
+      const once = arrow(({ turn }) => turn(1));
+      box("stays", "End date", AT(), {
         html: plain(NEXT),
-        hears: arrow(({ turn }) => turn(6)),
-      });
-      box("backward", "Interview date", AT(), {
-        html: plain(NEXT),
-        hears: arrow(({ turn }) => turn(-1)),
-      });
-      box("unnamed", "Shift date", AT(), {
-        html: plain(NEXT, (at) => `Moon ${"ABCDEFGHIJKL"[at.month]} ${at.year}`),
-        hears: one,
-      });
-      // Two arrows that point on, and nothing that says which is the month's.
-      box("doubled", "Return date", AT(), { html: plain(NEXT + NEXT), hears: one });
-      // Where an arrow stands and points is no proof of what it does.
-      box("pointing", "Second day", AT(), {
-        html: plain('<button type="button" class="told">›</button>'),
-        hears: one,
+        hears: arrow(({ count }) => count()),
+        holds: "4 May 2026",
       });
       box("submits", "Third day", AT(), {
         html: plain('<button class="picker-next">›</button>'),
-        hears: one,
+        hears: once,
         inForm: true,
       });
       box("links", "Leaving date", AT(), {
         html: plain('<a href="/elsewhere" class="picker-next">›</a>'),
-        hears: one,
-      });
-      box("saves", "Last date", AT(), {
-        html: plain('<button type="button" class="picker-next">Save and next</button>'),
-        hears: one,
-      });
-      box("yearly", "Trip date", AT(), {
-        html: plain('<button type="button" class="told" aria-label="Next year">»</button>'),
-        hears: arrow(({ turn }) => turn(12)),
+        hears: once,
       });
       // It shows the month asked for, so its day is picked with no arrow at all.
-      box("shown", "Free day", AT(), { html: plain(""), hears: days });
-      // A step of the form that stood there before the calendar came beside it.
-      const group = document.createElement("div");
-      const step = document.createElement("button");
-      step.type = "button";
-      step.textContent = "Next";
-      presses.step = 0;
-      step.addEventListener("click", () => (presses.step += 1));
-      box("beside", "Entry date", AT(), { html: plain(""), hears: days });
-      group.append(document.body.lastElementChild, step);
-      document.body.append(group);
-      // A page that asks its site for something with each turn of the month.
+      box("shown", "Free day", AT(), { html: plain(""), hears: once });
+      // A step of the form that comes with its calendar, and sends the form.
+      box("foot", "Last date", AT(), {
+        html: plain(
+          "",
+          '<div class="foot"><button type="button" class="picker-next">Next</button></div>',
+        ),
+        hears: arrow(({ count }) => {
+          count();
+          form.requestSubmit();
+        }),
+      });
+      // Its title turns at once, and its days a moment later.
+      const late = plain(NEXT);
+      box("late", "Second day", AT(), {
+        html: late,
+        hears: arrow(({ at, turn, draw, calendar }) => {
+          const before = { ...at };
+          turn(1);
+          calendar.innerHTML = late(at, before);
+          setTimeout(() => draw(), 300);
+        }),
+      });
+      // Its first turn comes late, after the press by the mouse's button that it has no ear for.
+      let waits = 1900;
+      box("slow", "Visit date", AT(), {
+        html: plain(NEXT),
+        hears: arrow(({ turn }) => {
+          setTimeout(() => turn(1), waits);
+          waits = 0;
+        }),
+      });
+      // It writes the month before the one its day is of, in words. Its empty cells are marked as days
+      // of the next month.
+      box("writes", "Trip date", AT(), {
+        html: (at) =>
+          plain(NEXT)(at).replaceAll(/<span>\d+<\/span>/g, '<span class="next-month"></span>'),
+        hears: once,
+        writes: ({ year, month, day }) => `${day} ${EGYPTIAN[month - 1]} ${year}`,
+      });
+      // It tells its site of each turn, at the address the page saves to by itself.
       box("asks", "Final day", AT(), {
         html: plain(NEXT),
         hears: arrow(({ turn }) => {
           turn(1);
-          void fetch("/applications", { method: "POST", body: "month=1" });
+          void fetch("/typed/month", { method: "POST", body: "turned" });
         }),
       });
 
       window.kept = () => ({
         ...Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, value()])),
         presses,
+        focus: document.activeElement.id,
       });
     </script>
   </body>
