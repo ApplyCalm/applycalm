@@ -1,5 +1,5 @@
 // How a person who never used Tailscale sets it up, in the order of the computer's own guide, with
-// the button that leads to it in this phone's store.
+// the button that leads to it in this phone's store under the step that needs it.
 import { TAILSCALE_PAGES } from "@applycalm/core/phone-link/tailscale-pages";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,9 +14,8 @@ import { tailscaleSteps } from "./away-words.ts";
 
 const STORE = Platform.OS === "ios" ? TAILSCALE_PAGES.iPhone : TAILSCALE_PAGES.android;
 
-export function TailscaleSteps() {
+function OpenStore() {
   const { t } = useTranslation();
-  const numbers = new Intl.NumberFormat(LOCALE[useLanguage()]);
   const [failed, setFailed] = useState(false);
   const opens = async () => {
     setFailed(false);
@@ -24,20 +23,32 @@ export function TailscaleSteps() {
     setFailed(status === "rejected");
   };
   return (
-    <View style={{ gap: SPACE.m }}>
-      {tailscaleSteps(t).map((step, at) => (
-        <View key={step} accessible style={{ flexDirection: "row", gap: SPACE.s }}>
-          <Words tone="inkMuted" level>
-            {numbers.format(at + 1)}
-          </Words>
-          <Words fills>{step}</Words>
-        </View>
-      ))}
-      {failed ? <Said tone="danger">{t("help.tailscale.notOpened")}</Said> : null}
+    <>
       <Button
         label={Platform.OS === "ios" ? t("help.tailscale.appStore") : t("help.tailscale.playStore")}
         onPress={() => void opens()}
       />
+      {failed ? <Said tone="danger">{t("help.tailscale.notOpened")}</Said> : null}
+    </>
+  );
+}
+
+export function TailscaleSteps() {
+  const { t } = useTranslation();
+  const numbers = new Intl.NumberFormat(LOCALE[useLanguage()]);
+  return (
+    <View style={{ gap: SPACE.m }}>
+      {tailscaleSteps(t).map(({ step, words }, at) => (
+        <View key={step} style={{ gap: SPACE.s }}>
+          <View accessible style={{ flexDirection: "row", gap: SPACE.s }}>
+            <Words tone="inkMuted" level>
+              {numbers.format(at + 1)}
+            </Words>
+            <Words fills>{words}</Words>
+          </View>
+          {step === "phone" ? <OpenStore /> : null}
+        </View>
+      ))}
     </View>
   );
 }

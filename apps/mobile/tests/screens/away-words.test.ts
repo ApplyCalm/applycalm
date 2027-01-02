@@ -56,11 +56,14 @@ for (const [language, choice] of [
     }
   });
 
-  void test(`in ${language}, the steps name the computer's button as it reads there`, () => {
-    const [computer, phone, home] = tailscaleSteps(t);
-    assert.ok(computer?.includes(desktopButton(language)) === true, computer);
-    assert.match(phone ?? "", /Tailscale.*VPN/u);
-    assert.match(home ?? "", /ApplyCalm.*Wi-Fi/u);
+  void test(`in ${language}, the steps go as the computer's guide does, and name its button as it reads there`, () => {
+    const steps = tailscaleSteps(t);
+    assert.deepEqual(
+      steps.map(({ step }) => step),
+      ["computer", "home", "phone", "try"],
+    );
+    const [computer] = steps;
+    assert.ok(computer?.words.includes(desktopButton(language)) === true, computer?.words);
   });
 
   void test(`in ${language}, a phone with no key for the server is told how it gets one`, () => {

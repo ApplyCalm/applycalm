@@ -22,11 +22,17 @@ interface AwayWords {
   readonly steps: readonly ("help" | "howTo")[];
 }
 
+interface TailscaleStep {
+  readonly step: "computer" | "home" | "phone" | "try";
+  readonly words: string;
+}
+
 /** What sets Tailscale up, in the order of the computer's own guide (TailscaleGuide.tsx there). */
-export const tailscaleSteps = (t: TFunction): readonly string[] => [
-  t("help.tailscale.computer"),
-  t("help.tailscale.phone"),
-  t("help.tailscale.home"),
+export const tailscaleSteps = (t: TFunction): readonly TailscaleStep[] => [
+  { step: "computer", words: t("help.tailscale.computer") },
+  { step: "home", words: t("help.tailscale.home") },
+  { step: "phone", words: t("help.tailscale.phone") },
+  { step: "try", words: t("help.tailscale.try") },
 ];
 
 export function awayWords(t: TFunction, { server, canMeet, tooOld }: Ways): AwayWords {

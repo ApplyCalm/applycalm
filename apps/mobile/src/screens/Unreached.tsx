@@ -9,6 +9,7 @@ import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
+import { Words } from "../parts/Words.tsx";
 import { link, SERVER_KNOWN } from "../phone.ts";
 import { SPACE } from "../theme/tokens.ts";
 import { useLink } from "../use.ts";
@@ -61,21 +62,32 @@ export function AwayButtons({ off = false, onAgain }: AwayButtonsProps) {
   );
 }
 
+/** First what helps a person who has Tailscale, and then how another one gets it once they are home. */
+function AwayOverTailscale() {
+  const { t } = useTranslation();
+  return (
+    <View style={{ paddingTop: SPACE.m }}>
+      <Card title={t("help.away")}>
+        <View style={{ padding: SPACE.l }}>
+          <Words>{t("help.tailscale.already")}</Words>
+        </View>
+        <View style={{ gap: SPACE.m, padding: SPACE.l }}>
+          <Words>{t("help.tailscale.later")}</Words>
+          <Words tone="inkMuted">{t("help.tailscale.what")}</Words>
+          <TailscaleSteps />
+        </View>
+      </Card>
+    </View>
+  );
+}
+
 export function Away() {
   const { t } = useTranslation();
   const { help, steps } = useAwayWords();
   return (
-    <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help}>
+    <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help} long>
       <AwayButtons />
-      {steps.includes("help") ? (
-        <View style={{ paddingTop: SPACE.m }}>
-          <Card title={t("help.tailscale.title")}>
-            <View style={{ padding: SPACE.l }}>
-              <TailscaleSteps />
-            </View>
-          </Card>
-        </View>
-      ) : null}
+      {steps.includes("help") ? <AwayOverTailscale /> : null}
     </Notice>
   );
 }

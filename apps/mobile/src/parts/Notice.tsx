@@ -11,12 +11,14 @@ interface NoticeProps {
   readonly tone: keyof Colours;
   readonly title: string;
   readonly help: string;
+  /** `help` is a paragraph, which reads from the start edge. */
+  readonly long?: boolean;
   /** What the person can do about it. */
   readonly children?: ReactNode;
 }
 
 /** What happened, in a line, why and what to do next. A screen reader hears it as it comes. */
-export function Notice({ icon, tone, title, help, children }: NoticeProps) {
+export function Notice({ icon, tone, title, help, long = false, children }: NoticeProps) {
   const colours = useColours();
   useEffect(() => AccessibilityInfo.announceForAccessibility(`${title}. ${help}`), [title, help]);
   return (
@@ -38,7 +40,7 @@ export function Notice({ icon, tone, title, help, children }: NoticeProps) {
           <Words size="title" weight="strong" heading centred>
             {title}
           </Words>
-          <Words tone="inkMuted" centred>
+          <Words tone="inkMuted" centred={!long}>
             {help}
           </Words>
         </View>
