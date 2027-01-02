@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { Effect, Result } from "effect";
-import { type Heard, readTool, runLines } from "../../src/cli/lines.ts";
+import { type CliCommand, type Heard, readTool, runLines } from "../../src/cli/lines.ts";
 import { TurnPrograms } from "../../src/turn-programs.ts";
-import { holdOpen } from "../hold.ts";
+import { holdOpen, holdPipes } from "../hold.ts";
 
 // More than a pipe holds, so the tool is sure to leave some of it unread.
 const input = `${"a".repeat(4_000_000)}\n`;
@@ -79,25 +79,38 @@ void test("a tool that goes on without its input is given up", async (t) => {
   assert.equal(answer.failure.step, "transport");
 });
 
-/** Runs a turn without input on `script`, whose tool exits while a program it left holds its output. */
-async function leaves(t: TestContext, script: string, said: () => Promise<void>) {
-  const cwd = mkdtempSync(join(tmpdir(), "cli-lines-"));
-  t.after(() => rmSync(cwd, { recursive: true }));
-  const hold = holdOpen(cwd);
+/** What a turn hears of each line of leaves.ts. */
+const HEARD: Readonly<Record<string, readonly Heard[]>> = {
+  started: [{ kind: "started" }],
+  said: [{ kind: "said", words: "Filled" }],
+  ended: [{ kind: "ended" }],
+};
+const SERVER = { url: "http://127.0.0.1:1/mcp", authorization: "", toolTimeoutSec: 60 };
+const LEAVES = join(import.meta.dirname, "leaves.ts");
+
+/**
+ * Runs a turn of `program`, or of leaves.ts with `words`, on a clock that stands until a test moves
+ * it. Gives how the turn ends, and when its tool has exited.
+ */
+async function turnOf(
+  t: TestContext,
+  words: readonly string[],
+  { said = async () => undefined, heard, program = process.execPath, more }: TurnOf = {},
+) {
+  const hold = await holdPipes();
   t.after(() => hold.close());
+  const cwd = mkdtempSync(join(tmpdir(), "cli-lines-"));
+  t.after(() => rmSync(cwd, { recursive: true, maxRetries: 3 }));
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const exited = Promise.withResolvers<unknown>();
-  const started = (child: ChildProcess) => void once(child, "exit").then(exited.resolve);
-  const args = ["-c", `exec 3<hold 0<&-; read -r word <&3 & ${script}`];
-  const words: Record<string, readonly Heard[]> = {
-    started: [{ kind: "started" }],
-    said: [{ kind: "said", words: "Filled" }],
-    ended: [{ kind: "ended" }],
-  };
-  const turn = { cwd, prompt: "", compactPrompt: "", task: "Fill it", said };
-  const server = { url: "http://127.0.0.1:1/mcp", authorization: "", toolTimeoutSec: 60 };
-  const command = { program: "/bin/sh", args, cwd, env: {} };
-  const task = runLines("grok", command, { ...turn, server }, (line) => words[line] ?? []);
+  const started = (child: ChildProcess) => void once(child, "exit").then(exited.resolve, () => {});
+  const env = { ELECTRON_RUN_AS_NODE: "1", TEST_PIPE_PORT: hold.port };
+  const command = { program, args: [LEAVES, ...words], cwd, env, ...more };
+  const turn = { cwd, prompt: "", compactPrompt: "", task: "Fill it", said, server: SERVER };
+  const task = runLines("grok", command, turn, (line) => {
+    heard?.(line);
+    return HEARD[line] ?? [];
+  });
   const run = Effect.result(task).pipe(Effect.provideService(TurnPrograms, { started }));
   const end = Effect.runPromise(run, { signal: t.signal }).then((result) =>
     Result.isFailure(result) ? result.failure.step : result.success,
@@ -105,13 +118,26 @@ async function leaves(t: TestContext, script: string, said: () => Promise<void>)
   return { end, exited: exited.promise };
 }
 
-// The timeout ends these where a turn waits for the program its tool left.
+interface TurnOf {
+  readonly said?: () => Promise<void>;
+  /** Hears each line the turn reads. */
+  readonly heard?: (line: string) => void;
+  readonly program?: string;
+  /** What else the tool gets. */
+  readonly more?: Pick<CliCommand, "input" | "asks">;
+}
+
+// The timeout ends each of these where a turn waits for the program its tool left.
+const LEFT = { timeout: 20_000 };
+
 void test(
   "a turn ends two seconds after its tool exited, though a program it left holds its output",
-  { timeout: 20_000 },
+  LEFT,
   async (t) => {
     const said = Promise.withResolvers<void>();
-    const { end, exited } = await leaves(t, "echo started; echo said", async () => said.resolve());
+    const { end, exited } = await turnOf(t, ["no result", "holds"], {
+      said: async () => said.resolve(),
+    });
     await Promise.all([said.promise, exited]);
     let over = false;
     void end.then(() => (over = true));
@@ -124,24 +150,65 @@ void test(
 );
 
 void test(
-  "what a tool wrote before it exited is read whole, however long the app takes over a line",
-  { timeout: 20_000 },
+  "a program the tool left that writes without a pause does not keep the turn either",
+  LEFT,
   async (t) => {
-    const [said, kept] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-    // The result has no end of line, and comes after more than the app reads at once.
-    const script = "printf 'started\\nsaid\\n%040000d\\nended' 0";
-    const { end, exited } = await leaves(t, script, () => {
-      said.resolve();
-      return kept.promise;
+    const wrote = Promise.withResolvers<void>();
+    const { end, exited } = await turnOf(t, ["no result", "writes"], {
+      heard: (line) => {
+        if (line === "y") wrote.resolve();
+      },
     });
-    await Promise.all([said.promise, exited]);
+    await Promise.all([exited, wrote.promise]);
     t.mock.timers.tick(2000);
-    await setImmediate();
-    t.mock.timers.reset();
-    kept.resolve();
-    assert.equal(await end, "completed");
+    assert.equal(await end, "closed");
   },
 );
+
+// With the person's own setup the tool asks before it acts, which is no matter here.
+const asks = () => ({ hear: () => false, end: () => undefined });
+for (const [how, more] of [
+  ["", {}],
+  [" and left its input unread", { input }],
+  [" with the person's own setup", { asks }],
+] as const)
+  void test(
+    `what a tool wrote before it exited${how} is read whole, however long the app takes`,
+    LEFT,
+    async (t) => {
+      const [said, kept] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+      const { end, exited } = await turnOf(t, ["late result", "holds"], {
+        more,
+        said: () => {
+          said.resolve();
+          return kept.promise;
+        },
+      });
+      // The tool exits though the app is still busy with its first words.
+      await Promise.all([said.promise, exited]);
+      t.mock.timers.tick(2000);
+      await setImmediate();
+      kept.resolve();
+      assert.equal(await end, "completed");
+    },
+  );
+
+void test("a turn whose tool still runs as it ends leaves no wait behind", LEFT, async (t) => {
+  const { end, exited } = await turnOf(t, ["stays"]);
+  const waits = t.mock.method(globalThis, "setTimeout");
+  const ended = t.mock.method(globalThis, "clearTimeout");
+  assert.equal(await end, "completed");
+  await exited;
+  await setImmediate();
+  const cleared = ended.mock.calls.map((call) => call.arguments[0]);
+  const left = waits.mock.calls.filter((call) => !cleared.includes(call.result));
+  assert.equal(left.length, 0);
+});
+
+void test("a turn whose program does not start says so", LEFT, async (t) => {
+  const { end } = await turnOf(t, [], { program: join(tmpdir(), "no-such-tool") });
+  assert.equal(await end, "launch");
+});
 
 void test("a turn refused before its tools are known counts nothing", async () => {
   const used: Heard = {

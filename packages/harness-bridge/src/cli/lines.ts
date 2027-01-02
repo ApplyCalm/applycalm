@@ -1,5 +1,6 @@
 // Runs a tool that prints one JSON event a line, and passes on what each line says.
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { finished, PassThrough, type Readable } from "node:stream";
 import { Effect } from "effect";
 import { steersOf } from "../steer.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
@@ -45,6 +46,9 @@ function outputEnds({ stdout }: ChildProcessWithoutNullStreams) {
   stdout.once("close", () => clearTimeout(wait));
 }
 
+const hasExited = ({ exitCode, signalCode }: ChildProcessWithoutNullStreams): boolean =>
+  exitCode !== null || signalCode !== null;
+
 // A tool reads words sent into its turn, and answers to what it asks, from its input, which stays
 // open for them.
 function launch(command: CliCommand, told: ToldPrograms | undefined) {
@@ -63,7 +67,7 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
   return {
     child,
     async stop() {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+      if (!hasExited(child)) child.kill("SIGTERM");
       const force = setTimeout(() => child.kill("SIGKILL"), STOP_MS);
       await exited;
       clearTimeout(force);
@@ -74,32 +78,18 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
 }
 
 /**
- * The output of a turn's tool. A program the tool left behind can hold it open, so from STOP_MS after
- * the tool's exit this ends where no more is there. What the tool wrote is there by then.
+ * What a turn's tool writes, taken from its pipe as it comes, so the turn has all of it however long
+ * the app takes over a line. STOP_MS after the tool's exit the pipe closes, and this ends.
  */
-async function* turnOutput(child: ChildProcessWithoutNullStreams) {
-  const chunks = child.stdout.setEncoding("utf8").iterator();
-  let late = false;
-  let none = Promise.withResolvers<undefined>();
-  let timer: NodeJS.Timeout | undefined;
-  const end = () => {
-    late = true;
-    // A timer that is due runs before output that came is read, so that has its turn first.
-    setImmediate(none.resolve, undefined);
-  };
-  child.once("exit", () => (timer = setTimeout(end, STOP_MS)));
-  try {
-    for (;;) {
-      none = Promise.withResolvers();
-      if (late) timer = setTimeout(end, 0);
-      const next = await Promise.race([chunks.next(), none.promise]);
-      if (next === undefined || next.done) return;
-      yield String(next.value);
-    }
-  } finally {
-    clearTimeout(timer);
-    child.stdout.destroy();
-  }
+function turnOutput(child: ChildProcessWithoutNullStreams): Readable {
+  const { stdout } = child;
+  const came = new PassThrough({ highWaterMark: Number.MAX_SAFE_INTEGER });
+  stdout.pipe(came, { end: false });
+  finished(stdout, { writable: false }, () => came.end());
+  came.once("close", () => stdout.destroy());
+  if (hasExited(child)) outputEnds(child);
+  else child.once("exit", () => outputEnds(child));
+  return came.setEncoding("utf8");
 }
 
 // Only LF ends an event. A CV can contain Unicode line separators.
@@ -206,12 +196,8 @@ export const runLines = (
     const asks = command.asks?.((line) => child.stdin.write(line));
     // No card outlives a stop, which can take the tool a moment.
     stopped.addEventListener("abort", () => asks?.end(), { once: true });
-    // Nor its program. With the person's own setup, one it started can go on after it.
-    child.once("exit", () => {
-      if (asks === undefined) return;
-      asks.end();
-      outputEnds(child);
-    });
+    // Nor its program.
+    child.once("exit", () => asks?.end());
     let started = false;
     const fail = (step: string, limit?: Limit) => {
       // A tool past its lockdown gets no time to wind down.
@@ -237,10 +223,8 @@ export const runLines = (
       if (heard.kind === "started") steers.open();
       return end;
     };
-    // With the person's own setup the wait has its end above.
-    const output = asks ? child.stdout.setEncoding("utf8") : turnOutput(child);
     const ended = async () => {
-      for await (const line of linesOf(output)) {
+      for await (const line of linesOf(turnOutput(child))) {
         if (!stopped.aborted && asks?.hear(line)) continue;
         for (const heard of read(line)) {
           if (stopped.aborted) break;
@@ -248,7 +232,7 @@ export const runLines = (
           if (end !== undefined) return end;
         }
       }
-      throw new CliFailure({ provider, step: "closed" });
+      throw new CliFailure({ provider, step: child.pid === undefined ? "launch" : "closed" });
     };
     return ended().finally(() => {
       steers.end();
