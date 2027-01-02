@@ -1,7 +1,7 @@
 // Picks a day in the calendar a page opens for a read-only box (open-box.ts), as a person would: its
 // year, its month, then the day. It acts only on parts that showed with that box, and only on one
 // month of days beside one year and one month, in lists that hold them or in a title between arrows
-// that turn it (calendar-arrows.ts). What the page sends meanwhile waits for the person
+// that turn it (calendar-turning.ts). What the page sends meanwhile waits for the person
 // (held-step.ts). A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { WebContents } from "electron";
 import type { ElementHandle, JSHandle } from "playwright-core";
@@ -18,20 +18,21 @@ import {
   showsDay,
   yearAndMonth,
 } from "./calendar-date.ts";
+import { fieldsAround, letGo, type Numbers, numbersOnPage } from "./calendar-page.ts";
+import { pressPart, type Proof } from "./calendar-parts.ts";
 import {
-  besideDays,
-  dayIsOn,
-  fieldsAround,
-  innermost,
-  letGo,
-  type Numbers,
-  numbersOnPage,
-  pressPart,
-} from "./calendar-page.ts";
-import { arrowsIn, titleIn, type Way } from "./calendar-title.ts";
-import { dispatchClick } from "./click.ts";
+  type Arrow,
+  type Days,
+  isSameArrow,
+  isSettled,
+  type Keep,
+  showsSame,
+  type Turning,
+  turningOf,
+} from "./calendar-turning.ts";
+import type { Way } from "./calendar-words.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
-import { heldChange } from "./held-step.ts";
+import { heldChange, heldPress, unheld } from "./held-step.ts";
 import { personsNow, withNoDialog } from "./step.ts";
 import { kitOnPage } from "./written.ts";
 
@@ -69,33 +70,17 @@ interface Part {
   readonly read: CalendarField;
 }
 
-/** One month of days as the page draws it now. */
-interface Days {
-  /** The part of the page that shows `day`, when the month has it. */
-  readonly cell: (day: number) => Promise<ElementHandle | null>;
-}
-
 /** One whose year and month stand in lists or boxes. */
 interface Listed extends Days {
   readonly year: Part;
   readonly month: Part;
 }
 
-/** One whose title says its year and its month. */
-interface Turning extends Days {
-  readonly year: number;
-  readonly month: number;
-  /** The one part that turns it `way`, when the page proves that there is one. */
-  readonly arrow: (way: Way) => Promise<ElementHandle | null>;
-}
-
 type Calendar = Listed | Turning;
 const turns = (calendar: Calendar): calendar is Turning => "arrow" in calendar;
 
 /** Runs `use` with a way to keep handles, and lets go of them all after it. */
-async function withHandles<A>(
-  use: (keep: <H extends JSHandle>(handle: H) => H) => Promise<A>,
-): Promise<A> {
+async function withHandles<A>(use: (keep: Keep) => Promise<A>): Promise<A> {
   const kept: JSHandle[] = [];
   try {
     return await use((handle) => {
@@ -107,8 +92,6 @@ async function withHandles<A>(
     await Promise.allSettled(kept.map((handle) => handle.dispose()));
   }
 }
-
-type Keep = <H extends JSHandle>(handle: H) => H;
 
 /** The calendar as it opened, a way to keep handles, and how the act goes. */
 interface Going {
@@ -129,19 +112,22 @@ async function calendarNow(
   if (month === undefined) return undefined;
   const { at, days } = month;
   const fields = keep(await box.evaluateHandle(fieldsAround, { kit, numbers, at, days }));
-  const read = await fields.evaluate((found) => found.read.map((one) => ({ ...one })));
+  const { read, theirs } = await fields.evaluate((found) => ({
+    read: found.read.map((one) => ({ ...one })),
+    theirs: found.theirs === true,
+  }));
+  if (theirs) return undefined;
+  const cell = async (day: number) => {
+    if (day > days) return null;
+    const on = keep(await numbers.evaluateHandle((all, one) => all.cells[one], at + day - 1));
+    const word = await numbers.evaluate((all, one) => all.words[one] ?? "", at + day - 1);
+    const element = on.asElement();
+    return element && { on: element, word };
+  };
   const places = yearAndMonth(read);
-  const cell = async (day: number) =>
-    day > days
-      ? null
-      : keep(await numbers.evaluateHandle((all, one) => all.cells[one], at + day - 1)).asElement();
   if (places === undefined) {
-    const beside = keep(await box.evaluateHandle(besideDays, { kit, numbers, at, days }));
-    const said = await beside.evaluate((found) => found.read.map((one) => ({ ...one })));
-    const title = titleIn(said, days);
-    const arrow = async (way: Way) =>
-      keep(await beside.evaluateHandle(innermost, { kit, at: arrowsIn(said, way) })).asElement();
-    return title && { ...title, arrow, cell };
+    const turning = await turningOf({ box, on: { kit, numbers, at, days }, fields }, keep);
+    return turning && { ...turning, cell };
   }
   const part = async (place: number): Promise<Part | undefined> => {
     const on = keep(await fields.evaluateHandle((found, one) => found.fields[one], place));
@@ -188,66 +174,130 @@ function yearValue({ options }: CalendarField, asked: string): string | undefine
   return listed?.off === true ? undefined : listed?.value;
 }
 
-/** Presses `part` as `pressPart` does, and gives whether it did. */
+/** Whether `calendar` shows the month of `day`. */
+const opensAt = (calendar: Calendar, day: AskedDay): boolean =>
+  turns(calendar)
+    ? monthsTo(day, calendar) === 0
+    : holdsNumber(calendar.year.read, String(day.year)) &&
+      holdsNumber(calendar.month.read, monthValue(calendar.month.read, day.month) ?? "");
+
+/** Presses `on` as `pressPart` does while `proof` still holds, and gives whether it did. */
 async function pressed(
-  part: ElementHandle,
+  on: ElementHandle,
   button: boolean,
-  { keep, working }: Going,
+  proof: Proof | { readonly near: Arrow["near"] },
+  working: Working,
 ): Promise<boolean> {
-  const kit = keep(await part.evaluateHandle(kitOnPage));
-  return withNoDialog(part, async () => {
-    working.stillAtWork();
-    if (!(await part.evaluate(pressPart, { kit, button }))) return false;
-    agentUses(working.page);
-    return true;
-  });
+  const kit = await on.evaluateHandle(kitOnPage);
+  try {
+    return await withNoDialog(on, async () => {
+      working.stillAtWork();
+      if (!(await on.evaluate(pressPart, { kit, button, proof }))) return false;
+      agentUses(working.page);
+      return true;
+    });
+  } finally {
+    // A page that is gone took it with it.
+    await Promise.allSettled([kit.dispose()]);
+  }
 }
 
-/** Turns `opened` by its arrows to the month of the day asked for, and gives what it shows there. */
-function turnedTo(
+/** A calendar as it was read once, and the end of the handles of that read. */
+interface Reading {
+  readonly shows: Turning;
+  readonly end: () => Promise<void>;
+}
+
+/** Reads the calendar of `box` again and again, when it is one that turns, and ends what is left. */
+function readings(box: ElementHandle, before: Asked["before"]) {
+  const opened = new Set<Pick<Reading, "end">>();
+  const read = async (): Promise<Reading | undefined> => {
+    const kept: JSHandle[] = [];
+    const end = async () => {
+      await Promise.allSettled(kept.splice(0).map((handle) => handle.dispose()));
+    };
+    // What a read that fails halfway kept ends with the others.
+    opened.add({ end });
+    const shows = await calendarNow(box, before, (handle) => {
+      kept.push(handle);
+      return handle;
+    });
+    if (shows !== undefined && turns(shows)) return { shows, end };
+    await end();
+    return undefined;
+  };
+  return { read, endAll: () => Promise.all([...opened].map(({ end }) => end())) };
+}
+
+/** Turns `opened` by its arrows to the month of the day asked for, and gives what it showed there. */
+async function turnedTo(
   box: ElementHandle,
   opened: Turning,
   { day, before }: Asked,
-  going: Going,
+  { working }: Going,
 ): Promise<Turning | undefined> {
-  const { keep, working } = going;
-  // Some pages hear a click and others the mouse's button, which the first press tells.
-  let heard = [false, true];
-  return turnTo(day, opened, async (was, way) => {
-    const turned = async () => {
-      const now = await calendarNow(box, before, keep);
-      return now !== undefined && turns(now) && monthsTo({ ...was, day: 1 }, now) !== 0
-        ? now
-        : undefined;
-    };
+  const { read, endAll } = readings(box, before);
+  /** Presses `arrow`, unless the calendar is another by now or proves another part. */
+  const press = async (was: Turning, way: Way, arrow: Arrow, button: boolean) => {
+    const now = await read();
+    const same = now !== undefined && showsSame(now.shows, was);
+    const proven = same ? await now.shows.arrow(way) : null;
+    const isIt = proven !== null && (await isSameArrow(proven, arrow));
+    const done = isIt && (await pressed(proven.on, button, { near: proven.near }, working));
+    await now?.end();
+    return done;
+  };
+  /** The month the page shows once `was` turned and its days are that month's. */
+  const turned = async (was: Turning): Promise<Reading | undefined> => {
+    let last: Reading | undefined;
+    return until(async () => {
+      const now = await read();
+      const isOther = now !== undefined && monthsTo({ ...was, day: 1 }, now.shows) !== 0;
+      const isNew = isOther && (await isSettled(now.shows, was, last?.shows));
+      await last?.end();
+      last = isOther ? now : undefined;
+      if (!isOther) await now?.end();
+      return isNew ? now : undefined;
+    }, working);
+  };
+  // Some pages hear a click and others the mouse's button. The one that turned it last goes first, as
+  // a turn that comes late may be the other's.
+  let ways = [false, true];
+  let here: Reading | undefined;
+  const turn = async (was: Turning, way: Way, mayPress: () => boolean) => {
     const arrow = await was.arrow(way);
-    if (arrow === null) return undefined;
-    for (const button of heard) {
-      if (!(await heldChange(box, working, () => pressed(arrow, button, going)))) return undefined;
+    for (const button of arrow === null ? [] : ways) {
+      if (arrow === null || !mayPress()) return undefined;
+      const done = await heldPress(box, working, () => press(was, way, arrow, button));
       // Nothing more is pressed once what the page sent for a turn waits.
-      if (working.sent()) return undefined;
-      const now = await until(turned, working);
+      if (!done || working.sent()) return undefined;
+      const now = await turned(was);
       if (now === undefined) continue;
-      heard = [button];
-      return now;
+      ways = [button, !button];
+      await here?.end();
+      here = now;
+      return now.shows;
     }
     return undefined;
-  });
+  };
+  try {
+    return await turnTo(day, opened, turn);
+  } finally {
+    await endAll();
+  }
 }
 
-/** Goes to the month of `asked` in its calendar, and gives the part that shows its day. */
-async function dayOf(
+/** Goes to the month of `asked` by the lists of `calendar`, and gives what it shows there. */
+async function listedAt(
   box: ElementHandle,
-  aim: Asked,
-  going: Going,
-): Promise<ElementHandle | null | undefined> {
-  const { day: asked, before } = aim;
-  const { calendar, keep, working } = going;
-  if (turns(calendar)) return (await turnedTo(box, calendar, aim, going))?.cell(asked.day);
+  calendar: Listed,
+  { day: asked, before }: Asked,
+  { keep, working }: Going,
+): Promise<Listed | undefined> {
   const now = () =>
     until(async () => {
       const shown = await calendarNow(box, before, keep);
-      return shown && turns(shown) ? undefined : shown;
+      return shown === undefined || turns(shown) ? undefined : shown;
     }, working);
   const typed = String(asked.year);
   const wanted = yearValue(calendar.year.read, typed);
@@ -261,26 +311,26 @@ async function dayOf(
   if (!holdsNumber(month.read, value))
     await heldChange(box, working, () => set(month, value, working));
   const shown = await now();
-  if (shown === undefined || !holdsNumber(shown.year.read, typed)) return undefined;
-  return holdsNumber(shown.month.read, value) ? shown.cell(asked.day) : undefined;
+  return shown !== undefined && opensAt(shown, asked) ? shown : undefined;
 }
 
-/** Presses `cell` as a plain event, when a person could, and gives whether it did. */
-async function pressDay(cell: ElementHandle, { keep, working }: Going): Promise<boolean> {
-  const kit = keep(await cell.evaluateHandle(kitOnPage));
-  if (!(await cell.evaluate(dayIsOn, kit))) return false;
-  working.stillAtWork();
-  if (!(await cell.evaluate(dispatchClick, null))) return false;
-  agentUses(working.page);
-  return true;
-}
-
-/** Whether `calendar` shows the month of `day`. */
-const opensAt = (calendar: Calendar, day: AskedDay): boolean =>
-  turns(calendar)
-    ? monthsTo(day, calendar) === 0
-    : holdsNumber(calendar.year.read, String(day.year)) &&
-      holdsNumber(calendar.month.read, monthValue(calendar.month.read, day.month) ?? "");
+/** Presses the day asked for, when the page shows its month as `there` did, and gives whether it did. */
+const pressDay = (
+  box: ElementHandle,
+  there: Calendar,
+  { day, before }: Asked,
+  { button, working }: { readonly button: boolean; readonly working: Working },
+): Promise<boolean> =>
+  withHandles(async (keep) => {
+    const now = await calendarNow(box, before, keep);
+    if (now === undefined || !opensAt(now, day)) return false;
+    if (turns(now) !== turns(there)) return false;
+    if (turns(now) && turns(there) && !showsSame(now, there)) return false;
+    // A page that says things over a socket may send more than its day by a press that nothing holds.
+    if ((button || turns(now)) && unheld(working.page)) return false;
+    const cell = await now.cell(day.day);
+    return cell !== null && pressed(cell.on, button, { day: cell.word }, working);
+  });
 
 /** Picks the day in the calendar that opened with `box`, which has the focus. */
 async function pickDay(
@@ -293,22 +343,25 @@ async function pickDay(
   if (showsDay(was, asked.day) === "yes") return "picked";
   // A calendar opens at the month of the day its box holds.
   const opensThere = opensAt(calendar, asked.day);
-  const cell = await dayOf(box, asked, going);
+  const there = await (turns(calendar)
+    ? turnedTo(box, calendar, asked, going)
+    : listedAt(box, calendar, asked, going));
   const changed = async () => {
     const value = await box.inputValue();
     return value === was ? undefined : value;
   };
   // The tab is the person's once the page sent something, and the day may stand in its box by then.
   const shows = () => (personsNow(working) ? changed() : until(changed, working));
+  const press = (button: boolean) =>
+    there === undefined
+      ? false
+      : heldChange(box, working, () => pressDay(box, there, asked, { button, working }));
   // Some boxes change with the month alone, which is no day of the agent's.
-  if (!cell || !(await heldChange(box, working, () => pressDay(cell, going))))
-    return (await changed()) === undefined ? undefined : "other";
+  if (!(await press(false))) return (await changed()) === undefined ? undefined : "other";
   let now = await shows();
   // Some calendars hear the mouse's button alone.
-  if (now === undefined && !personsNow(working)) {
-    await heldChange(box, working, () => pressed(cell, true, going));
+  if (now === undefined && !working.sent() && !personsNow(working) && (await press(true)))
     now = await shows();
-  }
   // Pressed again, a day that stood there changes nothing.
   if (now === undefined)
     return opensThere && showsDay(was, asked.day) !== "no" ? "picked" : undefined;
@@ -380,7 +433,7 @@ export const withCalendar = <A, R>(
       leftOpen.set(page, opened);
       // The year typed in has the focus, and a calendar that closes as it is left waits for that.
       const kit = keep(await box.evaluateHandle(kitOnPage));
-      if (day !== undefined && stopped === undefined)
+      if (day !== undefined && stopped === undefined && !working.sent())
         await heldChange(box, working, () => box.evaluate(letGo, { kit, opened }));
       if (came !== undefined) return { stopped: came };
       const year = turns(calendar) ? calendar.year : numberOf(calendar.year.read.value);

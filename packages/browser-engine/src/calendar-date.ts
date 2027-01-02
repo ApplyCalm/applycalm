@@ -1,7 +1,8 @@
 // What a calendar a page draws says in numbers: the day the agent asks for, the run of days of one
 // month, its month and its year, and whether a box shows that day (calendar.ts). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
-import { plainDigits } from "./guard/fold.ts";
+import { namesIn } from "./calendar-title.ts";
+import { foldedWords, plainDigits } from "./guard/fold.ts";
 
 /** A day as the page's own calendar counts it, whichever that is. */
 export interface AskedDay {
@@ -120,11 +121,29 @@ export const holdsNumber = (field: CalendarField, value: string): boolean =>
   numberOf(field.value) === numberOf(value);
 
 const WEEKDAY = /^(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?$/;
+// The names of months that are also a day of the week in some language, as "mar" is Tuesday in Spanish.
+const ALSO_WEEKDAYS = new Set("sat sub mawrth maw lun mar sab sen mei tir sht paz".split(" "));
 const TIME = /(?<!\d)\d{1,2}(?::\d{2}){1,2}\s*(?:[ap]m\b)?/giu;
 
 /**
+ * Whether the words of `said` name `month`: `unnamed` where a word of them is known in no language,
+ * and `no` where a name among them is surely another month's.
+ */
+function namesMonth(said: string, month: number): "no" | "yes" | "unnamed" {
+  const words = foldedWords(said).match(/[^\d ]+/g) ?? [];
+  const sure = namesIn(words.filter((word) => !ALSO_WEEKDAYS.has(word)));
+  const { named } = sure.named.length > 0 ? sure : namesIn(words);
+  // Words of two letters go with the day, as in "9th".
+  const rest = sure.rest.filter((word) => word.length > 2 && !WEEKDAY.test(word));
+  const isOther = named.length > 0 && !named.every((months) => months.includes(month));
+  if (isOther) return sure.named.length > 0 || rest.length === 0 ? "no" : "unnamed";
+  if (named.length > 0 && rest.length === 0) return "yes";
+  return words.length === 0 ? "no" : "unnamed";
+}
+
+/**
  * How a box that says `value` shows `asked`: `no`, `yes`, `swapped` where the day and the month may
- * stand the other way round, or `unnamed` where the month is in words that are no English name.
+ * stand the other way round, or `unnamed` where the month is in words that no language is known for.
  */
 export function showsDay(
   value: string,
@@ -138,13 +157,7 @@ export function showsDay(
   if (at < 0) return "no";
   const others = numbers.toSpliced(at, 1);
   if (others.length === 1) {
-    if (others[0] !== day) return "no";
-    // Words of two letters go with the day, as in "9th". "Mar" is Tuesday beside a Spanish month.
-    const words = said.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? [];
-    const names = words.filter((word) => !WEEKDAY.test(word)).map(monthNamed);
-    if (names.length === 0 && !/\p{L}/u.test(said)) return "no";
-    if (names.length === 0 || names.includes(0)) return "unnamed";
-    return names.includes(month) ? "yes" : "no";
+    return others[0] === day ? namesMonth(said, month) : "no";
   }
   const [first, second] = others;
   const inOrder = first === month && second === day;
