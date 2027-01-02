@@ -1,14 +1,17 @@
 // The status as the lock screen and the place beside the camera draw it.
 import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityElement,
   accessibilityHidden,
   accessibilityLabel,
   buttonStyle,
   font,
   foregroundStyle,
+  frame,
   layoutPriority,
   lineLimit,
   padding,
+  resizable,
 } from "@expo/ui/swift-ui/modifiers";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import type { ReactElement } from "react";
@@ -38,10 +41,14 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
     isStale ? quiet : foregroundStyle(waits ? colours.needs : colours.works);
   const small = font({ textStyle: "footnote" });
   const large = font({ textStyle: "headline" });
-  const icon = needs ? "exclamationmark.circle.fill" : "briefcase.fill";
-  // Without a text style of its own an icon has one size, also beside larger letters.
-  const sign = [font({ textStyle: "title2" }), tone(needs)];
-  const symbol = <Image systemName={icon} modifiers={[...sign, accessibilityLabel(heading)]} />;
+  // The app's own mark says whose status it is (widget-mark.ts). It takes its size from around it.
+  const box = [frame({ width: 20, height: 20 }), accessibilityElement("ignore")];
+  const mark = (says: ReturnType<typeof accessibilityLabel>) => (
+    <HStack modifiers={[...box, says]}>
+      <Image assetName="Mark" modifiers={[resizable()]} />
+    </HStack>
+  );
+  const beside = mark(accessibilityLabel(heading));
   const line = (address: string, ...parts: readonly ReactElement[]) => (
     <Link destination={address} modifiers={[buttonStyle("plain")]}>
       <HStack spacing={space.s}>{fromRight ? parts.toReversed() : parts}</HStack>
@@ -49,7 +56,7 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   );
   const top = line(
     opens,
-    <Image systemName={icon} modifiers={[...sign, accessibilityHidden()]} />,
+    mark(accessibilityHidden()),
     <Text modifiers={[large, lineLimit(1), ...(isStale ? [quiet] : [])]}>{heading}</Text>,
     <Spacer />,
   );
@@ -79,9 +86,9 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   const edge = { horizontal: space.s, bottom: space.s };
   return {
     banner: stack({ all: space.l }, [top, ...told(list, more)]),
-    compactLeading: symbol,
+    compactLeading: beside,
     compactTrailing: <Text modifiers={[tone(needs), large]}>{count}</Text>,
-    minimal: symbol,
+    minimal: beside,
     expandedCenter: stack({ horizontal: space.s }, [top]),
     expandedBottom: stack(edge, told(list.slice(0, opened.rows), opened.more)),
   };

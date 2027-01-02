@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The iPhone's lock screen and the place beside the camera show the ApplyCalm mark in place of a yellow exclamation mark, as the owner asked. The phone app ran on a real iPhone for the first time: the scan of the code, a whole application with Submit, a notification on the locked phone, VoiceOver, and the way from a mobile network through ApplyCalm's server and through Tailscale.
 - 2027-01-02 After Submit the phone says on both screens that the person applied for the job, where it sent them to the computer to look. The page of a computer that is not connected has Connect again.
 - 2027-01-02 The iPhone app started by a press on a notification while the phone is locked waits for the unlock before it reads what it kept. It took the computer, the language and the lock screen for lost, so it was in English, not connected and had no status on the lock screen. Found in the first trial on a real iPhone.
 - 2027-01-02 A part of a calendar that shows nothing is no arrow, also where it has a name for a screen reader. A press goes only to a part that still stands in its calendar, and the lists beside a day have to show the words they showed. A date in numbers beside the name of another month is a wrong day (Next 1193, the last points on #778).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.
 - 2027-01-02 A birth date counts over its months also past a question between them, as "Why do we ask?", and a question of more than eight words keeps a notice over it from taking its answers away.
 - 2027-01-02 A tick of a box with no label presses its words also where a star or an error stands beside them. It pressed the block around them, which a page that listens on the words alone did not hear (Next 1204).
-- 2027-01-02 The agent sees and ticks each of several boxes that a page draws in one block, a hidden box and then a part of its own with the words, as the Layui library does. The guard reads the whole block for each of them, so "Date of birth" anywhere in it keeps them the person's. Where the page does not show whose words are whose, none is shown (Next 1203, first half).
