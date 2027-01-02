@@ -104,11 +104,13 @@ void test("the sidebar over the panes of a narrow window takes the keys, so Esca
 });
 
 void test("the menu's key for Quit is told from the keys that type in the page", () => {
-  assert.equal(quitsApp(input("q", "KeyQ", { meta: true }), true), true);
-  assert.equal(quitsApp(input("ض", "KeyQ", { meta: true }), true), true, "on an Arabic layout");
-  assert.equal(quitsApp(input("q", "KeyQ", { control: true }), false), true);
-  assert.equal(quitsApp(input("q", "KeyQ"), true), false);
-  assert.equal(quitsApp(input("v", "KeyV", { meta: true }), true), false, "a paste fills a field");
+  const mac = "darwin";
+  assert.equal(quitsApp(input("q", "KeyQ", { meta: true }), mac), true);
+  assert.equal(quitsApp(input("ض", "KeyQ", { meta: true }), mac), true, "on an Arabic layout");
+  assert.equal(quitsApp(input("q", "KeyQ", { control: true }), "linux"), true);
+  assert.equal(quitsApp(input("q", "KeyQ", { control: true }), "win32"), false, "it has no key");
+  assert.equal(quitsApp(input("q", "KeyQ"), mac), false);
+  assert.equal(quitsApp(input("v", "KeyV", { meta: true }), mac), false, "a paste fills a field");
 });
 
 type Press = ReturnType<typeof input>;

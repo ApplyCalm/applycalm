@@ -51,9 +51,12 @@ export const pressOf = (input: Keys): KeyPress => ({
   shiftKey: input.shift,
 });
 
-/** Whether `input` is the menu's key for Quit, which a page hears first and which does nothing there. */
-export const quitsApp = (input: Keys, mac: boolean): boolean =>
-  pressedChord(pressOf(input), mac, QUIT);
+/**
+ * Whether `input` is the menu's key for Quit, which a page hears first and which does nothing there.
+ * Electron gives Quit no key on Windows.
+ */
+export const quitsApp = (input: Keys, platform: NodeJS.Platform): boolean =>
+  platform !== "win32" && pressedChord(pressOf(input), platform === "darwin", QUIT);
 
 // The menu's shortcuts that change nothing in the page (menu.ts): copy, select all and minimize.
 const MENU_ONLY: readonly Chord[] = [
@@ -85,8 +88,7 @@ export function menuOnly(input: Keys, platform: NodeJS.Platform): boolean {
   const mac = platform === "darwin";
   const press = pressOf(input);
   if (zooms(press, mac) || MENU_ONLY.some((chord) => pressedChord(press, mac, chord))) return true;
-  // Electron gives Quit no key on Windows.
-  if (platform !== "win32" && quitsApp(input, mac)) return true;
+  if (quitsApp(input, platform)) return true;
   const { ctrlKey, metaKey, altKey, shiftKey } = press;
   if (!mac) return press.key === "F11" && !ctrlKey && !metaKey && !altKey && !shiftKey;
   return (
