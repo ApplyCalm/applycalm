@@ -4,10 +4,11 @@
      The page holds what the person gave: an ID number whose name the guard has no words of, a
      passport number and a password it then shows, and five more in text boxes the page builds
      itself: one that draws its text and a button in a shadow root, one with lines, one with a tick
-     box that has a place to write in, which the page locks, one whose name holds what stands in it
-     and that turns into a note later, and one with no name of its own that ends as plain text. One input is empty when it goes on to ask for a town, and so is a built box
-     that goes on to ask for hobbies, though it keeps a hidden hint. A city is the agent's.
-     "?framed" is the frame. -->
+     box that has two places to write in, of which the page locks one, one whose name holds what
+     stands in it and that turns into a note later, and one with no name of its own that ends as
+     plain text. One input is empty when it goes on to ask for a town, and so is a built box that
+     goes on to ask for hobbies, though it keeps a hidden hint. A city is the agent's. "?framed" is
+     the frame. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -34,6 +35,7 @@
         <label>
           <input type="checkbox" /> Another:
           <span id="written" contenteditable="true">WD-4471-90</span>
+          <span contenteditable="true"></span>
         </label>
       </div>
       <p id="stamp">Social security number</p>

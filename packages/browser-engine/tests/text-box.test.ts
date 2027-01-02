@@ -100,15 +100,19 @@ void test("words that only say to choose are the page's, and the person's where 
 void test("once a person could write in a box, all that its page locked in it is theirs", () => {
   const other = { control: { type: "checkbox" }, childNodes: [text("Other"), text("Asthma")] };
   const locked = lookIn(node({ childNodes: [text("Mark"), node(other)] }));
-  assert.equal(locked.canWrite, false);
+  assert.equal(locked.openParts, 0);
   assert.deepEqual(textsInBox(locked, ["textbox"]), []);
-  assert.deepEqual(textsInBox(locked, ["textbox"], true), ["Mark", "Other", "Asthma"]);
-  assert.equal(holdsIn(locked, ["textbox"], true), true);
-  // A person can write in a part of it still, so the rest is the page's as before.
-  const part = node({ isContentEditable: true, childNodes: [text("Leeds")] });
+  assert.deepEqual(textsInBox(locked, ["textbox"], 1), ["Mark", "Other", "Asthma"]);
+  assert.equal(holdsIn(locked, ["textbox"], 1), true);
+  // What a person writes in a part adds lines to it, and no part.
+  const line = node({ isContentEditable: true, childNodes: [text("Leeds")] });
+  const part = node({ isContentEditable: true, childNodes: [line] });
   const open = lookIn(node({ childNodes: [text("Select..."), node(other), part] }));
-  assert.equal(open.canWrite, true);
-  assert.deepEqual(textsInBox(open, ["textbox"], true), ["Leeds"]);
+  assert.equal(open.openParts, 1);
+  assert.deepEqual(textsInBox(open, ["textbox"], 1), ["Leeds"]);
+  // Its page locked one of two parts.
+  assert.deepEqual(textsInBox(open, ["textbox"], 2), ["Select...", "Leeds", "Other", "Asthma"]);
+  assert.equal(lookIn(node({ isContentEditable: true, childNodes: [part] })).openParts, 1);
 });
 
 void test("words to choose with a digit in them may be a number a person wrote", () => {
@@ -137,7 +141,7 @@ void test("a list is such a box where its page lets a person write in it, also o
   assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"]), []);
   for (const more of [{ isContentEditable: true }, { getAttribute: () => "false" }])
     assert.deepEqual(textsInBox(lookIn(node({ childNodes, ...more })), ["combobox"]), ["Leeds"]);
-  assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"], true), ["Leeds"]);
+  assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"], 1), ["Leeds"]);
 });
 
 void test("an input is told by its name, whatever it holds", () => {
