@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Under an ID's heading "Enter the number" and "Write the date here" stay the person's, as "Number" and "Date" do, in every language of the word lists. "Enter the number of years" and "Enter your phone number" there stay the agent's.
 - 2027-01-02 The agent chooses an ordinary option such as "Ваше мiсто", written with a Latin "i", in a list a page draws and in a list with no name after a birth date. One that is odd for another reason, such as "ВIС", stays the person's (Next 879).
 - 2027-01-02 The agent fills "Expected monthly salary in NIS (numbers only)". The words in brackets made the guard take NIS for an identity number (Next 551).
 - 2027-01-02 A text box that a page builds itself stays the person's when the page renames it while it holds text, also with no name of its own, and a read shows it as [hidden], so the agent no longer types over what they wrote there (Next 554).
@@ -70,4 +71,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The end-to-end test of Codex's traits looks for the model's name on the agent button, as the app shows it (Next 1395).
 - 2027-01-02 A workspace kept elsewhere behind a link is named after it moved aside, a restore that can still be undone leaves the notice, and a database that lost only the list of its migrations is not called damaged, as CodeRabbit asked.
 - 2027-01-02 The two end-to-end tests of a start on another build's sign-ins look for the line that the log has since the Windows trial. They failed on main for a few hours.
-- 2027-01-02 The note of a kept damaged workspace takes its place before the folder moves, so nothing can leave that folder unnamed. A start also stops where the database is lost beside held notes or downloads that came whole. The boxes call only an unreadable file damaged, and Your data shows the folder's path.

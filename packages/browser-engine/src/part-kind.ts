@@ -1,6 +1,6 @@
 // What a field's name is a part of an ID as, for the search for the heading over its group (heads.ts;
 // ARCHITECTURE §4.4). A change here is the owner's to read line by line (AGENTS.md, rule 28).
-import { isBareDate, isBareNumber, isPartOfId } from "./guard/id-parts.ts";
+import { askedOfId, isBareDate, isBareNumber, isPartOfId } from "./guard/id-parts.ts";
 import { nameAsOn } from "./guard/name-as-on.ts";
 import type { PartKind } from "./heads.ts";
 
@@ -10,7 +10,7 @@ function partKindOf(name: string): PartKind {
   if (nameAsOn(name) !== undefined) return "number";
   if (isBareDate(name)) return "bare";
   if (isBareNumber(name)) return "number";
-  return isPartOfId(name) ? "part" : "none";
+  return isPartOfId(name) ? "part" : (askedOfId(name) ?? "none");
 }
 
 /** Tells what each name is a part of an ID as, once for each. */

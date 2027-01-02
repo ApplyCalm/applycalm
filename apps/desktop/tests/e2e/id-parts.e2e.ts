@@ -22,11 +22,17 @@ const THEIRS = [
   text("Номер", "123456"),
   text("Number", "123456"),
   text("Issued by", "Orchard Lane"),
+  // The words that only tell to fill a field in change nothing of what it asks.
+  text("Enter the number", "123456"),
+  text("Write the date here", "2024-05-01"),
   // No label is linked to the last two, and the second is a button that opens a list.
   text("AB", "CD"),
   { kind: "select" as const, role: "button", name: "Select", option: "Orchard Lane" },
 ];
 const ORDINARY = [
+  // These two stand under the passport's heading as well.
+  text("Enter the number of years", "7"),
+  text("Enter your phone number", "0700 900 461"),
   text("Place", "Orchard Lane"),
   text("Date of issue", "2024-05-01"),
   text("Year", "2024"),
@@ -52,6 +58,10 @@ void test(
       colour: "",
       number: "",
       by: "",
+      asked: "",
+      written: "",
+      years: "7",
+      phone: "0700 900 461",
       line: "",
       place: "Orchard Lane",
       issued: "2024-05-01",
