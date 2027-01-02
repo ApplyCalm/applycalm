@@ -187,6 +187,6 @@
     "effect": "4.2.1"
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "electron": "45.8.3"
   }
 }
