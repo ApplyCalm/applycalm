@@ -34,6 +34,7 @@ void test("a day is picked in the calendar a read-only box opens", LIMIT, async 
       type("Leaving date", "2025-06-30"),
       // June has 30 days.
       type("Free day", "2027-06-31"),
+      // Its title says that it shows this month already.
       type("Visit date", "2026-12-04"),
       // Its calendar still stands open as the agent types the day once more.
       type("Last date", "5 March 2027"),
@@ -50,7 +51,7 @@ void test("a day is picked in the calendar a read-only box opens", LIMIT, async 
     ACTED,
     ACTED,
     left(2027),
-    { refused: "read_only" },
+    ACTED,
     left(2026),
     ACTED,
     { handoff: "button_needs_human", pagePosted: true },
@@ -63,7 +64,7 @@ void test("a day is picked in the calendar a read-only box opens", LIMIT, async 
     free: "",
     trial: "2027-07-31",
     leave: "30 Jun 2025",
-    visit: "",
+    visit: "2026-12-04",
     last: "2027-03-05",
     sends: "2027-02-01",
   });
@@ -89,7 +90,8 @@ void test("no other answer, day or month is taken for the one asked for", LIMIT,
   );
   assert.deepEqual(answers, [
     ACTED,
-    { refused: "read_only" },
+    // Its arrow does not turn it.
+    left(2026),
     ACTED,
     left(2026),
     left(2027),
