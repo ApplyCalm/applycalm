@@ -254,7 +254,7 @@ void test(
         writeFileSync(join(folder, "asks"), JSON.stringify([[asked("one", "Bash", COMMAND)]]));
         const end = await tool.run("asks-leaves");
         writeFileSync(join(folder, "turn-over"), "");
-        assert.equal(end, "transport");
+        assert.equal(end, "closed");
         assert.ok(closed);
       },
       {

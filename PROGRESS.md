@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A turn also ends two seconds after its AI tool closed where a program the tool left behind writes without a pause, and what the tool wrote is read whole with the person's own setup and with its input unread too. A tool that doesn't start now says that the program didn't open (Next 786, council on `small-waits`).
 - 2027-01-02 With ten tabs open, a form the page sends to a new window on an act of the agent's waits for the person's Send it in one tab more. Before, it was stopped and nothing kept it. Ten stays the limit for every other window and tab (Next 1052).
 - 2027-01-02 Copy, select all, the zoom and the menu's other shortcuts that change nothing in a page count no more as a press there, so a form the page sends by itself after one stays with the person. Before, it could leave for five seconds. A paste, a cut, undo, redo and every other key count as they did (Next 480).
 - 2027-01-02 A turn whose AI tool closed without a result ends two seconds later and says that the tool closed, also while a program the tool left behind holds its output. Before, it waited until the person pressed Stop (Next 786).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A test build on Windows refuses the folder of the installed app, whose sign-ins it would delete, and the tests' own clean-up goes through no linked folder there, as the council asked.
 - 2027-01-02 The check that a test removes its temporary folder knows the app's own removal, which goes through no linked folder on Windows.
 - 2027-01-02 The linter refuses `rmSync` in the code the app ships, as it empties the folder a Windows junction leads to.
-- 2027-01-02 The privacy page names the copy of the installer that Windows keeps, and Next lists what the trial on a Windows PC left open.
