@@ -9,7 +9,7 @@ import { Page } from "../../parts/Page.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { QUIET_MS, useLink, useOffline, usePressed } from "../../use.ts";
-import { AwayButtons, isOutdated, useAwayWords } from "../Unreached.tsx";
+import { AwayButtons, AwayOverTailscale, isOutdated, useAwayWords } from "../Unreached.tsx";
 import { connectionWords } from "./connection-words.ts";
 import { shownConnection } from "./shown-connection.ts";
 
@@ -25,6 +25,7 @@ function CannotReach({ off, onAgain }: Required<ComponentProps<typeof AwayButton
       </Outside>
       <View style={{ gap: SPACE.m }}>
         <AwayButtons {...{ off, onAgain }} />
+        <AwayOverTailscale />
       </View>
     </>
   );
