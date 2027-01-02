@@ -182,9 +182,15 @@ for (const look of LOOKS)
     },
   );
 
+/** Lets the page at `NEW_WINDOW` open a window by itself, and gives how often a press found no room. */
+async function opensItself({ app, page }: Pick<Looking, "app" | "page">) {
+  await tabPage(app, NEW_WINDOW).evaluate(() => void window.open("/links"));
+  return page.evaluate(async () => (await window.applycalm.getTabState())?.turnedAway);
+}
+
 /**
- * With ten tabs open, a press in a page that sends its form to a new window says why nothing came. Once
- * the person closed another tab, the same press opens it.
+ * With ten tabs open, a press in a page that sends its form to a new window says why nothing came, once
+ * for each press. Once the person closed another tab, the same press opens it.
  */
 async function pressesAgain({ app, page, say, picture }: Looking) {
   await opensOwn(page, say, 10, 9);
@@ -192,12 +198,15 @@ async function pressesAgain({ app, page, say, picture }: Looking) {
   const row = page
     .locator("[data-part=close-trouble]")
     .getByText(say("browser.noRoom"), { exact: true });
-  assert.equal(await row.count(), 0, "a page that only opened asks for no tab");
+  assert.equal(await opensItself({ app, page }), undefined, "no press asked for this one");
+  assert.equal(await row.count(), 0);
   const sends = tabPage(app, NEW_WINDOW).getByRole("button", { name: "Send in a new window" });
   const before = submits();
   await sends.click();
   await shown(row, { timeout: STEP_MS });
   await untilTabs(page, 10, 9);
+  // A press counts for a few seconds only, which a picture can take.
+  assert.equal(await opensItself({ app, page }), 1, "the same press is told of once");
   await picture("no-room");
   assert.equal(submits(), before, "no form left");
   await strip(page, say)
@@ -208,6 +217,8 @@ async function pressesAgain({ app, page, say, picture }: Looking) {
   await untilTabs(page, 9, 8);
   await sends.click();
   await untilTabs(page, 10, 9);
+  // The tab comes before its page has asked the site for anything.
+  await until("the form at the site", async () => (submits() > before ? true : undefined));
   assert.equal(submits(), before + 1);
   assert.equal(await row.count(), 0, "there was room for this one");
 }

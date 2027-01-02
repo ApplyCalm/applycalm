@@ -13,6 +13,7 @@ type Tab = TabState["tabs"][number];
  * plus, that no more tabs fit or that none opened, and in a page, that its new tab found no room.
  */
 interface Said {
+  /** The tab pressed at, or the first one where all of them are meant. */
   readonly tab: number;
   readonly visit: number;
   readonly what: "asks" | "stays" | "failed" | "full" | "noRoom" | "noTab";
@@ -89,12 +90,16 @@ function useKept(tabs: readonly Tab[], heard: (kept: readonly KeptTab[]) => void
 /**
  * Whether `said` still tells of a tab here. A reason holds for the tab, whatever page it shows, and
  * ends with what keeps it. The rest is about one page, which the answer can tell of before the state of
- * the tabs does. No room for another tab lasts until one closes.
+ * the tabs does. No room for another tab lasts until one closes, and is said of these tabs alone.
  */
-export const stands = (said: Said, { tabs, full }: Pick<TabState, "tabs" | "full">): boolean =>
-  said.what === "noTab" ||
-  ((said.what === "full" || said.what === "noRoom") && full === true) ||
-  tabs.some(({ id, visit }) => id === said.tab && (said.what === "stays" || visit <= said.visit));
+export function stands(said: Said, { tabs, full }: Pick<TabState, "tabs" | "full">): boolean {
+  if (said.what === "noTab") return true;
+  if (said.what === "full" || said.what === "noRoom")
+    return full === true && tabs[0]?.id === said.tab;
+  return tabs.some(
+    ({ id, visit }) => id === said.tab && (said.what === "stays" || visit <= said.visit),
+  );
+}
 
 interface TurnedAway {
   /** The first tab, which tells one application's tabs from another's. */
@@ -107,20 +112,31 @@ export const turnedAwayOf = (
   state: Pick<TabState, "tabs" | "turnedAway"> | undefined,
 ): TurnedAway => ({ of: state?.tabs[0]?.id, times: state?.turnedAway ?? 0 });
 
-/** Whether such a press came between `before` and `now`. Other tabs tell of none that was here. */
-export const turnsAway = (before: TurnedAway, now: TurnedAway): boolean =>
-  before.of === now.of && now.times > before.times;
+/**
+ * What the pane says after `said` once such a press came between `before` and `now`. Other tabs tell
+ * of none that was here, and a question stays until the person answers it.
+ */
+export function saidSince(
+  said: Said | undefined,
+  before: TurnedAway,
+  now: TurnedAway,
+): Said | undefined {
+  const came = before.of === now.of && now.times > before.times;
+  if (now.of === undefined || !came || said?.what === "asks") return said;
+  return { tab: now.of, visit: 0, what: "noRoom" };
+}
 
 /** What the last press came to. One in a page of `state` that found no room for its tab sets it too. */
 function useSaid(state: TabState | undefined) {
   const [said, setSaid] = useState<Said>();
   const now = turnedAwayOf(state);
   const [seen, setSeen] = useState(now);
+  const since = saidSince(said, seen, now);
   if (seen.of !== now.of || seen.times !== now.times) {
     setSeen(now);
-    if (turnsAway(seen, now)) setSaid({ tab: 0, visit: 0, what: "noRoom" });
+    setSaid(since);
   }
-  return [said, setSaid] as const;
+  return [since, setSaid] as const;
 }
 
 const browserPane = () => document.querySelector("[data-part=browser]");
@@ -221,7 +237,7 @@ export function usePageClosing(state: TabState | undefined, hears: Hears): PageC
     once(async () => {
       setSaid(undefined);
       const what = await opensTab(hears);
-      if (what !== undefined) setSaid({ tab: 0, visit: 0, what });
+      if (what !== undefined) setSaid({ tab: tabs[0]?.id ?? 0, visit: 0, what });
     });
   const keptBy = (tab: number) => kept.find((one) => one.tab === tab)?.why;
   const about = tabs.find(({ id }) => id === said?.tab);
