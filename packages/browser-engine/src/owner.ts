@@ -59,13 +59,13 @@ export const personsFromStart = (): TabOwner => ({
 /**
  * The agent drives `page` from now, and a press the person made before counts for no form. Their
  * first click or key that no act of the agent's sent gives them the tab and calls `onTaken`, once,
- * and counts for no form either; input after the tab is theirs calls nothing. A key that `leaves` the
- * tab with the agent is none of these, as one of the menu's that changes nothing in the page.
+ * and counts for no form either; input after the tab is theirs calls nothing. A key of the app
+ * menu's alone, such as copy, asks the app for something and leaves the tab with the agent.
  */
 export function agentDrives(
   page: WebContents,
   onTaken: () => void,
-  leaves: MenuOnly = () => false,
+  menuOnly: MenuOnly = () => false,
 ): TabOwner {
   let persons = false;
   const taken = new AbortController();
@@ -84,7 +84,7 @@ export function agentDrives(
     onTaken();
   };
   const key = (event: Heard, pressed: Input) => {
-    if (!leaves(pressed)) input(event, pressed);
+    if (!menuOnly(pressed)) input(event, pressed);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", key);

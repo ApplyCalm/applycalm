@@ -3,7 +3,14 @@
 // The presses a form may leave on are the guard's, and presses.ts counts them apart from these.
 import type { WebContents } from "electron";
 import { agentWorksOn } from "./page-owners.ts";
-import { agentActsOn, agentPresses, type Heard, pressesIn, type Seen } from "./presses.ts";
+import {
+  agentActsOn,
+  agentPresses,
+  type Heard,
+  type MenuOnly,
+  pressesIn,
+  type Seen,
+} from "./presses.ts";
 
 /** Whose hands a page was in. */
 interface Hands {
@@ -32,13 +39,18 @@ export function byPerson(page: WebContents): void {
   seen.used += 1;
 }
 
-/** Hears the person's presses in `page` from now on, also those that count for no form. */
-export function followHands(page: WebContents): void {
+/**
+ * Hears the person's presses in `page` from now on, also those that count for no form while the
+ * agent has the tab. A key of the app menu's alone is no use of the page.
+ */
+export function followHands(page: WebContents, menuOnly: MenuOnly = () => false): void {
   const input = (event: Heard, seen: Seen) => {
     if (pressesIn(event, seen) && !agentPresses(page)) byPerson(page);
   };
   page.on("before-mouse-event", input);
-  page.on("before-input-event", input);
+  page.on("before-input-event", (event, key) => {
+    if (!menuOnly(key)) input(event, key);
+  });
 }
 
 /** An act or a move of the agent's does something to `page`. One refused before that takes nothing. */

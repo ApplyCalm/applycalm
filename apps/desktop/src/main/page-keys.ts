@@ -58,11 +58,10 @@ export const pressOf = (input: Keys): KeyPress => ({
 export const quitsApp = (input: Keys, platform: NodeJS.Platform): boolean =>
   platform !== "win32" && pressedChord(pressOf(input), platform === "darwin", QUIT);
 
-const SELECT_ALL: Chord = { letter: "a", shift: false };
 // The menu's shortcuts that change nothing in the page (menu.ts): copy, select all and minimize.
 const MENU_ONLY: readonly Chord[] = [
   { letter: "c", shift: false },
-  SELECT_ALL,
+  { letter: "a", shift: false },
   { letter: "m", shift: false },
 ];
 /** Hide on a Mac, and with Option held Hide Others. */
@@ -97,13 +96,6 @@ export function menuOnly(input: Keys, platform: NodeJS.Platform): boolean {
     (ctrlKey && pressedChord({ ...press, ctrlKey: false }, mac, FIND))
   );
 }
-
-/**
- * Whether `input` is such a shortcut that also leaves the tab with the agent at work in it. Select
- * all does not, as the agent's next letter would take the place of all it typed in its box.
- */
-export const leavesToAgent = (input: Keys, platform: NodeJS.Platform): boolean =>
-  menuOnly(input, platform) && !pressedChord(pressOf(input), platform === "darwin", SELECT_ALL);
 
 /** The press the app takes from the page, or undefined for a key that is the page's. */
 export function takenByApp(input: Keys, mac: boolean): KeyPress | undefined {
