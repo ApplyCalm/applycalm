@@ -40,7 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold in the middle of a long text over choices are no longer a question (CodeRabbit on #777).
+- 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold inside a sentence of a long text over tick boxes are no longer a question. A bold question between two texts still is, and so is any over radio buttons (CodeRabbit and the security review of #777).
 - 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.
 - 2027-01-02 A birth date counts over its months also past a question between them, as "Why do we ask?", and a question of more than eight words keeps a notice over it from taking its answers away.
 - 2027-01-02 A tick of a box with no label presses its words also where a star or an error stands beside them. It pressed the block around them, which a page that listens on the words alone did not hear (Next 1204).

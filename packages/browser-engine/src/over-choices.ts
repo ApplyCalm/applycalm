@@ -171,9 +171,13 @@ function startOf({ lines }: Read, end: number): number {
   return start;
 }
 
+/** Whether a sentence runs on from `before` to `after`, through the words between them. */
+const runsOn = (before: string, after: string): boolean =>
+  !/[.!?:…。؟？！：]["'”»)\]]*$/u.test(before.trim()) && !/^["'“«([]*\p{Lu}/u.test(after.trim());
+
 /**
- * `read` without the parts in the middle of a text that is too long for a question. Words in bold
- * there ask as little as they do where the text is one line of the read.
+ * `read` without the words in bold, and the like, in the middle of a sentence of a text that is too
+ * long for a question. They ask as little there as in a text that is one line of the read.
  */
 function withoutMiddles(read: Read): Read {
   const lines = [...read.lines];
@@ -182,11 +186,17 @@ function withoutMiddles(read: Read): Read {
     // A link at the end, as "Why do we ask?", makes no question longer.
     if (!INLINE.test(line) || LINK.test(line) || !/[\p{L}\p{N}]/u.test(wordsIn(line))) continue;
     const start = startOf(read, end);
-    const text = lines
-      .slice(start, end + 1)
-      .map(wordsIn)
-      .join(" ");
-    if (!mayHead(text) && !isQuestion(text)) lines.fill("", start + 1, end);
+    const pieces = read.lines.slice(start, end + 1).flatMap((each, at) => {
+      const words = wordsIn(each);
+      return words === "" ? [] : [{ at: start + at, words }];
+    });
+    const text = pieces.map(({ words }) => words).join(" ");
+    const isLong = !mayHead(text) && !isQuestion(text);
+    const inside = pieces.filter((_, index) => {
+      const [before, after] = [pieces[index - 1], pieces[index + 1]];
+      return before !== undefined && after !== undefined && runsOn(before.words, after.words);
+    });
+    if (isLong) for (const { at } of inside) lines[at] = "";
     end = start;
   }
   return { ...read, lines };
@@ -247,8 +257,8 @@ function questionsOver(read: Read, asking: Read, { choices, group }: Run): Asked
   if (first === undefined || last === undefined) return undefined;
   const { buttons, question = 0 } = nearestTo(read, group?.index ?? -1, first);
   const ofADate = choices.every(({ seen }) => mayBeADate(seen.name));
-  // No one agrees to a text with a month or a year, so each part of one counts over these.
-  const { lines } = ofADate ? read : asking;
+  // No one agrees to a text with a radio button or a month, so each part of one counts over these.
+  const { lines } = ofADate || first.seen.role === "radio" ? read : asking;
   const from = (start: number): Read => ({
     ...read,
     lines: lines.map((line, at) => (at < start ? "" : line)),
