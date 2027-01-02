@@ -4,11 +4,18 @@ import { Schema } from "effect";
 import type { Frame, JSHandle } from "playwright-core";
 import { GROUP_ROLES } from "./read-roles.ts";
 import { fitsField, takesFile } from "./guard/files.ts";
+import {
+  besideOnPage,
+  itemsOnPage,
+  othersOnPage,
+  pursesOnPage,
+  sharesOnPage,
+  sortedOnPage,
+} from "./labelled-beside.ts";
 import { GROUP_TAGS, groupsOnPage } from "./labelled-groups.ts";
 import { boxesOnPage, elementsOnPage, lookOnPage, wordsOnPage } from "./labelled-look.ts";
 import {
   ASKED,
-  besideOnPage,
   candidatesOnPage,
   ownOnPage,
   type Pair,
@@ -40,8 +47,8 @@ const Own = Schema.Struct({
   accept: Schema.NullOr(Schema.String),
   /** Whether only where it stands joins it to what may open it. */
   guessed: Schema.Boolean,
-  /** Whether a tick presses its words, as it has no label. */
-  pressed: Schema.Boolean,
+  /** Which block holds it and its words, as it has no label. Those with the same number share one. */
+  block: Schema.NullOr(Schema.Number),
 });
 const readShown = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Shows)));
 const readOwn = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Own)));
@@ -105,9 +112,22 @@ const someHidden = (inputs: InputNode[]): boolean =>
 const only = (pairs: Pair[], places: number[]): Pair[] =>
   pairs.filter((_pair, at) => places.includes(at));
 
+type Keep = <A extends Held>(handle: A) => A;
+
+/** The search of `frame` for what stands beside a choice with no label. `keep` takes each handle. */
+async function besideIn(frame: Frame, tools: Found["tools"], keep: Keep) {
+  const others = keep(await frame.evaluateHandle(othersOnPage, tools));
+  const itemsOf = keep(await frame.evaluateHandle(itemsOnPage, { tools, others }));
+  const sort = keep(await frame.evaluateHandle(sortedOnPage));
+  const purses = keep(await frame.evaluateHandle(pursesOnPage, tools));
+  const purse = keep(await purses.evaluateHandle(({ shared }) => shared));
+  const sharesOf = keep(await frame.evaluateHandle(sharesOnPage, { others, itemsOf, sort, purse }));
+  return keep(await frame.evaluateHandle(besideOnPage, { tools, others, sharesOf, purses }));
+}
+
 async function searchIn(frame: Frame, held: Set<Held>): Promise<Found | undefined> {
   if (!(await frame.locator(ASKED.hidden).evaluateAll(someHidden))) return undefined;
-  const keep = <A extends Held>(handle: A): A => {
+  const keep: Keep = (handle) => {
     held.add(handle);
     return handle;
   };
@@ -120,7 +140,7 @@ async function searchIn(frame: Frame, held: Set<Held>): Promise<Found | undefine
     await frame.evaluateHandle(groupsOnPage, { kit, elements, groups: GROUPS }),
   );
   const tools = { kit, look, words, groupsOf, asked: ASKED };
-  const beside = keep(await frame.evaluateHandle(besideOnPage, tools));
+  const beside = await besideIn(frame, tools, keep);
   const found = keep(await frame.evaluateHandle(candidatesOnPage, { tools, beside }));
   const says = readSays(await found.evaluate((page) => page.says));
   const taking = says.flatMap((each, index) => (takesFile(each) ? [index] : []));

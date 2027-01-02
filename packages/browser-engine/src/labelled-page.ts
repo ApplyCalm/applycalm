@@ -1,6 +1,7 @@
 // Finds the radio buttons, boxes and file fields a page hides and draws on a label, a button, a
 // link or words beside them. Each function runs in the page, so it calls nothing outside. What they
 // find allows nothing: the guard judges the hidden control itself (ARCHITECTURE §4.4).
+import type { Beside, Near } from "./labelled-beside.ts";
 import type { GroupsOf } from "./labelled-groups.ts";
 import type { Look, Words } from "./labelled-look.ts";
 import type { Kit } from "./written.ts";
@@ -25,6 +26,8 @@ export const ASKED = {
   // What a script makes a person press, which is a choice of its own when it shows words. A link in
   // the words is a part of them.
   pressable: '[tabindex]:not([tabindex^="-"], a[href]), [role~="tab" i], [role~="menuitem" i]',
+  // What tells the person something as it comes, as that a box has to be ticked.
+  message: '[role~="alert" i], [role~="status" i], [aria-live]:not([aria-live="off" i])',
   // What holds more than one question, whatever stands in it now.
   whole: "html, body, main, form",
   // A choice the page draws with a role of its own is in the read already.
@@ -47,82 +50,6 @@ export interface Pair {
    * a choice that has none.
    */
   readonly block?: unknown;
-}
-
-/** What shows the words beside a hidden choice with no label, and what holds both. */
-interface Near {
-  readonly words: unknown;
-  readonly block: unknown;
-}
-
-export type Beside = (input: unknown) => Near | undefined;
-
-/**
- * Finds the words beside a choice with no label: those of the nearest block that shows any and holds
- * nothing else they may belong to. A tick presses them as a person does, so it turns the choice only
- * where the page's own script does that, and never a trap for programs.
- */
-export function besideOnPage({ kit, look, words, asked }: Tools): Beside {
-  const { call, listOf } = kit;
-  // The read leaves out a name past this, so the guard could not judge the rest of the words.
-  const LONGEST = 900;
-  // The text of a block with its blanks and scripts. Reading the words of more takes too long.
-  const MOST = 5000;
-  // As much for all of them, so that the labels of the others are still read.
-  let rest = 4 * MOST;
-  // A label that names a field passes a press to it.
-  const names = (element: unknown): boolean =>
-    look.is(element, "label") &&
-    call("Element", "namespaceURI", element) === "http://www.w3.org/1999/xhtml" &&
-    call("HTMLLabelElement", "control", element) !== null;
-  const others = look.all.filter(
-    (each) => look.is(each, `${asked.field}, ${asked.other}, ${asked.drawn}`) || names(each),
-  );
-  const held = new Map<unknown, number>();
-  for (const each of others)
-    for (const block of look.around(each)) held.set(block, (held.get(block) ?? 0) + 1);
-  // A person's click goes up from the words themselves. No label is pressed (click.ts), so for one
-  // with no field it goes up from what holds it.
-  const deepest = (block: unknown, said: string): unknown => {
-    let at = block;
-    for (;;) {
-      // Each step reads the words once more.
-      rest -= said.length;
-      if (rest < 0) return at;
-      const next = listOf(call("Element", "children", at)).find((each) => words(each) === said);
-      // A part that takes no room of its own shows its words in the place of what holds it.
-      if (
-        next === undefined ||
-        look.is(next, "label") ||
-        look.style(next, "display") === "contents"
-      )
-        return at;
-      at = next;
-    }
-  };
-  const pressable = look.all.filter((each) => look.is(each, asked.pressable));
-  const holdsAnother = (block: unknown, input: unknown): boolean =>
-    pressable.some(
-      (each) =>
-        look.around(each).includes(block) &&
-        !look.around(input).includes(each) &&
-        words(each) !== "",
-    );
-  return (input) => {
-    if (look.around(input).some((each) => look.is(each, asked.item))) return undefined;
-    for (const block of look.around(input).slice(1)) {
-      if (held.get(block) !== 1 || look.is(block, asked.whole)) return undefined;
-      if (look.is(block, "label")) continue;
-      const { length } = String(call("Node", "textContent", block));
-      if (length > MOST || length > rest) return undefined;
-      rest -= length;
-      const said = words(block);
-      if (said === "") continue;
-      if (said.length > LONGEST || holdsAnother(block, input)) return undefined;
-      return { words: deepest(block, said), block };
-    }
-    return undefined;
-  };
 }
 
 /** The hidden controls of a page, the labels of each, and what may open a file field. */
@@ -328,7 +255,7 @@ export function ownOnPage(pairs: readonly Pair[], { kit, groupsOf }: Tools) {
     words: ["id", "name", "aria-label"].map((name) => said(input, name) ?? "").join(" "),
     accept: said(input, "accept"),
     guessed,
-    pressed: block !== undefined,
+    block: block === undefined ? null : pairs.findIndex((each) => each.block === block),
   }));
   return kit.state.unread ? null : own;
 }

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Warehouse helper - Orchard Lane</title>
+    <style>
+      .none {
+        display: none;
+      }
+      .unseen {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+        inline-size: 1px;
+        block-size: 1px;
+      }
+      .row {
+        margin-block: 12px;
+      }
+      .square {
+        display: inline-block;
+        inline-size: 18px;
+        block-size: 18px;
+        border: 1px solid #777;
+      }
+      .painted::before {
+        content: "";
+        display: inline-block;
+        inline-size: 16px;
+        block-size: 16px;
+        border: 1px solid #777;
+      }
+      .flat {
+        block-size: 0;
+        margin-block-end: 40px;
+      }
+      .asks::before {
+        content: "Date of birth: ";
+      }
+      .sends::before {
+        content: "Submit application ";
+      }
+    </style>
+  </head>
+  <body>
+    <template id="several">
+      <form method="post" action="/applications">
+        <!-- As the Layui library draws them: a hidden box, then a block with its words and its square. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="mondays" />
+          <div class="turns"><span>Mondays</span><i class="square"></i></div>
+          <input class="none" type="checkbox" id="tuesdays" checked />
+          <div class="turns on"><span>Tuesdays</span><i class="square"></i></div>
+          <input class="none" type="checkbox" id="sundays" disabled />
+          <div class="turns"><span>Sundays</span><i class="square"></i></div>
+        </div>
+        <div class="row" dir="rtl" lang="ar">
+          <input class="none" type="radio" name="shift" id="morning" />
+          <div class="turns">
+            <i class="square"></i>
+            <div>صباحا</div>
+          </div>
+          <input class="none" type="radio" name="shift" id="evening" />
+          <div class="turns">
+            <i class="square"></i>
+            <div>مساء</div>
+          </div>
+        </div>
+        <!-- The box after its words, with a square that a style sheet paints. -->
+        <div class="row">
+          <p class="turns painted first">Lifting</p>
+          <input class="unseen" type="checkbox" id="lifting" />
+          <p class="turns painted first">Packing</p>
+          <input class="unseen" type="checkbox" id="packing" />
+        </div>
+        <!-- A question over them, a square of its own beside the words, a link in some, and a star. -->
+        <div class="row">
+          <span class="question">What did you read?</span>
+          <input class="none" type="checkbox" id="rules" />
+          <span class="square"></span>
+          <span class="turns">I read <a href="#rules">the site rules</a></span>
+          <em>*</em>
+          <input class="none" type="checkbox" id="plan" />
+          <span class="square"></span>
+          <span class="turns">I read <a href="#plan">the safety plan</a></span>
+        </div>
+        <!-- The same kind of block for all three, so only its class tells the question from the words. -->
+        <div class="row">
+          <div class="question">Which tools do you know?</div>
+          <div><input class="none" type="checkbox" id="forklift" /></div>
+          <div class="turns">Forklift</div>
+          <div><input class="none" type="checkbox" id="crane" /></div>
+          <div class="turns">Crane</div>
+          <div class="note">Choose all that fit</div>
+        </div>
+        <!-- One says that it sends, and a style sheet says so of another. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="keeps" />
+          <div class="turns">Keep my details</div>
+          <input class="none" type="checkbox" id="sends" />
+          <div class="turns">Submit application</div>
+          <input class="none" type="checkbox" id="styled" />
+          <div class="turns sends">now</div>
+        </div>
+        <!-- The question makes the answers the person's. -->
+        <div class="row">
+          <b>Date of birth</b>
+          <input class="none" type="radio" name="born" id="january" />
+          <div class="turns">January</div>
+          <input class="none" type="radio" name="born" id="february" />
+          <div class="turns">February</div>
+        </div>
+        <!-- The question stands apart from the answers, past a button or with one, and is still theirs. -->
+        <div class="row">
+          <b>Date of birth</b> <button type="button">Help</button>
+          <input class="none" type="radio" name="parted" />
+          <div class="turns">March first</div>
+          <input class="none" type="radio" name="parted" />
+          <div class="turns">April first</div>
+        </div>
+        <div class="row">
+          <p>Date of <i>birth</i> <button type="button">Why we ask</button></p>
+          <input class="none" type="radio" name="inside" />
+          <div class="turns">May first</div>
+          <input class="none" type="radio" name="inside" />
+          <div class="turns">June first</div>
+        </div>
+        <div class="row">
+          <img alt="Date of birth" width="40" height="10" />
+          <input class="none" type="radio" name="pictured" />
+          <div class="turns">July first</div>
+          <input class="none" type="radio" name="pictured" />
+          <div class="turns">August first</div>
+        </div>
+        <!-- A style sheet writes the question of these: in an element, inside one and on a star. -->
+        <div class="row">
+          <p class="asks"></p>
+          <input class="none" type="radio" name="sheet" />
+          <div class="turns">Sheet one</div>
+          <input class="none" type="radio" name="sheet" />
+          <div class="turns">Sheet two</div>
+        </div>
+        <div class="row">
+          <p>About you <i class="asks"></i> <button type="button">Help</button></p>
+          <input class="none" type="radio" name="sheets" />
+          <div class="turns">Sheet three</div>
+          <input class="none" type="radio" name="sheets" />
+          <div class="turns">Sheet four</div>
+        </div>
+        <div class="row">
+          <em class="asks">*</em>
+          <input class="none" type="radio" name="starred" />
+          <div class="turns">Sheet five</div>
+          <input class="none" type="radio" name="starred" />
+          <div class="turns">Sheet six</div>
+        </div>
+        <!-- The question has the name of a group beside it, and the words a page gives a square. -->
+        <div class="row">
+          <div class="flat" role="group" aria-label="Your week">
+            <input type="text" aria-label="Hours" />
+          </div>
+          <b>Your week</b>
+          <input class="none" type="checkbox" id="early" />
+          <span class="turns">Early</span>
+          <input class="none" type="checkbox" id="late" />
+          <span class="turns">Late</span>
+        </div>
+        <div class="row">
+          <b>Submit application</b>
+          <input class="none" type="checkbox" id="post" />
+          <i class="square" title="Submit application"></i>
+          <div class="turns">By post</div>
+          <input class="none" type="checkbox" id="phone" />
+          <i class="square" title="By phone"></i>
+          <div class="turns">By phone</div>
+        </div>
+        <!-- The words a page gives a person in other ways, which the guard reads in a block of one box. -->
+        <div class="row">
+          <div style="visibility: hidden"><b style="visibility: visible">Date of birth</b></div>
+          <input class="none" type="radio" name="bared" />
+          <div class="turns">Bared one</div>
+          <input class="none" type="radio" name="bared" />
+          <div class="turns">Bared two</div>
+        </div>
+        <div class="row">
+          <p>Date of b&#xFEFF;irth</p>
+          <input class="none" type="radio" name="joined" />
+          <div class="turns">Joined one</div>
+          <input class="none" type="radio" name="joined" />
+          <div class="turns">Joined two</div>
+        </div>
+        <div class="row">
+          <input type="button" value="Date of birth" />
+          <input class="none" type="radio" name="captioned" />
+          <div class="turns">Captioned one</div>
+          <input class="none" type="radio" name="captioned" />
+          <div class="turns">Captioned two</div>
+        </div>
+        <!-- A mark beside the box in a part with no words, and a message between two boxes. -->
+        <div class="row turns">
+          <div><input class="none" type="checkbox" id="cook" /><i>✓</i></div>
+          <div>I can cook</div>
+        </div>
+        <div class="row">
+          <p>How can you come?</p>
+          <input class="none" type="checkbox" id="bus" />
+          <div class="turns">By bus</div>
+          <p role="alert">Tick at least one</p>
+          <input class="none" type="checkbox" id="bike" />
+          <div class="turns">By bike</div>
+          <p class="count">0 of 2 chosen</p>
+        </div>
+        <!-- A click on the words of the second goes up through a part that says and does that it sends. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="place" />
+          <div class="turns">Keep my place</div>
+          <input class="none" type="checkbox" id="inner" />
+          <div class="sends" onclick="this.closest('form').requestSubmit()">
+            <span>at once</span>
+          </div>
+        </div>
+        <!-- None of these shows whose words are whose, or the words are something else's. -->
+        <div class="row">
+          <input class="none" type="checkbox" />
+          <div>My photo <button type="button">Remove</button></div>
+          <input class="none" type="checkbox" />
+          <div>My letter <button type="button">Remove</button></div>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" />
+          <a href="#one">First link</a>
+          <input class="none" type="checkbox" />
+          <a href="#two">Second link</a>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" />
+          <div tabindex="0">Clear the form</div>
+          <input class="none" type="checkbox" />
+          <div tabindex="0">Close the form</div>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" />
+          <div class="none">Unseen one</div>
+          <input class="none" type="checkbox" />
+          <div class="none">Unseen two</div>
+        </div>
+        <div class="row asks">
+          <input class="none" type="checkbox" />
+          <div class="turns">March</div>
+          <input class="none" type="checkbox" />
+          <div class="turns">April</div>
+        </div>
+      </form>
+      <input class="none" type="checkbox" />
+      <div class="turns">Loose one</div>
+      <input class="none" type="checkbox" />
+      <div class="turns">Loose two</div>
+    </template>
+
+    <template id="crowd"></template>
+
+    <script>
+      const name = new URLSearchParams(location.search).get("case");
+      const { content } = document.getElementById(name);
+      for (const each of document.querySelectorAll("template")) each.remove();
+      document.body.prepend(content);
+      if (name === "crowd") {
+        // Long blocks and a long list, laid out with blanks as a page's own source is, and then
+        // boxes that have a block of their own.
+        const gap = `\n${" ".repeat(60)}`;
+        const box = (words) =>
+          `<input class="none" type="checkbox" />${gap}<div class="turns">${words}</div>${gap}`;
+        const block = (...inside) => `<div class="row">${gap}${inside.join("")}</div>`;
+        const note = `<p>${"We read each answer with care. ".repeat(150)}</p>`;
+        const list = Array.from({ length: 150 }, (_, at) => box(`Skill number ${at + 1}`));
+        const own = ["first", "second", "third"].map((which) =>
+          block(
+            `<input class="none" type="checkbox" /><b>The ${which} long one. ${"It goes on. ".repeat(70)}</b>`,
+          ),
+        );
+        document.body.insertAdjacentHTML(
+          "afterbegin",
+          [
+            ...["One", "Two", "Three"].map((which) =>
+              block(note, box(`${which} before`), box(`${which} after`)),
+            ),
+            block(...list),
+            ...own,
+          ].join(""),
+        );
+      }
+      window.pressed = [];
+      const isBox = (node) => node !== null && node.matches("input");
+      const inside = (node) => (isBox(node) ? node : (node?.querySelector("input") ?? null));
+      // The box of a part stands in it, right before it past its square, or right after it.
+      const boxOf = (part) => {
+        const own = inside(part);
+        if (own !== null) return own;
+        if (part.matches(".first")) return inside(part.nextElementSibling);
+        let before = part.previousElementSibling;
+        if (before !== null && before.matches(".square")) before = before.previousElementSibling;
+        return inside(before);
+      };
+      document.addEventListener("click", (event) => {
+        const { target } = event;
+        window.pressed.push(
+          `${target.localName}${target.className === "" ? "" : `.${target.classList[0]}`} ${target.textContent.replaceAll(/\s+/g, " ").trim()}`.trim(),
+        );
+        const part = target.closest(".turns");
+        const box = part === null ? null : boxOf(part);
+        if (box === null || box.disabled) return;
+        box.checked = box.type === "radio" || !box.checked;
+        part.classList.toggle("on", box.checked);
+      });
+    </script>
+  </body>
+</html>
