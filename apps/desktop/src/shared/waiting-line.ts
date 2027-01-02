@@ -21,6 +21,7 @@ const SignInRestSchema = Schema.Struct({
   /** Another application tries the account now, and this one waits for how that ends. */
   trying: Schema.optionalKey(Schema.Literal(true)),
 });
+export type SignInRest = typeof SignInRestSchema.Type;
 const LineRestSchema = Schema.Union([LimitRestSchema, SignInRestSchema]);
 export type LineRest = typeof LineRestSchema.Type;
 

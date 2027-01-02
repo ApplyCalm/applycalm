@@ -52,7 +52,13 @@ async function forgets(
   const setup = {
     harness,
     settings: place.settings,
-    providers: { data: place.data, known, cliCatalog },
+    providers: {
+      data: place.data,
+      known,
+      cliCatalog,
+      answered: async (provider: string, account: string | null) =>
+        void on.answered.push([provider, account]),
+    },
   };
   const run = tellsOfRuns(setup).harness(undefined, false, picked).runSearch(SEARCH);
   const exit = await Effect.runPromiseExit(run);
@@ -270,5 +276,29 @@ void test("a missing tool ends what was said of each company's key", async () =>
   const noPi: Ends = Effect.fail(new PiFailure({ step: "missing" }));
   assert.deepEqual(await turn(on, noPi, { piModel: "openai/plain" }), [
     { kind: "refused", provider: "pi", why: "missing" },
+  ]);
+});
+
+void test("a run that worked, or met a usage limit, says that someone is signed in to its account", async () => {
+  const on = computer("run-answers");
+  await turn(on, works, { cliModel: "claude/opus" });
+  await turn(on, works, { account: WORK });
+  await turn(on, signedOut);
+  await turn(on, noCodex);
+  assert.deepEqual(on.answered, [
+    ["claude", null],
+    ["codex", WORK],
+  ]);
+});
+
+void test("a run that worked clears each setup on its sign-in, and no other", async () => {
+  const id = "grok-0d8f2a6e-5b1c-4f7a-9e3d-000000000001";
+  const on = computer("run-shares");
+  on.change({ setups: [{ id, name: "Side", tool: { args: "--made-up" } }] });
+  const grokFails: Ends = Effect.fail(new CliFailure({ provider: "grok", step: "sign-in" }));
+  await turn(on, grokFails, { cliModel: "grok/two", account: id });
+  await turn(on, signedOut);
+  assert.deepEqual(await turn(on, works, { cliModel: "grok/two" }), [
+    { kind: "refused", provider: "codex", why: "signedOut" },
   ]);
 });

@@ -142,13 +142,13 @@ void test("one whose AI is at its usage limit says so, and the next to start is 
   assert.deepEqual(limitsIn(line(BOOKS, full, { ...BAKERY, ...turn })), []);
 });
 
-void test("one whose AI has nobody signed in says so, lets the next one pass and can still be started", () => {
+void test("one whose AI has nobody signed in says so, lets the next one pass and offers no start", () => {
   const out = { ...MAPS, ...turn, signedOut: true, first: true } as const;
   const rows = lineRows(line(BOOKS, out, { ...BAKERY, ...turn }));
   assert.deepEqual(
     rows.map((row) => [row.says.kind, row.starts]),
     [
-      ["waitsForSignIn", "next"],
+      ["waitsForSignIn", undefined],
       ["startsAfter", "now"],
     ],
   );

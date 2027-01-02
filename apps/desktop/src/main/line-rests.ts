@@ -11,7 +11,7 @@ import { AFTER_RESET_MS } from "./limit-watch.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import { signInKey } from "./signed-in-since.ts";
 import { isSignedOut, type KnownAccounts } from "./signed-out.ts";
-import { reachedUntil, reachedUntimed, sharingWith, type StandIns } from "./stand-in.ts";
+import { reachedUntil, reachedUntimed, spending, spends, type StandIns } from "./stand-in.ts";
 
 // How long after a look that failed the line is looked at once more.
 const AGAIN_MS = 60_000;
@@ -140,9 +140,10 @@ export function lineRests(options: LineRestOptions): LineRests {
   };
   /** The account of `agent`, which one of those `working` may try already. */
   const accountOf = async (agent: RunAgent, working: readonly NamedAgent[]): Promise<Account> => {
-    const has = await sharingWith(services, agent);
+    const accounts = await spending(services, agent);
+    const has = spends(accounts, agent);
     // A reset starts nothing while nobody is signed in, so this comes before a limit.
-    if (await isSignedOut(options, agent)) {
+    if (await isSignedOut(options, agent, accounts)) {
       const trying = working.some(has) ? { trying: true as const } : {};
       const rest = { agent: namedAgent(agent), signedOut: true as const, ...trying };
       return { has, rest, tries: new Map() };

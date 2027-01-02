@@ -21,7 +21,7 @@ import {
 } from "./limit-sign-ins.ts";
 import { type LimitWatch, limitWatch } from "./limit-watch.ts";
 import { tabNow } from "./phone-retry.ts";
-import { watchSignedOut } from "./signed-out.ts";
+import { watchSignIns } from "./signed-out.ts";
 import { fallbackShares, goOnWith, standInOf } from "./stand-in.ts";
 
 type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "held";
@@ -30,7 +30,7 @@ interface LimitServices
   extends HeardLimits, Omit<SignInAccounts, "runs">, Pick<JobServices, AsksOf> {
   readonly failed: (error: unknown) => void;
   readonly providers: SignInAccounts["providers"] & {
-    readonly known: Pick<KnownStore, "now" | "hear">;
+    readonly known: Pick<KnownStore, "byAge" | "hear">;
   };
 }
 
@@ -70,7 +70,7 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
   // What waits in the line rests at a limit too, and the page reads it again after each look.
   const lineLooks = () => void runs.line?.next().catch(services.failed);
   // It rests while nobody is signed in as well, which a check in Settings or a run can tell.
-  window.once("closed", watchSignedOut(services.providers.known, lineLooks));
+  window.once("closed", watchSignIns(services.providers.known, lineLooks));
   // A timer stands still while the computer sleeps, and the reset may have come by then.
   powerMonitor.on("resume", () => {
     void watch.look();
@@ -81,7 +81,8 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
     ...watch,
     signInChanged: async (...of) => {
       await signedIn(...of);
-      lineLooks();
+      // Who is there is not known yet, and the line hears of it with the answer.
+      if (of[2] !== "unchecked") lineLooks();
       if (!window.isDestroyed()) window.webContents.send(LIMIT_CHANNELS.changed);
     },
   };

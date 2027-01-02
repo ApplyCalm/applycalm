@@ -125,7 +125,8 @@ function startOf(
   { why, room, first, rests }: Pick<LineEntry, "why" | "room" | "first" | "rests">,
   at: number,
 ): Pick<LineRow, "starts"> {
-  if (!room) return {};
+  // A start with nobody signed in only ends there, and takes it out of the line for good.
+  if (!room || (rests !== undefined && "signedOut" in rests)) return {};
   if (first === undefined) return { starts: "now" };
   if (at === 0 && why !== "restart" && !rests) return {};
   return { starts: why === "site" ? "front" : "next" };

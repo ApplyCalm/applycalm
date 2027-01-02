@@ -159,33 +159,16 @@ void test("a press starts an entry now, or next where it waits still, and the fi
   assert.deepEqual(starts({ ...waits, why: "restart" }), ["next"]);
   // The first one at a usage limit rests until the person starts it all the same.
   assert.deepEqual(starts({ ...waits, rests: rests(undefined) }, behind), ["next", "next"]);
+  // With nobody signed in a start only ends there, so no press offers one.
+  const out = { agent: rests(undefined).agent, signedOut: true } as const;
+  assert.deepEqual(starts({ ...waits, rests: out }, { ...entry("3"), rests: out }), [
+    undefined,
+    undefined,
+  ]);
   assert.deepEqual(starts({ ...behind, room: false }, { ...behind, room: false }), [
     undefined,
     undefined,
   ]);
-});
-
-void test("one whose account has nobody signed in rests as one at a limit does", () => {
-  const { agent } = rests("claude");
-  const out = { agent, signedOut: true } as const;
-  const waits = { ...entry("2"), first: true as const, rests: out };
-  assert.deepEqual(starts(waits, { ...entry("3"), first: true }), ["next", "next"]);
-  const entries = [
-    waits,
-    { ...entry("3"), rests: out },
-    { ...entry("4"), rests: rests(undefined) },
-  ];
-  assert.deepEqual(
-    restingAccounts({ entries }).map(({ id, startsNow }) => [id, startsNow]),
-    [
-      ["2", false],
-      ["4", true],
-    ],
-  );
-  assert.deepEqual(
-    lineRows({ running: ["1"], entries: [waits, entry("3")] }, known).map(({ after }) => after),
-    [undefined, "Nimbus Bakery"],
-  );
 });
 
 void test("one whose website is in use only moves to the front, as others can pass it", () => {

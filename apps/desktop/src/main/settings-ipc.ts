@@ -30,6 +30,7 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
+import { codexSignInTold } from "./codex-sign-in-told.ts";
 import { codexConfig, envOf, overviewOf, signOutOf, startOf } from "./codex-overview.ts";
 import { folderOf, forgetDetails } from "./codex-sessions.ts";
 import {
@@ -128,19 +129,6 @@ async function loginEnv(
   return { ...env, CODEX_HOME: home };
 }
 
-/** Signs in, and tells what follows the sign-in of `account` that another one may stand there now. */
-async function signInTold(
-  { signInChanged }: SettingsInfoServices,
-  account: CodexAccountRef,
-  options: Parameters<typeof runCodexSignIn>[0],
-): ReturnType<typeof runCodexSignIn> {
-  const outcome = await runCodexSignIn(options);
-  // Codex may have kept a key though the call failed.
-  if (outcome === "signedIn" || options.login.kind === "apiKey")
-    await signInChanged("codex", account);
-  return outcome;
-}
-
 function serveCodexSignIn(
   window: BrowserWindow,
   services: SettingsInfoServices,
@@ -154,6 +142,7 @@ function serveCodexSignIn(
   };
   const start = (target: typeof CodexLoginTargetSchema.Type, apiKey?: Redacted.Redacted) => {
     const { account } = target;
+    const told = codexSignInTold(services.signInChanged, account);
     return signIns.run(account, (signal, offer) =>
       checkedSignIn({
         sessions: signIns.sessions,
@@ -174,7 +163,7 @@ function serveCodexSignIn(
           offer(undefined);
           if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
         },
-        signIn: (env, onRequest) => {
+        signIn: async (env, onRequest) => {
           const openBrowser = (link: string) =>
             openSignInPage(link, {
               signal,
@@ -182,17 +171,14 @@ function serveCodexSignIn(
               open: opened,
               tell: (wasOpened) => tell({ account, opened: wasOpened }),
             });
-          return signInTold(services, account, {
-            ...startOf(services, account),
-            env,
-            login:
-              apiKey === undefined
-                ? { kind: "chatgpt", openBrowser }
-                : { kind: "apiKey", apiKey, onRequest },
-            signal,
-          });
+          const login =
+            apiKey === undefined
+              ? ({ kind: "chatgpt", openBrowser } as const)
+              : ({ kind: "apiKey", apiKey, onRequest } as const);
+          const started = { ...startOf(services, account), env, login, signal };
+          return told.ended(await runCodexSignIn(started), login.kind);
         },
-        overview: (home) => overview(account, home),
+        overview: async (home) => told.checked(await overview(account, home)),
       }),
     );
   };

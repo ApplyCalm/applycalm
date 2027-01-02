@@ -8,6 +8,7 @@ import {
   type KnownEntry,
   KnownEntrySchema,
   type KnownProviders,
+  showsSignIn,
   type Trouble,
   troubleIn,
 } from "../shared/known-providers.ts";
@@ -30,6 +31,8 @@ const Kept = Schema.Struct({
   entry: KnownEntrySchema,
   /** The version of the tool the answer is of, once a check said it. */
   version: Schema.optionalKey(Schema.String),
+  /** Which answer it was, counted over every start. A file from before has none. */
+  turn: Schema.optionalKey(Schema.Number),
 });
 type Kept = typeof Kept.Type;
 const FileSchema = Schema.Struct({ version: Schema.Literal(1), kept: Schema.Array(Kept) });
@@ -39,6 +42,8 @@ interface KnownOptions {
   readonly file: string;
   /** What is there now for a provider's setup, its own for null, or undefined for no such setup. */
   readonly stampOf: (provider: ProviderId, account: string | null) => Stamp | undefined;
+  /** Hears that a check found someone signed in to a setup. */
+  readonly signedInTo?: (provider: ProviderId, account: string | null) => void;
   /** Reports a file that could not be read or written. The app goes on without it. */
   readonly failed: (error: unknown) => void;
   /** Aborted as the app quits, when a check it cut short says nothing about the tool. */
@@ -74,6 +79,9 @@ export const ofSetup = (entry: KnownEntry, provider: ProviderId, account: string
 function settles(entry: KnownEntry, refusal: KnownEntry): boolean {
   // A tool's version tells nothing of the sign-in.
   if (entry.kind === "tool" || entry.kind === "refused") return false;
+  // A Codex check that failed never came to the sign-in.
+  if (entry.kind === "codex" && troubleIn(refusal) === "signedOut")
+    return troubleIn(entry) !== undefined || showsSignIn(entry);
   const vendor = vendorOf(refusal);
   if (vendor === undefined || !("models" in entry)) return true;
   return entry.models.some(({ id }) => id.startsWith(`${vendor}/`));
@@ -81,6 +89,12 @@ function settles(entry: KnownEntry, refusal: KnownEntry): boolean {
 
 const sameFile = (one: Stamp, other: Stamp) =>
   one.tool === other.tool && one.changed === other.changed && one.size === other.size;
+
+/** Whether both run in one home, and so with one sign-in, whatever is typed for either. */
+const sameHome = (one: Stamp | undefined, other: Stamp | undefined) =>
+  one !== undefined &&
+  other !== undefined &&
+  (one.home === other.home || (one.folder !== undefined && one.folder === other.folder));
 
 const same = (one: Stamp | undefined, other: Stamp | undefined) =>
   one !== undefined && other !== undefined && sameFile(one, other) && one.home === other.home;
@@ -113,7 +127,7 @@ export type Told = (entry: KnownEntry | undefined) => void;
  * manager's, can still be another version, and what the older one said goes.
  */
 function byVersion(all: Map<string, Kept>) {
-  let turn = 0;
+  let turn = Math.max(0, ...[...all.values()].map((kept) => kept.turn ?? 0));
   const cameAt = new Map<string, number>();
   /** `version` answered a check from turn `began`, so what came since then is that version's. */
   const found = (provider: ProviderId, tool: Stamp, version: string, began: number) => {
@@ -139,8 +153,8 @@ function byVersion(all: Map<string, Kept>) {
       // A check that could not read the version leaves the one from before, of the same file.
       const version = said || (last && sameFile(last.stamp, stamp) ? last.version : undefined);
       if (said !== "") found(providerOf(entry), stamp, said, began);
-      all.set(own, { stamp, entry, ...(version === undefined ? {} : { version }) });
       cameAt.set(own, ++turn);
+      all.set(own, { stamp, entry, turn, ...(version === undefined ? {} : { version }) });
     },
   };
 }
@@ -197,6 +211,12 @@ interface Turns {
 
 type Refusal = Extract<KnownEntry, { readonly kind: "refused" }>;
 
+const refusalOf = (
+  provider: ProviderId,
+  account: string | null,
+  of: Pick<Refusal, "why" | "vendor">,
+): Refusal => ({ kind: "refused", provider, ...(account === null ? {} : { account }), ...of });
+
 /** Notes the setup a run starts with, for what the run tells of that setup alone. */
 const runsTell =
   (
@@ -214,6 +234,12 @@ const runsTell =
       troubleIn(kept.entry) !== undefined &&
       (vendorOf(kept.entry) ?? vendor) === vendor &&
       ofRun(kept);
+    /** Whether it says that nobody is signed in to the account this run worked with. */
+    const shares = (kept: Kept) =>
+      troubleIn(kept.entry) === "signedOut" &&
+      (vendorOf(kept.entry) ?? vendor) === vendor &&
+      providerOf(kept.entry) === provider &&
+      sameHome(kept.stamp, stamp);
     /** Whether something newer than the run says otherwise than `refusal`. */
     const outdated = (refusal: Refusal) => {
       if (refusal.why === "signedOut" && stamp && signedIn.since(provider, stamp, began))
@@ -227,71 +253,104 @@ const runsTell =
       refused: (why: Trouble) => {
         // Codex says so too when it is there and only slow to answer.
         if (why === "missing" && provider === "codex" && stamp?.tool) return;
-        const setup = account === null ? {} : { account };
         const whose = vendor === undefined || why === "missing" ? {} : { vendor };
-        const refusal: Refusal = { kind: "refused", provider, ...setup, ...whose, why };
+        const refusal = refusalOf(provider, account, { ...whose, why });
         if (outdated(refusal)) return;
         // What an earlier check said of the sign-in is over. Another company's key can still work.
         if (!("vendor" in whose)) drop((kept) => kept.entry.kind !== "tool" && ofRun(kept));
         told(refusal);
       },
-      /** Drops what said before it began that it can't run. */
+      /** Drops what said before it began that it can't run, for each setup on its sign-in. */
       worked: () => {
-        if (drop((kept) => warns(kept) && !since(kept))) changed();
+        if (drop((kept) => (warns(kept) || shares(kept)) && !since(kept))) changed();
       },
     };
   };
 
+/** Notes which tool and home a check asks, for what it answers. */
+const asks =
+  (
+    options: KnownOptions,
+    { all, changed }: ReturnType<typeof keeping>,
+    { versions, signedIn }: Omit<Turns, "asking">,
+  ): Asking =>
+  (provider, account = null) => {
+    const stamp = options.stampOf(provider, account);
+    const began = versions.begin();
+    return (entry) => {
+      if (options.quitting.aborted) return;
+      if (entry === undefined || stamp === undefined) return;
+      // The tool or the account changed while the check ran, so its answer is about neither, and
+      // what was known of the old one goes.
+      if (!same(stamp, options.stampOf(provider, account))) return changed();
+      const settled = [...all].filter(
+        ([, { entry: before }]) =>
+          before.kind === "refused" && ofSetup(before, provider, account) && settles(entry, before),
+      );
+      // A run refused while the check was under way is the newer word.
+      const newer = settled.filter(([key]) => versions.since(key, began));
+      for (const [key] of settled) if (!versions.since(key, began)) all.delete(key);
+      const before = all.get(keyOf(entry))?.entry;
+      const wasOut = before !== undefined && troubleIn(before) === "signedOut";
+      versions.keep(stamp, entry, began);
+      // A failed check takes the place of the one that found nobody signed in, which still holds.
+      if (wasOut && troubleIn(entry) === undefined && !showsSignIn(entry))
+        versions.keep(stamp, refusalOf(provider, account, { why: "signedOut" }), began);
+      for (const [, { stamp: of, entry: refusal }] of newer) versions.keep(of, refusal, began);
+      changed();
+      if (newer.length === 0 && showsSignIn(entry) && !signedIn.since(provider, stamp, began))
+        options.signedInTo?.(provider, account);
+    };
+  };
+
 export function knownProviders(options: KnownOptions) {
-  const { stampOf, quitting } = options;
+  const { stampOf } = options;
   const answers = keeping(options);
   const { all, listeners, now, changed, drop } = answers;
   const versions = byVersion(all);
   const signedIn = signIns(versions);
 
-  const asking: Asking = (provider, account = null) => {
-    const stamp = stampOf(provider, account);
-    const began = versions.begin();
-    return (entry) => {
-      if (quitting.aborted) return;
-      if (entry === undefined || stamp === undefined) return;
-      // The tool or the account changed while the check ran, so its answer is about neither, and
-      // what was known of the old one goes.
-      if (!same(stamp, stampOf(provider, account))) return changed();
-      // A run refused while the check was under way is the newer word.
-      for (const [key, { entry: before }] of all)
-        if (
-          before.kind === "refused" &&
-          ofSetup(before, provider, account) &&
-          settles(entry, before) &&
-          !versions.since(key, began)
-        )
-          all.delete(key);
-      versions.keep(stamp, entry, began);
-      changed();
-    };
-  };
+  const asking = asks(options, answers, { versions, signedIn });
 
   return {
     now,
+    /** The same, the oldest answer first, so the last one about an account is the newest. */
+    byAge: (): KnownProviders => {
+      const held = new Set(now());
+      const oldest = [...all.values()].toSorted((a, b) => (a.turn ?? 0) - (b.turn ?? 0));
+      return oldest.flatMap(({ entry }) => (held.has(entry) ? [entry] : []));
+    },
     /** Notes which tool and home a check asks, for what it answers. */
     asking,
     running: runsTell(options, answers, { versions, signedIn, asking }),
-    /** Drops the answers about the setup of `key`, or only those of one `kind`. */
+    /**
+     * Drops the answers about the setup of `key`, or only those of one `kind`, whose check failed. Such
+     * a check says nothing of who is signed in, so that nobody was stays.
+     */
     forget: (key: ToolKey, kind?: KnownEntry["kind"]) => {
       const about = ({ entry }: Kept) =>
         (accountIn(entry) ?? providerOf(entry)) === key &&
-        (kind === undefined || entry.kind === kind);
+        (kind === undefined || (entry.kind === kind && troubleIn(entry) !== "signedOut"));
       if (drop(about)) changed();
     },
-    /** Drops what was read of the sign-in someone changed, in every setup on its home. */
-    signInChanged: (provider: ProviderId, account: string | null = null) => {
+    /**
+     * Drops what was read of the sign-in someone changed, in every setup on its home. Until a check
+     * says who is there, "unchecked" leaves that nobody was signed in. "confirmed" drops that alone.
+     */
+    signInChanged: (
+      provider: ProviderId,
+      account: string | null = null,
+      to?: "signedOut" | "unchecked" | "confirmed",
+    ) => {
       const current = stampOf(provider, account);
-      const inHome = ({ home, folder }: Stamp) =>
-        home === current?.home || (folder !== undefined && folder === current?.folder);
+      const inHome = (stamp: Stamp) => sameHome(stamp, current);
+      const goes = (entry: KnownEntry) =>
+        to === undefined ||
+        to === "signedOut" ||
+        (troubleIn(entry) === "signedOut") === (to === "confirmed");
       if (current !== undefined) signedIn.changed(provider, current.home, inHome);
       const about = ({ entry, stamp }: Kept) =>
-        entry.kind !== "tool" && providerOf(entry) === provider && inHome(stamp);
+        entry.kind !== "tool" && providerOf(entry) === provider && inHome(stamp) && goes(entry);
       if (drop(about)) changed();
     },
     /** Drops the answers of a setup that is no longer in Settings. */

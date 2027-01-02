@@ -46,6 +46,8 @@ export function computer(name: string) {
   const failures: unknown[] = [];
   const quitting = new AbortController();
   return {
+    /** The accounts that runs found someone signed in to, for the tests of the runs. */
+    answered: new Array<readonly [string, string | null]>(),
     bin,
     homes,
     plant,

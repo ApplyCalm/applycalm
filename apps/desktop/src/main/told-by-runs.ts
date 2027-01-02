@@ -7,6 +7,7 @@ import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { PiFailure } from "@applycalm/harness-bridge/pi/harness";
 import { Effect } from "effect";
 import type { Trouble } from "../shared/known-providers.ts";
+import type { ProviderId } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
 import { runAccount } from "./codex-accounts.ts";
@@ -40,6 +41,8 @@ interface Telling extends Pick<JobRunOptions, "harness"> {
   readonly providers: {
     readonly data: string;
     readonly known: Pick<KnownStore, "running">;
+    /** Hears that a run worked on an account, so someone is signed in to it. */
+    readonly answered: (provider: ProviderId, account: string | null) => Promise<void>;
     readonly cliCatalog: Pick<CliCatalogs, "forget">;
   };
 }
@@ -56,17 +59,21 @@ export function tellsOfRuns<T extends Telling>(setup: T): T {
     const told = <A>(turn: Effect.Effect<A, unknown>) =>
       Effect.suspend(() => {
         const run = known.running(provider, account, vendorIn(picked));
-        const failed = (error: unknown) => {
+        const worked = async () => {
+          run.worked();
+          await providers.answered(provider, account);
+        };
+        const failed = async (error: unknown) => {
           const says = toldIn(error);
           if (says === undefined) return;
-          if (says === "works") return run.worked();
+          if (says === "works") return worked();
           run.refused(says);
           // Its list of models in memory would say for minutes that the person is signed in.
           cliCatalog.forget(account ?? provider);
         };
         return turn.pipe(
-          Effect.tap((ended) => Effect.sync(() => ended === "completed" && run.worked())),
-          Effect.tapError((error) => Effect.sync(() => failed(error))),
+          Effect.tap((ended) => (ended === "completed" ? Effect.promise(worked) : Effect.void)),
+          Effect.tapError((error) => Effect.promise(() => failed(error))),
         );
       });
     return {

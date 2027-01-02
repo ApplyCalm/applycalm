@@ -184,10 +184,40 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   assert.deepEqual(saved.signedOut, ["work", "claude"]);
   await changed("codex", "work");
   assert.deepEqual(saved.signedOut, ["claude"]);
-  // A confirmed sign-in ends no yes a second time, as the person can have given one since.
-  const before = ended.length;
-  await changed("claude", null, "confirmed");
-  assert.deepEqual([saved.signedOut, ended.length, told.length], [[], before, before]);
+});
+
+void test("a sign-in ends each yes at once, and the limits and Settings follow once it is confirmed", async () => {
+  const data = tempFolder("sign-in-steps");
+  const providers = {
+    data,
+    searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
+    tools: toolsOf({ CODEX_HOME: join(data, "main") }),
+  } as const;
+  let saved: Settings = { ...SETTINGS, signedIn: { codex: at(-2) }, signedOut: ["codex"] };
+  const settings = () => saved;
+  const app = hearing({ harness: tellsFull, providers, settings }, () => NOON);
+  const turn = app.harness(undefined, false, { home: undefined }).runSearch(SEARCH);
+  await Effect.runPromise(turn);
+  const ended = { yeses: 0 };
+  const counts = () => void (ended.yeses += 1);
+  const changed = signInChanged(
+    {
+      ...app,
+      runs: { accountChanged: counts },
+      editSettings: async (apply) => (saved = await apply(saved)),
+    },
+    { signInChanged: async () => undefined },
+  );
+  const stands = () => [ended.yeses, app.heard().length, saved.signedOut, saved.signedIn];
+  const before = saved.signedIn;
+  // A run that worked since the sign-out takes that away alone. The time stays, for its own limits.
+  await changed("codex", null, "answered");
+  assert.deepEqual(stands(), [0, 1, [], before]);
+  await changed("codex", null, "unchecked");
+  assert.deepEqual(stands(), [1, 1, [], before]);
+  await changed("codex", null, "confirmed");
+  assert.deepEqual(stands().slice(0, 3), [1, 0, []]);
+  assert.notDeepEqual(saved.signedIn, before);
 });
 
 void test("after a sign-out the line knows the limits still, and Settings shows them no more", async () => {

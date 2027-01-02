@@ -109,8 +109,8 @@ function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   return agent.removed ? undefined : agent;
 }
 
-/** The accounts that spend the limit of `agent`: those in the same folder are one. */
-async function spending({ providers, settings }: StandIns, agent: RunAgent) {
+/** The accounts that spend the limit of `agent`, its own first: those in the same folder are one. */
+export async function spending({ providers, settings }: StandIns, agent: RunAgent) {
   const [place, provider] = [{ ...providers, settings }, harnessOf(agent)];
   return provider === "codex"
     ? await onSameSignIn(place, agent.account)
@@ -118,8 +118,9 @@ async function spending({ providers, settings }: StandIns, agent: RunAgent) {
 }
 
 /** Whether an agent spends the limit of `agent` too, which one of `accounts` does. */
-const spends = (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>
-  accounts.some((account) => sameLimit(used, { ...namedAgent(agent), account }));
+export const spends =
+  (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>
+    accounts.some((account) => sameLimit(used, { ...namedAgent(agent), account }));
 
 /** Tells of another agent whether it spends the limit of `agent` too, as one on its sign-in does. */
 export const sharingWith = async (services: StandIns, agent: RunAgent) =>

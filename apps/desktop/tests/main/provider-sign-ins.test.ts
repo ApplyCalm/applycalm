@@ -77,8 +77,8 @@ function computer(name: string, tool: CliProvider, limits: Limits = {}) {
       pages.push(page);
       heard?.();
     },
-    signInChanged: async (provider, _account, out) => {
-      changed.push(out === undefined ? provider : `${provider} ${out}`);
+    signInChanged: async (provider, _account, to) => {
+      changed.push(to === undefined ? provider : `${provider} ${to}`);
     },
     ...limits,
   });
@@ -247,12 +247,13 @@ void test("a sign-in counts only once the tool answers for the account", async (
   half.cue("let-in");
   assert.equal(await half.signIns.run({ provider: "kiro" }), "failed");
   // Nobody is signed in still, so the line goes on waiting.
-  assert.deepEqual(half.changed, ["kiro signedOut"]);
+  assert.deepEqual(half.changed, ["kiro unchecked"]);
   const unlisted = computer("unlisted", "grok");
   writeFileSync(join(unlisted.bin, "models"), "");
   unlisted.cue("let-in");
   assert.equal(await unlisted.signIns.run({ provider: "grok" }), "unconfirmed");
-  assert.deepEqual(unlisted.changed, ["grok signedOut", "grok confirmed"]);
+  // The tool itself said that it worked, and one application then finds out.
+  assert.deepEqual(unlisted.changed, ["grok unchecked", "grok confirmed"]);
   const missing = computer("missing", "kiro");
   assert.equal(await missing.signIns.run({ provider: "grok" }), "missing");
 });
@@ -282,7 +283,7 @@ void test("signing out is refused while the tool works, and is checked with the 
   cue("let-in");
   assert.equal(await signIns.run({ provider: "claude" }), "signedIn");
   // The limits of the account before go once the tool answers for the new one.
-  const signedIn = ["claude signedOut", "claude confirmed"];
+  const signedIn = ["claude unchecked", "claude confirmed"];
   assert.deepEqual(changed, signedIn);
   const turn = Promise.withResolvers<string>();
   const harness = runs.counting("claude", {

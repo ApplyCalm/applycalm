@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 import { AFTER_RESET_MS } from "../../src/main/limit-watch.ts";
 import { lineRests } from "../../src/main/line-rests.ts";
 import { agentUsed, choiceOfShown, runAgent } from "../../src/main/run-agent.ts";
+import { watchSignIns } from "../../src/main/signed-out.ts";
 import type { StandIns } from "../../src/main/stand-in.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Agent } from "../../src/shared/job.ts";
@@ -37,16 +38,34 @@ export async function metUntimed(workspace: Workspace, application: number, agen
   await workspace(endRun(run, "failed", { kind: "ended", reason: "usageLimit" }));
 }
 
+/** What the last checks and runs said of the accounts, as the app's store holds it. */
+function knownHere() {
+  let known: KnownProviders = [];
+  const listeners = new Set<(known: KnownProviders) => void>();
+  const store = {
+    byAge: () => known,
+    hear: (listener: (known: KnownProviders) => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+  /** A check or a run answers, after which the app holds these, the newest last. */
+  const tells = (...answers: KnownProviders) => {
+    known = answers;
+    for (const listener of listeners) listener(known);
+  };
+  return { store, tells };
+}
+
 /** The line of one start of the app, whose timers run out as the test says. */
 export function restingLine(workspace: Workspace, more: Partial<StandIns> = {}, settings = CODEX) {
   const timers: Timer[] = [];
   const failures: unknown[] = [];
-  /** What the last checks and runs said of the accounts, which the test changes. */
-  const known: { now: KnownProviders } = { now: [] };
+  const { store, tells } = knownHere();
   const services = servicesOf(workspace, settings, more);
   const rests = lineRests({
     ...services,
-    providers: { ...services.providers, known: { now: () => known.now } },
+    providers: { ...services.providers, known: store },
     failed: (error) => failures.push(error),
     later: (look, ms) => {
       const timer = { look, ms };
@@ -55,10 +74,12 @@ export function restingLine(workspace: Workspace, more: Partial<StandIns> = {}, 
     },
   });
   const made = lineOf(workspace, { rests });
+  // As limits-ipc.ts has the line hear of each answer.
+  watchSignIns(store, () => void made.line.next());
   return {
     ...made,
     rests,
-    known,
+    tells,
     timers,
     failures,
     /** Runs `end` as the turn of `application`, with those of `behind` in the line meanwhile. */
