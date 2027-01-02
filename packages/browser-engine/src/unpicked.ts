@@ -35,7 +35,7 @@ const FORMAT = /^(?!AA$)(\p{L})\1{1,3}$/iu;
 const SAID = /^([^:：]+)[:：]\s*(\S.*)$/u;
 
 /** Whether `words` say what to choose or show a date's empty part. */
-const isPrompt = (words: string): boolean =>
+export const isPrompt = (words: string): boolean =>
   asksToChoose(words) || (FORMAT.test(words) && isAnyPart(words));
 
 /**
