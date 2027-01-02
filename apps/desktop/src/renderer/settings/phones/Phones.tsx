@@ -5,6 +5,7 @@ import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
 import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts";
 import { dayAndClock, isolated } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
+import { ReadFailed } from "../../ReadFailed.tsx";
 import { systemHere } from "../background-words.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
@@ -13,6 +14,7 @@ import { AddPhone } from "./AddPhone.tsx";
 import { PhoneAway, ServerRow, TailscaleRow } from "./Away.tsx";
 import { awakeWords } from "./awake-words.ts";
 import { TailscaleGuide } from "./TailscaleGuide.tsx";
+import { addedAgain } from "./tailscale-steps.ts";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
 export type PhoneActions = Omit<PhonesBridge, "getPhones" | "onPhonesChanged">;
@@ -21,11 +23,13 @@ interface PhonesProps {
   /** The section is the one on show. Settings keeps it alive while another one is. */
   readonly visible: boolean;
   readonly view: PhonesView;
+  /** The latest read failed, so `view` is of before it. */
+  readonly old: boolean;
   /** The code on show is too old to use. */
   readonly codeEnded: boolean;
   readonly actions: PhoneActions;
   /** Reads the phones again now. */
-  readonly look: () => void;
+  readonly look: () => Promise<void>;
 }
 
 /** The press that did not work: Off, away from home, Remove by the name of its phone, or any other. */
@@ -33,17 +37,19 @@ type Failed = "off" | "away" | "other" | { readonly stays: string };
 /** Runs an action of the person's. A phone or a port can fail it. */
 type Run = (action: Promise<void>, failed?: Failed) => void;
 
-/** On as saved. After an Off that was not saved it is neither, and the person can press both. */
-const chosenOf = ({ state }: PhonesView["access"]) =>
-  state === "offNotSaved" ? null : state === "off" ? "off" : "on";
+/** On as saved. After an Off that was not saved, and where it may be another now, it is neither, and
+ * the person can press both. */
+const chosenOf = ({ state }: PhonesView["access"], old: boolean) =>
+  old || state === "offNotSaved" ? null : state === "off" ? "off" : "on";
 
 function AccessRow({
   access,
+  old,
   away,
   connected,
   actions,
   run,
-}: Pick<PhonesProps, "actions"> & {
+}: Pick<PhonesProps, "actions" | "old"> & {
   readonly access: PhonesView["access"];
   readonly away: PhonesView["away"];
   readonly connected: boolean;
@@ -63,7 +69,7 @@ function AccessRow({
         <ChoiceGroup<"on" | "off">
           hideLabel
           label={t("settings.phones.access")}
-          value={chosenOf(access)}
+          value={chosenOf(access, old)}
           choices={[
             { value: "on", label: t("settings.phones.on") },
             { value: "off", label: t("settings.phones.off") },
@@ -114,11 +120,14 @@ function PhoneNotices({ notices, off }: Pick<Phone, "notices"> & { readonly off:
 
 function PhoneRow({
   phone,
+  settled,
   served,
   off,
   onRemove,
 }: {
   readonly phone: Phone;
+  /** It has to be added again, and a newer entry of its name says that it was. */
+  readonly settled: boolean;
   readonly served: boolean;
   /** Phone access is off, so nothing goes to it. */
   readonly off: boolean;
@@ -151,7 +160,9 @@ function PhoneRow({
       }
     >
       {phone.tailscale === "addAgain" ? (
-        <p className="text-small text-ink-muted">{t("settings.phones.addAgain")}</p>
+        <p className="text-small text-ink-muted">
+          {settled ? t("settings.phones.addedAgain") : t("settings.phones.addAgain")}
+        </p>
       ) : null}
       <PhoneAway away={off || !served ? null : phone.away} />
       <PhoneNotices notices={phone.notices} off={off} />
@@ -166,9 +177,29 @@ const Trouble = ({ children }: { readonly children: string }) => (
   </p>
 );
 
+/** A row for each phone the person allowed, or that there is none. */
+function PhoneRows({
+  view: { access, away, phones },
+  onRemove,
+}: Pick<PhonesProps, "view"> & { readonly onRemove: (phone: Phone) => void }) {
+  const { t } = useTranslation();
+  const served = isServed(away);
+  const settled = addedAgain(phones);
+  const off = access.state === "off" || access.state === "offNotSaved";
+  if (phones.length === 0)
+    return <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>;
+  return phones.map((phone) => (
+    <PhoneRow
+      key={phone.id}
+      settled={settled.has(phone.id)}
+      {...{ phone, served, off, onRemove }}
+    />
+  ));
+}
+
 /** The phones the person allowed, each with its Remove, which asks first. */
 function YourPhones({
-  view: { access, away, phones },
+  view,
   stays,
   onRemove,
 }: {
@@ -178,8 +209,6 @@ function YourPhones({
   readonly onRemove: (phone: Phone) => void;
 }) {
   const { t } = useTranslation();
-  const served = isServed(away);
-  const off = access.state === "off" || access.state === "offNotSaved";
   const list = useRef<HTMLDivElement>(null);
   const confirmed = useRef(false);
   const [asked, setAsked] = useState<Phone | undefined>(undefined);
@@ -201,13 +230,7 @@ function YourPhones({
         description={t("settings.phones.yoursCan")}
         after={trouble}
       >
-        {phones.length === 0 ? (
-          <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>
-        ) : (
-          phones.map((phone) => (
-            <PhoneRow key={phone.id} phone={phone} served={served} off={off} onRemove={ask} />
-          ))
-        )}
+        <PhoneRows {...{ view }} onRemove={ask} />
       </SettingsSection>
       {asked === undefined ? null : (
         <ConfirmDialog
@@ -230,18 +253,29 @@ function YourPhones({
   );
 }
 
+/** That what shows was read before the latest read failed, with the button that reads it again. */
+function MayBeOld({
+  old,
+  look,
+  className = "",
+}: Pick<PhonesProps, "old" | "look"> & { readonly className?: string }) {
+  const { t } = useTranslation();
+  if (!old) return null;
+  return <ReadFailed small words={t("settings.phones.old")} again={look} className={className} />;
+}
+
 /** Whether phones may connect, how a new one is added, and what lets them connect away from home. */
 function AccessSection({
   view,
+  old,
+  look,
   actions,
   run,
   add,
   guide,
   onGuide,
   after,
-}: {
-  readonly view: PhonesView;
-  readonly actions: PhoneActions;
+}: Pick<PhonesProps, "view" | "old" | "look" | "actions"> & {
   readonly run: Run;
   readonly add: RefObject<HTMLButtonElement | null>;
   /** The button of the guide to Tailscale. */
@@ -259,9 +293,9 @@ function AccessSection({
       }
       after={after}
     >
+      <MayBeOld {...{ old, look }} className="px-4 py-3" />
       <AccessRow
-        access={access}
-        away={away}
+        {...{ access, old, away }}
         connected={phones.some(({ here }) => here)}
         actions={actions}
         run={run}
@@ -280,7 +314,7 @@ function AccessSection({
       ) : null}
       {away === null ? null : (
         <ServerRow
-          away={away}
+          {...{ away, old }}
           off={access.state === "off" || access.state === "offNotSaved"}
           onTurn={(on) => run(actions.turnPhonesAway(on), "away")}
         />
@@ -291,7 +325,7 @@ function AccessSection({
 }
 
 /** Settings' Phones: Phone access, adding a phone and the phones allowed (ARCHITECTURE §8). */
-export function Phones({ visible, view, codeEnded, actions, look }: PhonesProps) {
+export function Phones({ visible, view, old, codeEnded, actions, look }: PhonesProps) {
   const { t } = useTranslation();
   const { access, away, phones, pairing } = view;
   const [failed, setFailed] = useState<Failed | undefined>(undefined);
@@ -312,7 +346,7 @@ export function Phones({ visible, view, codeEnded, actions, look }: PhonesProps)
   return (
     <>
       <AccessSection
-        {...{ view, actions, run, add, guide }}
+        {...{ view, old, look, actions, run, add, guide }}
         onGuide={() => {
           setFailed(undefined);
           setGuided(true);
@@ -330,6 +364,7 @@ export function Phones({ visible, view, codeEnded, actions, look }: PhonesProps)
       {guided && pairing === null ? (
         <TailscaleGuide
           {...{ view, look, actions }}
+          old={<MayBeOld {...{ old, look }} />}
           focusAfter={guide}
           onClose={() => setGuided(false)}
         />

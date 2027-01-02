@@ -4,15 +4,19 @@ import { useTranslation } from "react-i18next";
 import { Button, ChoiceGroup, Icon } from "@applycalm/ui";
 import type { Phone, PhonesAway, PhonesView } from "../../../shared/phones.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
+import { addedAgain } from "./tailscale-steps.ts";
 
 /** Whether the phones reach this computer through ApplyCalm's own server, and what keeps them from
  * it while Phone access is on. */
 export function ServerRow({
   away,
+  old,
   off,
   onTurn,
 }: {
   readonly away: PhonesAway;
+  /** `away` was so when it was last read, and may not be now. */
+  readonly old: boolean;
   /** Phone access is off, so no phone connects at all. */
   readonly off: boolean;
   readonly onTurn: (on: boolean) => void;
@@ -36,7 +40,7 @@ export function ServerRow({
         <ChoiceGroup<"on" | "off">
           hideLabel
           label={t("settings.phones.away")}
-          value={away.choice === "offNotSaved" ? null : away.choice}
+          value={old || away.choice === "offNotSaved" ? null : away.choice}
           choices={[
             { value: "on", label: t("settings.phones.on") },
             { value: "off", label: t("settings.phones.off") },
@@ -54,8 +58,12 @@ export function ServerRow({
   );
 }
 
-/** What is known of each phone's way over Tailscale. Only one that came has the tick. */
-export function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
+/** What is known of each phone's way over Tailscale. Only one that came has the tick. `settled` are
+ * the old entries among all the phones, of which these may be a part. */
+export function PhoneWays({
+  phones,
+  settled,
+}: Pick<PhonesView, "phones"> & { readonly settled: ReadonlySet<string> }) {
   const { t } = useTranslation();
   const says = {
     came: t("settings.phones.overCame"),
@@ -74,7 +82,9 @@ export function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
           />
           <div className="flex min-w-0 flex-col items-start">
             <bdi className="wrap-anywhere text-ink">{name}</bdi>
-            <span className="text-pretty text-ink-muted">{says[tailscale]}</span>
+            <span className="text-pretty text-ink-muted">
+              {settled.has(id) ? t("settings.phones.overAddedAgain") : says[tailscale]}
+            </span>
           </div>
         </li>
       ))}
@@ -115,7 +125,7 @@ export function TailscaleRow({ view, opener, onGuide }: TailscaleRowProps) {
         </>
       }
     >
-      {tailscale ? <PhoneWays phones={phones} /> : null}
+      {tailscale ? <PhoneWays phones={phones} settled={addedAgain(phones)} /> : null}
     </SettingsRow>
   );
 }

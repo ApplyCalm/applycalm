@@ -224,22 +224,25 @@ export function HomeHelp({ view, current, actions }: HelpProps) {
   const phones = listed(addAgain.map(isolated), language);
   const none = view.phones.length === 0;
   const adds = on && (none || addAgain.length > 0);
+  // One that was added already can be a computer, or a phone that nobody uses any more.
+  const added =
+    addAgain.length === 0
+      ? t("settings.phones.guide.home.another")
+      : t("settings.phones.guide.home.addAgain", { phones });
+  const adding = on ? (
+    <>
+      <p className="wrap-anywhere">{none ? t("settings.phones.guide.home.noPhone") : added}</p>
+      <StepButton main={current && adds} action={actions.showPhoneCode}>
+        {t("settings.phones.guide.home.add")}
+      </StepButton>
+    </>
+  ) : null;
   return (
     <>
       <p>{t("settings.phones.guide.home.help")}</p>
-      {adds ? (
-        <>
-          <p className="wrap-anywhere">
-            {none
-              ? t("settings.phones.guide.home.noPhone")
-              : t("settings.phones.guide.home.addAgain", { phones })}
-          </p>
-          <StepButton main={current} action={actions.showPhoneCode}>
-            {t("settings.phones.guide.home.add")}
-          </StepButton>
-        </>
-      ) : null}
+      {adds ? adding : null}
       <InTheWay {...{ view, actions }} main={current && !adds} />
+      {adds ? null : adding}
       {current && on ? <HomeWaits phones={view.phones} /> : null}
     </>
   );

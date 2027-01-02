@@ -12,18 +12,22 @@ import { GUIDE_STEPS, type GuideNow, type GuideStep } from "./tailscale-steps.ts
 /** Long enough to get Tailscale and sign in, or to fetch the phone. */
 const LATE_MS = 60_000;
 
-/** Whether a minute went by since `waits` was first true. A phone that drops and comes back does not
- * start it again. */
-function useLate(waits: boolean): boolean {
-  const [began, setBegan] = useState(waits);
+/** Whether a minute went by since the last new one of `lines` came. A phone that drops and comes
+ * back brings the same line, and does not start the minute again. */
+function useLate(lines: readonly string[]): boolean {
+  const [seen, setSeen] = useState(lines);
   const [isLate, setLate] = useState(false);
-  if (waits && !began) setBegan(true);
+  const fresh = lines.filter((line) => !seen.includes(line));
+  if (fresh.length > 0) {
+    setSeen([...seen, ...fresh]);
+    setLate(false);
+  }
   useEffect(() => {
-    if (!began) return undefined;
+    if (seen.length === 0) return undefined;
     const timer = setTimeout(() => setLate(true), LATE_MS);
     return () => clearTimeout(timer);
-  }, [began]);
-  return waits && isLate;
+  }, [seen]);
+  return lines.length > 0 && isLate;
 }
 
 interface WaitsProps {
@@ -35,7 +39,7 @@ interface WaitsProps {
 
 /** Says that the guide still looks, and for what. */
 export function Waits({ lines, late }: WaitsProps) {
-  const isLate = useLate(lines.length > 0);
+  const isLate = useLate(lines);
   return (
     <>
       {lines.map((line) => (
