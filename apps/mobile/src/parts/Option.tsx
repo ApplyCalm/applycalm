@@ -12,6 +12,8 @@ interface OptionProps {
   readonly note?: string | undefined;
   readonly chosen: boolean;
   readonly disabled?: boolean;
+  /** Read from left to right in every language, as an email and a phone number are. */
+  readonly address?: boolean;
   /** Takes the circle's place on a choice that opens a field. */
   readonly icon?: LucideIcon;
   /** The side its line starts at, where its words are in another language than the app. */
@@ -38,6 +40,7 @@ function Circle({ chosen }: { readonly chosen: boolean }) {
 /** One of a few answers inside a card, on a ground of its own. The chosen one has a blue edge. */
 export function Option(props: OptionProps) {
   const { label, note, chosen, disabled = false, icon, direction, onChoose } = props;
+  const { address = false } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -68,7 +71,9 @@ export function Option(props: OptionProps) {
         </View>
       )}
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        <Words weight={chosen ? "medium" : "regular"}>{label}</Words>
+        <Words address={address} weight={chosen ? "medium" : "regular"}>
+          {label}
+        </Words>
         {note === undefined ? null : (
           <Words size="small" tone="inkMuted">
             {note}

@@ -167,6 +167,7 @@ function Entry({ entry, group, fields }: EntryProps & { readonly group: ReviewGr
     <Mended tries={first.field !== undefined && inForm.includes(first.field) ? first.tries : 0}>
       <View style={{ gap: SPACE.s, padding: SPACE.l }}>
         <Toggle
+          strong
           label={name}
           on={kept}
           disabled={off}

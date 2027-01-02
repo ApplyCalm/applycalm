@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isolated } from "../../isolated.ts";
 import { Quoted } from "../../parts/Quoted.tsx";
 import { type Kind, theirWords } from "./review-words.ts";
 
@@ -12,5 +13,7 @@ interface TheirPartProps {
 export function TheirPart({ there, kind }: TheirPartProps) {
   const { t } = useTranslation();
   if (there === undefined) return null;
-  return <Quoted title={t("cvs.theirs")} text={theirWords(t, kind, there)} />;
+  const words = theirWords(t, kind, there);
+  // A phone number has no letter that tells which way it is read.
+  return <Quoted title={t("cvs.theirs")} text={kind === "fact" ? isolated(words) : words} />;
 }

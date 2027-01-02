@@ -143,6 +143,7 @@ function ContactFact({
       {fact.choices.map((choice) => (
         <Option
           key={choice}
+          address={address && choice !== ""}
           label={choice === "" ? t("newCv.review.leaveOut") : choice}
           chosen={get(name) === choice}
           disabled={off}
@@ -197,6 +198,7 @@ export function LinksPart({ review, fields: { get, write, off, theirs } }: PartP
           style={{ gap: SPACE.xs, paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}
         >
           <Toggle
+            address
             label={link}
             on={get(FIELD.link(link)) === "on"}
             disabled={off}
