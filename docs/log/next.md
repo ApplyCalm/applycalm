@@ -644,7 +644,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 ## A tool that stops before its answer
 
-786. Done. A turn ends two seconds after its AI tool exited without a result, also while a program the tool left behind holds its output or writes to it without a pause. What came by then is read whole, however long the app takes, and a result in it still counts. The same holds with the person's own setup, and where the tool left its input unread (`turnOutput` in `lines.ts`). The test that could fail when a computer stalls has had a clock of its own since 2026-12-26.
+786. Done. A turn ends two seconds after its AI tool exited without a result, also while a program the tool left behind holds its output or writes to it without a pause. What came by then is read whole and a result in it still counts, also with the person's own setup and where the tool left its input unread. While the app is busy a turn keeps 8 MB of the output, and past that the writer waits. So what is written past the 8 MB in those last two seconds may be lost (`turnOutput` in `lines.ts`). The test that could fail when a computer stalls has had a clock of its own since 2026-12-26.
 
 ## The fallback agent
 
