@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold in the middle of a long text over choices are no longer a question (CodeRabbit on #777).
 - 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.
 - 2027-01-02 A birth date counts over its months also past a question between them, as "Why do we ask?", and a question of more than eight words keeps a notice over it from taking its answers away.
 - 2027-01-02 A tick of a box with no label presses its words also where a star or an error stands beside them. It pressed the block around them, which a page that listens on the words alone did not hear (Next 1204).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The test build and the end-to-end tests run on Windows. The made-up AI tools are programs there, no test looks into the person's own folders or runs a vendor's install script, and a hidden run takes no key press.
 - 2027-01-02 The runners of the unit and the end-to-end tests work on Windows, and what the tests leave in the temporary folder goes there too.
 - 2027-01-02 On Windows the phone sees the form with the window closed, a browser profile goes without an error notice, the error log goes on past 1 MB, `applycalm-cli start` ends at once, and no clean-up empties a folder the person had linked.
-- 2027-01-02 The draft of one form opens no way out for another form of the page that is whole, as CodeRabbit found. A form whose page saves it for the first time beside a whole one waits for Send it once (Next 1469).

@@ -11,16 +11,10 @@ const box = (input: string): Item => ({
   input,
   kind: "checkbox",
   said: "",
-  classes: [],
 });
 const radio = (input: string): Item => ({ ...box(input), kind: "radio" });
-const words = (said: string, tag = "div", ...classes: string[]): Item => ({
-  node: said,
-  kind: `${tag} words`,
-  said,
-  classes,
-});
-const square = (node: string): Item => ({ node, kind: "i", said: "", classes: ["square"] });
+const words = (said: string, tag = "div"): Item => ({ node: said, kind: `${tag} words`, said });
+const square = (node: string): Item => ({ node, kind: "i", said: "" });
 
 /** Each choice of `run` with the nodes that are its own. */
 const sorted = (...run: Item[]) =>
@@ -55,17 +49,22 @@ void test("a question over the boxes and a note under them are no box's own", ()
   ]);
 });
 
-void test("where the words before and after are alike, the classes they share tell", () => {
-  const two = [box("a"), words("One", "div", "choice", "on"), box("b")] as const;
-  const last = words("Two", "div", "choice");
-  assert.deepEqual(sorted(words("Which days?", "div", "ask"), ...two, last), [
+void test("a question of the same kind over the boxes is none of their words", () => {
+  const two = [box("a"), words("One"), box("b"), words("Two")] as const;
+  const own = [
     ["a", ["One"]],
     ["b", ["Two"]],
-  ]);
-  assert.deepEqual(sorted(last, ...two, words("Choose one", "div", "note")), [
-    ["a", ["Two"]],
-    ["b", ["One"]],
-  ]);
+  ];
+  for (const asked of ["Which days?", "Which days? *", "أي الأيام؟", "どの日ですか？"])
+    assert.deepEqual(sorted(words(asked), ...two, words("Choose all that fit")), own, asked);
+});
+
+void test("a note of the same kind under boxes that come after their words shifts none of them", () => {
+  const note = words("Pick any");
+  assert.deepEqual(sorted(words("One"), box("a"), words("Two"), box("b"), note), []);
+  // A question may be the words of a box too.
+  const asking = [words("Do you drive?"), box("a"), words("Do you cook?"), box("b")] as const;
+  assert.deepEqual(sorted(...asking, note), []);
 });
 
 void test("no box has words where the page does not show whose they are", () => {
