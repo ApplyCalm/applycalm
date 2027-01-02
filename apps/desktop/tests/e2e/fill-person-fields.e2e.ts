@@ -129,15 +129,16 @@ void test(
         "acted",
         REFUSAL,
       ]);
-      // The agent's own script names the values; nothing ApplyCalm keeps or sends holds them.
-      const kept = filesUnder(app.userData, fakeHarnessFile(app.userData)).filter((file) => {
-        const bytes = readFileSync(file);
-        return [SECRET, PASSPORT, CARD].some((value) => bytes.includes(value));
-      });
-      assert.deepEqual(kept, []);
     } finally {
       await app.close();
     }
+    // The agent's own script names the values; nothing ApplyCalm keeps or sends holds them. Windows
+    // keeps files of Chromium's shut while the app runs.
+    const kept = filesUnder(app.userData, fakeHarnessFile(app.userData)).filter((file) => {
+      const bytes = readFileSync(file);
+      return [SECRET, PASSPORT, CARD].some((value) => bytes.includes(value));
+    });
+    assert.deepEqual(kept, []);
   },
 );
 

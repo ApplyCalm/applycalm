@@ -73,13 +73,19 @@ const config = () => ({
   ...setting("openai_base_url", "runs-address"),
 });
 
+/** Takes the program `path` away. Windows lets one that runs move, and not be removed. */
+function goes(path: string): void {
+  if (process.platform === "win32") renameSync(path, `${path}.gone`);
+  else unlinkSync(path);
+}
+
 function logout() {
   if (home === undefined || marker === undefined || existsSync(join(home, "refuse-logout")))
     return undefined;
   if (existsSync(marker)) unlinkSync(marker);
   // The person can remove Codex while it signs out, before ApplyCalm checks the folder again.
   const vanish = join(home, "vanish-on-logout");
-  if (existsSync(vanish)) unlinkSync(readFileSync(vanish, "utf8"));
+  if (existsSync(vanish)) goes(readFileSync(vanish, "utf8"));
   if (existsSync(join(home, "lose-logout"))) return undefined;
   return {};
 }

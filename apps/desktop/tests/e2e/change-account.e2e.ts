@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { freshFolder, LIMIT, openScreen, shown, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -108,7 +108,7 @@ void test("reopening Settings keeps the sign-in on the right account in ar", LIM
   const app = await startApp(folder, {
     language: "ar",
     appearance: "dark",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id, name: "Work" }],
   });
   try {

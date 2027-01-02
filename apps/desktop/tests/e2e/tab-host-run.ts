@@ -10,6 +10,7 @@ import { after } from "node:test";
 import { Schema } from "effect";
 import { readResult } from "./tab-result.ts";
 import { readActs, type Steps } from "./tab-acts-file.ts";
+import { UNSEEN } from "./unseen.ts";
 
 const readCame = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Number));
 
@@ -118,7 +119,9 @@ async function runHost(
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => key !== "ELECTRON_RUN_AS_NODE"),
   );
-  const child = spawn(electron, [join(import.meta.dirname, "tab-host.ts")], {
+  // A run of the phone places its windows itself, and needs to know which one is covered.
+  const switches = run.startsWith("phone-") ? [] : UNSEEN;
+  const child = spawn(electron, [...switches, join(import.meta.dirname, "tab-host.ts")], {
     stdio: "inherit",
     env: {
       ...env,

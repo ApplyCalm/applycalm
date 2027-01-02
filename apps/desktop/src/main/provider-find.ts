@@ -2,7 +2,7 @@
 // vendor's install script uses, or inside the vendor's desktop app. Every root is passed in.
 import { execFile } from "node:child_process";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { delimiter, dirname, join, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { promisify } from "node:util";
 import type { FoundIn } from "../shared/providers.ts";
 import { isMissing } from "./file-errors.ts";
@@ -21,6 +21,11 @@ export interface SearchRoots {
   readonly platform: NodeJS.Platform;
   /** Windows' own folder for the programs of one person, %LOCALAPPDATA%. */
   readonly localAppData?: string;
+  /**
+   * The script a test build runs on Windows in place of every vendor's. A Mac takes the test's own
+   * curl from its PATH, and PowerShell fetches a script with no program a test could stand in for.
+   */
+  readonly installStandIn?: string;
 }
 
 /**
@@ -39,9 +44,11 @@ export function searchRoots(input: {
   if (root !== undefined) {
     const appDirs = [join(root, "Applications")];
     const own = { pathDirs: [join(root, "bin")], home: join(root, "home"), appDirs, platform };
-    return platform === "win32" ? { ...own, localAppData: join(root, "AppData", "Local") } : own;
+    if (platform !== "win32") return own;
+    const installStandIn = join(root, "bin", "install.ps1");
+    return { ...own, localAppData: join(root, "AppData", "Local"), installStandIn };
   }
-  const sep = platform === "win32" ? ";" : delimiter;
+  const sep = separatorOn(platform);
   // A folder that is not absolute names one place here and another in the folder a run starts in.
   const pathDirs = input.path
     .split(sep)
@@ -60,6 +67,10 @@ export function searchRoots(input: {
     ...(localAppData && isAbsoluteOn(platform, localAppData) ? { localAppData } : {}),
   };
 }
+
+/** What stands between two folders of a PATH. */
+const separatorOn = (platform: NodeJS.Platform): string =>
+  (platform === "win32" ? win32 : posix).delimiter;
 
 export function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
   return (platform === "win32" ? win32 : posix).isAbsolute(path);
@@ -117,7 +128,7 @@ export function piInstallation(
   found = findTool(spec, roots, null),
 ) {
   if (!found) return undefined;
-  const path = roots.pathDirs.join(roots.platform === "win32" ? ";" : delimiter);
+  const path = roots.pathDirs.join(separatorOn(roots.platform));
   if (roots.platform !== "win32" || /\.exe$/iu.test(found.path))
     return { program: found.path, path };
   // npm's .cmd needs a shell. Give Node the package's CLI directly instead.

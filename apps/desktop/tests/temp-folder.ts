@@ -4,6 +4,16 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
+import { isHeld } from "../src/main/file-errors.ts";
+
+/** Removes `folder`. Windows keeps it while a database in it is open, until its process has ended. */
+export function removeFolder(folder: string): void {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    if (process.platform !== "win32" || !isHeld(error)) throw error;
+  }
+}
 
 /**
  * A new folder named after `name`. It is removed as the test that asks for it ends, or once the
@@ -11,6 +21,6 @@ import { after } from "node:test";
  */
 export function tempFolder(name: string): string {
   const folder = mkdtempSync(join(tmpdir(), `applycalm-${name}-`));
-  after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 3 }));
+  after(() => removeFolder(folder));
   return folder;
 }

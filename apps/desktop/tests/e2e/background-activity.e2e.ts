@@ -44,6 +44,9 @@ const MAIN = join(import.meta.dirname, "wake-main.ts");
 const savedChoice = (userData: string) =>
   parseSettings(JSON.parse(readFileSync(join(userData, "settings.json"), "utf8"))).background;
 
+// Windows tells of no low power, so it has no such row.
+const LOW_POWER = process.platform === "win32" ? [] : ["settings.background.lowPower"];
+
 /** The choices of the row or the window named by `label`. */
 const group = (page: Page, say: Say, label: string) =>
   page.getByRole("radiogroup", { name: say(label), exact: true });
@@ -71,8 +74,9 @@ async function pickSaver(page: Page, say: Say, userData: string): Promise<void> 
   const saver = say("settings.background.batterySaver");
   await holds(page, say, LABEL, say("settings.background.balanced"));
   const lines = await profileLines(page, say);
-  assert.equal(lines.length, PROFILE_NAMES.mac.length);
-  for (const [at, name] of PROFILE_NAMES.mac.entries()) {
+  const names = PROFILE_NAMES[process.platform === "win32" ? "windows" : "mac"];
+  assert.equal(lines.length, names.length);
+  for (const [at, name] of names.entries()) {
     const [title, line = ""] = (lines[at] ?? "").split(/\n+/u);
     assert.equal(title, say(`settings.background.${name}`));
     assert.match(line, /\S+ \S+/u);
@@ -121,9 +125,7 @@ async function onlyOpened(page: Page, window: Locator, say: Say): Promise<void> 
   await group(page, say, often).getByRole("radio", { name: opened, exact: true }).click();
   await holds(page, say, often, opened);
   await shown(window.getByText(say("settings.background.noPause"), { exact: true }));
-  // Windows tells of no low power, so it has no such row.
-  const lowPower = process.platform === "win32" ? [] : ["settings.background.lowPower"];
-  for (const label of [LOCKED, ...lowPower, BATTERY]) {
+  for (const label of [LOCKED, ...LOW_POWER, BATTERY]) {
     const off = group(page, say, label).getByRole("radio", { disabled: true });
     // oxlint-disable-next-line eslint/no-await-in-loop -- one row after another
     assert.equal(await off.count(), 2, label);
@@ -150,7 +152,7 @@ void test(
       await shown(window, { state: "detached" });
       await holds(page, say, LABEL, say("settings.background.own"));
       await focusOn(page, say("settings.background.change"));
-      assert.equal((await profileLines(page, say)).length, 4);
+      assert.equal((await profileLines(page, say)).length, 3 + LOW_POWER.length);
 
       const again = await openRules(page, say);
       await onlyOpened(page, again, say);
@@ -164,7 +166,7 @@ void test(
       assert.equal(savedChoice(userData), "balanced");
       await page.keyboard.press("Enter");
       await shown(again, { state: "detached" });
-      assert.equal((await profileLines(page, say)).length, 3);
+      assert.equal((await profileLines(page, say)).length, 2 + LOW_POWER.length);
     } finally {
       await app.close();
     }

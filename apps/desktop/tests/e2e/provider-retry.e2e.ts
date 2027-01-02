@@ -3,6 +3,7 @@ import { realpathSync, mkdirSync, readFileSync, renameSync, writeFileSync } from
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
@@ -54,7 +55,7 @@ void test(
       {
         language: "en",
         appearance: "light",
-        codexPath: join(import.meta.dirname, "../key-codex.ts"),
+        codexPath: KEY_CODEX,
         codexEffort: "high",
         codexServiceTier: "priority",
       },

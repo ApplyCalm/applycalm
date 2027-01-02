@@ -10,14 +10,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
 import { detailOf } from "./provider-steps.ts";
 
 const neverInFront = watchFront();
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const codexPath = KEY_CODEX;
 
 async function keyForm(name: string) {
   const data = freshFolder(`key-check-${name}`);

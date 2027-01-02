@@ -1,17 +1,10 @@
 // Codex can go while it signs out. Settings then shows it gone on every account that used it.
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  realpathSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { codexIn } from "../key-codex-program.ts";
 import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -27,10 +20,9 @@ function sharedHome(login: string) {
   return home;
 }
 
-/** Codex at a link it removes once it has removed the login in `home`. */
+/** A Codex that takes itself away once it has removed the login in `home`. */
 function vanishingCodex(home: string) {
-  const codex = join(freshFolder("codex-bin"), "codex");
-  symlinkSync(fileURLToPath(new URL("../key-codex.ts", import.meta.url)), codex);
+  const codex = codexIn(freshFolder("codex-bin"));
   writeFileSync(join(home, "vanish-on-logout"), codex);
   return codex;
 }

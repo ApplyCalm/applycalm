@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
@@ -27,7 +27,7 @@ const shots = join(import.meta.dirname, "../../dist/e2e/picker-retry");
 mkdirSync(shots, { recursive: true });
 const pi = "openai/sample";
 const direct = "mistral/example";
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const codexPath = KEY_CODEX;
 
 /** A home whose Codex is signed in and cannot give its models. */
 function homeWithoutModels(home: string): string {

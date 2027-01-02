@@ -17,6 +17,7 @@ import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { Effect, Fiber, Redacted } from "effect";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { codexSessions } from "../../src/main/codex-sessions.ts";
 import { API_KEY_MOST, CodexKeySignInSchema } from "../../src/shared/settings-info.ts";
@@ -294,7 +295,7 @@ async function signInWithKey(folder: string, apiKey: string) {
   mkdirSync(folder);
   const runsDir = join(folder, "runs");
   const outcome = await runCodexSignIn({
-    binaryPath: join(here, "..", "key-codex.ts"),
+    binaryPath: KEY_CODEX,
     env: { PATH: process.env["PATH"] ?? "", CODEX_HOME: realpathSync(folder) },
     runsDir,
     login: {

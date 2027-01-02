@@ -10,13 +10,14 @@ import { addApplication, recordJob } from "@applycalm/core/applications";
 import { savedPdf, showCvFile } from "../../src/main/cv-saved.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { SAVED_PDF_BYTES_MAX } from "../../src/shared/cv-sheet.ts";
+import { removeFolder } from "../temp-folder.ts";
 
 async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-cv-file-"));
   try {
     return await body(folder);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 

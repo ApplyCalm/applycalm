@@ -2,8 +2,8 @@
 // account in the first profile and with none in another, the pick in the browser pane, and Remove.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts browser-profiles
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { isolated } from "../../src/renderer/format.ts";
@@ -14,6 +14,7 @@ import {
   type RunningApp,
   setPageSize,
   shown,
+  startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
@@ -31,6 +32,7 @@ import {
   rowOf,
 } from "./profile-steps.ts";
 
+const WINDOWS = process.platform === "win32";
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
@@ -173,12 +175,31 @@ async function removes({ app, say, name, shot }: Run, of: { id: string; given: s
   // The button pressed is gone, and the focus stays with the profiles.
   const focused = page.locator("[data-part=browser-profiles] :focus");
   assert.equal(await focused.count(), 1);
-  assert.deepEqual(readdirSync(partitions), ["applycalm-profile-1"]);
+  if (!WINDOWS) assert.deepEqual(readdirSync(partitions), ["applycalm-profile-1"]);
   assert.equal(await profileOf(page, of.id), "1");
   // The tabs the agent worked in are gone, so the next application's turn opens others.
   await newWorkspace(page);
   await toFitCard(page, say, PAGES);
   assert.equal(await profileOf(page, shownId(page)), "1");
+}
+
+/**
+ * On Windows the folder stays until the next start, as Chromium has files in it open. It holds
+ * nothing of the sign-in meanwhile, and that start deletes it.
+ */
+async function goesAtNextStart(userData: string) {
+  const partitions = join(userData, "Partitions");
+  const left = readdirSync(partitions, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => relative(partitions, file).split(sep)[0] !== "applycalm-profile-1");
+  assert.deepEqual(
+    left.filter((file) => readFileSync(file).includes("made-up-work")),
+    [],
+  );
+  const again = await startApp(userData);
+  await again.close();
+  assert.deepEqual(readdirSync(partitions), ["applycalm-profile-1"]);
 }
 
 for (const [language, appearance, name] of [
@@ -201,6 +222,7 @@ for (const [language, appearance, name] of [
       } finally {
         await app.close();
       }
+      if (WINDOWS) await goesAtNextStart(app.userData);
     },
   );
 }

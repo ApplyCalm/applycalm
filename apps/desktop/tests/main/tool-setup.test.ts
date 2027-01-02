@@ -30,7 +30,12 @@ function computer() {
     settings: keeper.current,
     editSettings: keeper.edit,
     secrets,
-    tools: ownTools({ env: { HOME: data }, settings: keeper.current, secrets }),
+    // Without a named folder the app asks Windows for the real profile, and so for the person's Codex.
+    tools: ownTools({
+      env: { HOME: data, CODEX_HOME: join(data, ".codex") },
+      settings: keeper.current,
+      secrets,
+    }),
     cliCatalog: { setAnew: (provider) => void told.push(`anew ${provider}`) },
     signInChanged: async (provider, account) =>
       void told.push(["account", provider, account].filter(Boolean).join(" ")),

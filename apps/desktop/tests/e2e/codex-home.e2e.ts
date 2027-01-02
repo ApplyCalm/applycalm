@@ -17,6 +17,7 @@ import {
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -178,7 +179,7 @@ void test("Settings refuses a redirected account with Codex installed", LIMIT, a
   const app = await startApp(data, {
     language: "ar",
     appearance: "light",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id: ID, name: "Work" }],
     codexAccount: ID,
   });
@@ -215,7 +216,7 @@ for (const change of ["removed", "shared"] as const) {
       const app = await startApp(data, {
         language: "en",
         appearance: "light",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexPath: KEY_CODEX,
         codexAccounts: [{ id: ID, name: "Work", home }],
       });
       try {
@@ -256,9 +257,10 @@ void test("the default folder disappears during an account check", LIMIT, async 
     {
       language: "en",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
     },
-    { HOME: user },
+    // Codex on Windows asks the system for the home folder, and no variable moves that.
+    process.platform === "win32" ? { CODEX_HOME: home } : { HOME: user },
   );
   try {
     const move = async () => {
@@ -292,7 +294,7 @@ for (const [language, appearance] of [
       const app = await startApp(data, {
         language,
         appearance,
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexPath: KEY_CODEX,
         codexAccounts: [{ id: ID, name: "Work" }],
       });
       const { page } = app;
@@ -331,7 +333,7 @@ void test("Codex reporting a different home receives neither login request", LIM
   const app = await startApp(freshFolder("wrong-login"), {
     language: "en",
     appearance: "light",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id: ID, name: "Work", home }],
   });
   try {

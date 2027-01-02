@@ -20,29 +20,33 @@ import type { Steer } from "../../src/steer.ts";
 import type { ModelUse } from "../../src/token-usage.ts";
 import type { Typed } from "../../src/typed.ts";
 import type { LimitWindow } from "../../src/usage-limits.ts";
+import { plantProgram } from "../program.ts";
 
 // macOS checks a new program file the first time it starts, for seconds when many are new at once.
 // Every stand-in is therefore a link to one script, which has started before the first test.
 const shared = mkdtempSync(join(tmpdir(), "cli-tool-script-"));
-process.once("exit", () => rmSync(shared, { recursive: true, force: true }));
+process.once("exit", () => rmSync(shared, { recursive: true, force: true, maxRetries: 3 }));
+const WINDOWS = process.platform === "win32";
 const script = join(shared, "script");
-const replay = [process.execPath, join(import.meta.dirname, "replay.ts")];
+const REPLAY = join(import.meta.dirname, "replay.ts");
+const replay = [process.execPath, REPLAY];
+
 // A test's install script can put a link of its own in front of the planted one.
-writeFileSync(
-  script,
-  `#!/bin/sh
+const SCRIPT = `#!/bin/sh
 [ -L "$0" ] || exit 0
 planted=$0
 while to=$(/usr/bin/readlink "$planted") && [ "\${to%/*}" != ${JSON.stringify(shared)} ]; do planted=$to; done
 ELECTRON_RUN_AS_NODE=1 exec ${replay.map((word) => JSON.stringify(word)).join(" ")} "\${planted%/*}" "\${to##*/}" "$@"
-`,
-  { mode: 0o755 },
-);
-if (spawnSync(script).status !== 0) throw new Error("The stand-in script did not start");
+`;
+if (!WINDOWS) {
+  writeFileSync(script, SCRIPT, { mode: 0o755 });
+  if (spawnSync(script).status !== 0) throw new Error("The stand-in script did not start");
+}
 
 /** Puts a stand-in for `tool` in `folder`, under the name its vendor gives the command. */
 export function plantCli(folder: string, tool: CliProvider, command: string = tool) {
   const program = join(folder, command);
+  if (WINDOWS) return plantProgram(REPLAY, `${program}.exe`, [folder, tool]);
   // The script reads the tool from the name of the file the link leads to.
   const named = join(shared, tool);
   if (!existsSync(named)) linkSync(script, named);

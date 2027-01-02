@@ -9,12 +9,13 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
 import { phoneInHost } from "./tab-host-run.ts";
+import { COVERED } from "./unseen.ts";
 
 const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
 after(() => forms.close());
 
-const PLACES = ["never-shown", "in-view", "put-away", "minimized", "covered"] as const;
+const PLACES = ["never-shown", "in-view", "put-away", "minimized", ...COVERED] as const;
 type Place = (typeof PLACES)[number];
 
 const at = (place: Place) => `${forms.pageUrl("greenhouse")}#${place}`;
@@ -148,8 +149,10 @@ for (const place of PLACES)
       streams(seen.told, "the page told of the focus");
       // The agent's reader hears of no picture, so it answers none, and the phone sets the pace.
       streams(seen.agent, "the page the agent reads");
-      // A single picture of a tab put away waits until Electron asks for a drawing.
-      assert.deepEqual(seen.told.shot, { alone: place !== "put-away", drawn: true });
+      // A single picture of a tab put away waits until Electron asks for a drawing. On Windows that
+      // of every tab out of sight does.
+      const alone = process.platform === "win32" ? place === "in-view" : place !== "put-away";
+      assert.deepEqual(seen.told.shot, { alone, drawn: true });
       assert.ok(seen.told.shots >= FEW);
     },
   );

@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { assertNoErrorsLogged, LIMIT, shown, watchFront } from "./app.ts";
-import { CLAUDES, TONE } from "./approval-asks.ts";
+import { CLAUDES, inProject, TONE } from "./approval-asks.ts";
 import {
   askedApp,
   asking,
@@ -55,7 +55,7 @@ async function answerClaude(page: Page, say: Say, shot: Shot) {
   await shot("claude-command");
   await press(command, say("approval.allow"));
   const files = await asking(page, say("approval.files"));
-  await shown(files.getByText("/Users/made-up/letters/index.md", { exact: true }));
+  await shown(files.getByText(inProject("index.md"), { exact: true }));
   await press(files, say("approval.allow"));
   const site = await asking(page, say("approval.site"));
   await shown(site.getByText("https://books.example.com/list?page=2", { exact: true }));

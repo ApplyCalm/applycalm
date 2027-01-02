@@ -3,6 +3,7 @@
 // The agent is scripted. Pictures in dist/e2e/approvals.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -211,7 +212,7 @@ for (const [language, appearance] of [
         const shot = shotsOf(page, look);
         const list = await askingAll(page, say, 8);
         await on(list, say("approval.allowAllSteps"));
-        await shown(list.getByText("original/support.pdf", { exact: true }));
+        await shown(list.getByText(join("original", "support.pdf"), { exact: true }));
         await shown(list.getByText(say("approval.moreBelow"), { exact: true }));
         await shot("steps-list");
         const box = list.getByRole("region", { name: say("approval.stepsLabel") });

@@ -9,11 +9,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -42,7 +42,7 @@ mkdirSync(shots, { recursive: true });
 
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
-const CODEX = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const CODEX = KEY_CODEX;
 const SMALLEST = { width: 960, height: 640 } as const;
 const TALL = { width: 960, height: 1100 } as const;
 

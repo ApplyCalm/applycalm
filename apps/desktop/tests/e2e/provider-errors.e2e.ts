@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
@@ -76,7 +77,7 @@ void test("a refused Codex identifier explains the failed save in ar", LIMIT, as
     {
       language: "ar",
       appearance: "light",
-      codexPath: join(import.meta.dirname, "../key-codex.ts"),
+      codexPath: KEY_CODEX,
     },
     { CODEX_HOME: home },
   );

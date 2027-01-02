@@ -18,6 +18,7 @@ import {
 import {
   COMMAND,
   FILES,
+  inProject,
   LONG_COMMAND,
   LONG_WORDS,
   PERMISSIONS,
@@ -75,7 +76,8 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
   const long = await asking(page, say("approval.command"));
   const end = long.getByRole("region", { name: say("approval.end") });
   await shown(end);
-  assert.match((await end.textContent()) ?? "", /; rm -r \/Users\/made-up\/letters\/old$/u);
+  const shownEnd = (await end.textContent()) ?? "";
+  assert.ok(shownEnd.endsWith(LONG_WORDS.slice(LONG_WORDS.indexOf("; rm -r"))), shownEnd);
   await shot("long-command");
   // The box is still on its last line after the window went narrow and wide again.
   assert.ok((await belowIn(end)) <= 1, "the end is out of sight");
@@ -96,7 +98,7 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
 
 async function answerRest(page: Page, say: Say, shot: Shot) {
   const files = await asking(page, say("approval.files"));
-  await shown(files.getByText("/Users/made-up/letters/final.md", { exact: true }));
+  await shown(files.getByText(inProject("final.md"), { exact: true }));
   const changed = files.getByRole("region", { name: say("approval.changesLabel") });
   assert.match((await changed.textContent()) ?? "", /-Dear reader,\n\+Dear made-up reader,/u);
   await shot("files");

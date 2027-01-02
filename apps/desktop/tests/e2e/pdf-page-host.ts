@@ -11,7 +11,7 @@ const [pdf, files, output] = process.argv.slice(-3);
 // A pixel of the bitmap has four bytes. Ink is dark in each colour, and its second is green.
 const DARK = 128;
 
-app.setActivationPolicy("accessory");
+if (process.platform === "darwin") app.setActivationPolicy("accessory");
 app.on("window-all-closed", () => undefined);
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },

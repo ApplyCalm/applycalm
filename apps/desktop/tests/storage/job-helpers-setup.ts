@@ -1,8 +1,7 @@
 // The workspace and the runner that the tests of `job-helpers.ts` start from.
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { connect } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addApplication } from "@applycalm/core/applications";
 import { helpersOf } from "@applycalm/core/helpers";
@@ -13,6 +12,7 @@ import { helperTarget, recipientOf } from "../../src/main/helper-targets.ts";
 import { createHelperRunner, type HelperRunnerOptions } from "../../src/main/job-helpers.ts";
 import type { RunAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { ownCodexOnly } from "./targets.ts";
 
 export const NO_PROVIDERS = {
@@ -79,17 +79,12 @@ export async function withHelperWorkspace(
   body: (ctx: Context) => Promise<void>,
   harness = "codex",
 ) {
-  const root = mkdtempSync(join(tmpdir(), `${prefix}-`));
-  const runsDir = mkdtempSync(join(tmpdir(), `${prefix}-runs-`));
+  const root = tempFolder(prefix);
+  const runsDir = tempFolder(`${prefix}-runs`);
   const workspace = openWorkspace(root);
-  try {
-    const app = await workspace(addApplication(APP));
-    const parentRun = await workspace(startRun(app, harness));
-    await body({ root, runsDir, workspace, app, parentRun });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(runsDir, { recursive: true, force: true });
-  }
+  const app = await workspace(addApplication(APP));
+  const parentRun = await workspace(startRun(app, harness));
+  await body({ root, runsDir, workspace, app, parentRun });
 }
 
 /** How each helper of `app` stands, the first asked first. */

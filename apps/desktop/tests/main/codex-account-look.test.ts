@@ -1,5 +1,6 @@
 // What a person chooses for one Codex account: its colour, and whether its email and plan show.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   colourAccount,
@@ -61,7 +62,7 @@ void test("hiding an account's details hides them for each account on the same s
   assert.deepEqual(shown(hide("/made-up/codex", ID)), [made, away]);
   assert.deepEqual(shown(hide("/made-up/codex", null)), [made, away]);
   assert.deepEqual(shown(hide("/made-up/else", ID)), [null, made, away]);
-  assert.deepEqual(shown(hide(`/made-up/data/codex-accounts/${made}/home`, made)), [
+  assert.deepEqual(shown(hide(join("/made-up/data", "codex-accounts", made, "home"), made)), [
     ID,
     twin,
     away,

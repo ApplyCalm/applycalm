@@ -1,8 +1,5 @@
 // An application with a link and what its runs are made from, for the tests of how a run ends.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { addApplication } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -11,6 +8,7 @@ import { Layer, ManagedRuntime } from "effect";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { ownCodexOnly } from "./targets.ts";
 
 export async function setup(
@@ -50,15 +48,9 @@ export async function setup(
   return { options, application, link };
 }
 
-/** Runs `body` in a folder of its own named after `name`, which goes as soon as it ends. */
-export async function inFolder<A>(name: string, body: (folder: string) => Promise<A>): Promise<A> {
-  const folder = mkdtempSync(join(tmpdir(), `applycalm-${name}-`));
-  try {
-    return await body(folder);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
+/** Runs `body` in a folder of its own named after `name`, which goes with the test. */
+export const inFolder = <A>(name: string, body: (folder: string) => Promise<A>): Promise<A> =>
+  body(tempFolder(name));
 
 export const inWorkspace = <A>(body: (workspace: Workspace, folder: string) => Promise<A>) =>
   inFolder("job-run", async (folder) => {

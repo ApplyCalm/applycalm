@@ -22,6 +22,7 @@ import { runsOf, startRun } from "@applycalm/core/runs";
 import { keepWhole } from "../../src/main/downloads.ts";
 import { allOver } from "../../src/main/under-way.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { removeFolder } from "../temp-folder.ts";
 import { APPLICATION, cameWhole, JOB, LIMITS, placed, setUp } from "./downloads-setup.ts";
 
 void test("a file that declares more than the limit is not placed, and the feed says it is too large", async () => {
@@ -227,7 +228,7 @@ void test("a file that came whole before a crash is kept at the next start, and 
     // Kept once: the next start finds nothing to keep.
     await keepWhole({ workspace, folder: crashed }, failed);
     assert.deepEqual(readdirSync(join(crashed, dir, "downloads")), ["عرض العمل.pdf"]);
-    rmSync(crashed, { recursive: true, force: true });
+    removeFolder(crashed);
   } finally {
     run.close();
   }

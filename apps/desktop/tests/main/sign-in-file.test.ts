@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Result } from "effect";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { checkAccount } from "../../src/main/codex-settings.ts";
 import { codexSessions } from "../../src/main/codex-sessions.ts";
 import { importHarness } from "../../src/main/import-harness.ts";
@@ -22,7 +23,7 @@ import { lockedOut, SignInLocked, signInLocked } from "../../src/main/sign-in-fi
 import { longFolder } from "../long-folder.ts";
 
 const PAST = new Date("2026-01-01T00:00:00Z");
-const keyCodex = join(import.meta.dirname, "..", "key-codex.ts");
+const keyCodex = KEY_CODEX;
 const root = mkdtempSync(join(tmpdir(), "sign-in-file-runs-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 const PROBE_TEST = { timeout: 20_000 };

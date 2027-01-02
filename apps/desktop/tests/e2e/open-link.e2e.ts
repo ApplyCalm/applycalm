@@ -119,7 +119,8 @@ for (const language of ["en", "ar"] as const)
           [linkTo(`https://orchard-lane.example/${"a".repeat(3000)}`)],
           [linkTo(`${JOB} ${OTHER}`)],
           [`${linkTo(JOB)}&address=${encodeURIComponent(OTHER)}`],
-          [linkTo(JOB), linkTo(OTHER)],
+          // Electron starts no app on Windows when anything follows a link.
+          ...(process.platform === "win32" ? [] : [[linkTo(JOB), linkTo(OTHER)]]),
           [linkTo("applycalm://app/index.html#settings/advanced")],
           [`${linkTo(JOB)}&send=1`],
         ]) {
@@ -130,7 +131,8 @@ for (const language of ["en", "ar"] as const)
           await noticeGone(page);
         }
         // The app's own address and a bare one are no link at all, so they only bring it forward.
-        await openLinks(userData, "applycalm://app/index.html#settings/advanced", JOB);
+        for (const words of ["applycalm://app/index.html#settings/advanced", JOB])
+          await openLinks(userData, words);
         assert.equal(await page.evaluate(() => window.applycalm.takeJobLink()), undefined);
         assert.equal(await noticeOf(page).count(), 0);
         assert.equal(await routeOf(page), "applications");

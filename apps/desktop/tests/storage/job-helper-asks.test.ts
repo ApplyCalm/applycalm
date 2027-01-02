@@ -68,7 +68,7 @@ function asking(at: Parameters<typeof runnerIn>[0], change: Partial<HelperRunner
 }
 
 void test("a helper on a new provider waits for the person's yes, which then holds for the application", () =>
-  withHelperWorkspace("applycalm-helper-yes", async (at) => {
+  withHelperWorkspace("helper-yes", async (at) => {
     const { workspace, app } = at;
     const { runner, ran, started } = asking(at);
     try {
@@ -105,7 +105,7 @@ void test("a helper on a new provider waits for the person's yes, which then hol
   }));
 
 void test("a no ends every helper that asked for that provider, starts no AI and holds for the turn", () =>
-  withHelperWorkspace("applycalm-helper-no", async (at) => {
+  withHelperWorkspace("helper-no", async (at) => {
     const { workspace, app } = at;
     const { runner, started } = asking(at);
     const first = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
@@ -128,7 +128,7 @@ void test("a no ends every helper that asked for that provider, starts no AI and
   }));
 
 void test("a provider that already worked on the application needs no new yes", () =>
-  withHelperWorkspace("applycalm-helper-known", async (at) => {
+  withHelperWorkspace("helper-known", async (at) => {
     const used = { account: null, accountName: null, model: "claude/haiku", effort: null };
     const known = {
       kind: "agentUsed" as const,
@@ -145,7 +145,7 @@ void test("a provider that already worked on the application needs no new yes", 
   }));
 
 void test("a provider whose AI never started on the application still needs the yes", () =>
-  withHelperWorkspace("applycalm-helper-never-ran", async (at) => {
+  withHelperWorkspace("helper-never-ran", async (at) => {
     const { workspace, app } = at;
     const used = { account: null, accountName: null, effort: null, serviceTier: null };
     const earlier = await workspace(startRun(app, "claude"));
@@ -165,7 +165,7 @@ void test("a helper asked for just as the person answers another takes the same 
     [true, "working"],
     [false, "declined"],
   ] as const)
-    await withHelperWorkspace("applycalm-helper-race", async (at) => {
+    await withHelperWorkspace("helper-race", async (at) => {
       const { workspace, app } = at;
       let read: (() => void) | undefined;
       const { runner } = asking(at, {
@@ -191,7 +191,7 @@ void test("a helper asked for just as the person answers another takes the same 
 });
 
 void test("a Stop and the turn's end each end a helper that waits for a yes, and a late yes starts nothing", () =>
-  withHelperWorkspace("applycalm-helper-asked-stop", async (at) => {
+  withHelperWorkspace("helper-asked-stop", async (at) => {
     const { workspace, app } = at;
     const { runner, ran } = asking(at);
     const stopped = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
@@ -207,7 +207,7 @@ void test("a Stop and the turn's end each end a helper that waits for a yes, and
   }));
 
 void test("asking how a helper stands waits a while for the person, and answers at their yes", () =>
-  withHelperWorkspace("applycalm-helper-patience", async (at) => {
+  withHelperWorkspace("helper-patience", async (at) => {
     const { runner } = asking(at, { patienceMs: 60_000 });
     try {
       const asked = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
@@ -223,7 +223,7 @@ void test("asking how a helper stands waits a while for the person, and answers 
   }));
 
 void test("the agent of a turn hears nothing of a helper the person asked under its run", () =>
-  withHelperWorkspace("applycalm-helper-private", async (at) => {
+  withHelperWorkspace("helper-private", async (at) => {
     const asked = { harness: "grok", task: "Is it enough?", by: "person" as const };
     const { id } = await at.workspace(startHelperRun(at.parentRun, asked));
     await at.workspace(endHelperRun(id, "A private answer."));
@@ -235,7 +235,7 @@ void test("the agent of a turn hears nothing of a helper the person asked under 
   }));
 
 void test("a refused provider starts nothing, and the agent hears why", () =>
-  withHelperWorkspace("applycalm-helper-refused", async (at) => {
+  withHelperWorkspace("helper-refused", async (at) => {
     const { runner } = asking(at, { target: async () => ({ refused: "Use one of: codex." }) });
     const heard = await runner.delegate({ task: "Check the gaps.", harness: "grok" });
     assert.deepEqual(heard, { ok: false, message: "Use one of: codex." });
@@ -243,7 +243,7 @@ void test("a refused provider starts nothing, and the agent hears why", () =>
   }));
 
 void test("a helper whose provider is signed out keeps that its AI was not ready", () =>
-  withHelperWorkspace("applycalm-helper-signed-out", async (at) => {
+  withHelperWorkspace("helper-signed-out", async (at) => {
     const over = Promise.withResolvers<void>();
     const failing = Effect.fail(new CliFailure({ provider: "claude", step: "sign-in" }));
     const runner = runnerIn(at, {

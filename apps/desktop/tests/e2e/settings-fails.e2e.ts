@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { THREAD_CHANNELS } from "../../src/shared/threads.ts";
 import { TOOL_CHANNELS } from "../../src/shared/tool-calls.ts";
@@ -58,7 +58,7 @@ const open = ({ folder, home }: Computer) =>
     {
       language: "en",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexModel: MODEL,
       traceAddress: "http://127.0.0.1:1/",
     },

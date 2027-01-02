@@ -3,7 +3,7 @@
 // tested on real tabs in apps/desktop/tests/e2e.
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "../../..");
@@ -11,7 +11,9 @@ const WAY_IN =
   /["/]remote-(press|frames|scrolls|fields)(\.ts)?"|countsOnceHeard|remotePress|phoneAnswersBox/;
 
 void test("only the browser engine and the phone's seat name the phone's way in to a tab", () => {
-  const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT });
+  const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT }).map((file) =>
+    file.replaceAll(sep, "/"),
+  );
   assert.ok(sources.some((file) => file.startsWith("packages/harness-bridge/src/tools/")));
   const naming = sources.filter((file) => WAY_IN.test(readFileSync(join(ROOT, file), "utf8")));
   assert.deepEqual(naming.toSorted(), [

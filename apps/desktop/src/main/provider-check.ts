@@ -32,6 +32,18 @@ export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform
   return platform === "win32" ? entry.install.windows : entry.install.posix;
 }
 
+/**
+ * The words that have PowerShell run `script`, or in a test build the file `standIn` in its place
+ * (provider-find.ts). A path in the text itself could end its quotes, as PowerShell takes curly ones
+ * for plain ones.
+ */
+export const powershellWords = (script: string, standIn: string | undefined): readonly string[] => [
+  "-NoProfile",
+  "-ExecutionPolicy",
+  "Bypass",
+  ...(standIn === undefined ? ["-Command", script] : ["-File", standIn]),
+];
+
 // Pi 1.10.0 reads global settings before it handles --version.
 async function piVersion(pi: PiSetup, variables: Typed["variables"]) {
   const home = mkdtempSync(join(tmpdir(), "applycalm-pi-"));
@@ -184,15 +196,12 @@ export async function installProvider(
   env: Readonly<Record<string, string>>,
   signal: AbortSignal,
 ): Promise<ProviderInstallResult> {
-  const script = installScriptFor(entry, roots.platform);
-  if (script === null) return { kind: "failed" };
   const { platform } = roots;
+  const script = installScriptFor(entry, platform);
+  if (script === null) return { kind: "failed" };
   const run =
     platform === "win32"
-      ? {
-          command: powershell(env),
-          args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
-        }
+      ? { command: powershell(env), args: powershellWords(script, roots.installStandIn) }
       : { command: "/bin/sh", args: ["-c", script] };
   const setup = scriptEnv(entry.id, roots, env);
   if (!setup) return { kind: "failed" };

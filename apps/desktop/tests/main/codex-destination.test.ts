@@ -15,11 +15,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { codexDestination } from "../../src/main/codex-destination.ts";
 import { codexSessions, UnusableHome } from "../../src/main/codex-sessions.ts";
 import { toolsOf } from "./tools-of.ts";
 
-const CODEX = join(import.meta.dirname, "..", "key-codex.ts");
+const CODEX = KEY_CODEX;
 
 /** The services of an app whose own Codex is the stand-in at `codexPath`, in the folder `home`. */
 function servicesIn(root: string, home: string, codexPath: string) {

@@ -18,6 +18,7 @@ import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { shownId, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { isShut } from "./unseen.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -77,7 +78,7 @@ function asCrashLeaves(userData: string, left: string): void {
   const passing = [join(userData, "logs"), join(userData, "workspace", `${HELD_JOURNAL}.new`)];
   cpSync(userData, left, {
     recursive: true,
-    filter: (file) => !file.includes("Singleton") && !passing.includes(file),
+    filter: (file) => !file.includes("Singleton") && !passing.includes(file) && !isShut(file),
   });
 }
 

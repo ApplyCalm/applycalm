@@ -3,6 +3,7 @@
 // Arabic, at the usual and the smallest window. It keeps pictures in apps/desktop/dist/e2e/codex-api-key.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-api-key
 import assert from "node:assert/strict";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { count } from "../../src/renderer/format.ts";
 import { API_KEY_MOST } from "../../src/shared/settings-info.ts";
 import {
@@ -168,7 +169,7 @@ void test(
     const app = await startApp(folder, {
       language: "en",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [{ id, name: "Work" }],
     });
     try {
@@ -217,7 +218,7 @@ void test(
     const app = await startApp(folder, {
       language: "ar",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [{ id, name: "Work" }],
     });
     try {
@@ -272,7 +273,7 @@ async function namedAccount(name: string, language: "en" | "ar" = "en") {
   const app = await startApp(freshFolder(name), {
     language,
     appearance: "light",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id: WORK, name: "Work", home }],
   });
   return { app, home, say: messagesOf(language) };

@@ -14,7 +14,12 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { ProviderEntry } from "../../src/main/provider-catalog.ts";
-import { checkProvider, installProvider, providerInstalls } from "../../src/main/provider-check.ts";
+import {
+  checkProvider,
+  installProvider,
+  powershellWords,
+  providerInstalls,
+} from "../../src/main/provider-check.ts";
 import type { SearchRoots } from "../../src/main/provider-find.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-check-"));
@@ -131,6 +136,16 @@ void test("a provider whose vendor has no script for this system cannot be insta
   const entry = { ...ENTRY, install: { posix: ENTRY.install?.posix ?? "", windows: null } };
   assert.equal((await checkProvider(entry, roots, ENV, null)).installable, false);
   assert.deepEqual(await installProvider(entry, roots, ENV, OPEN), { kind: "failed" });
+});
+
+void test("a test build on Windows installs by its own script, and no text holds its path", () => {
+  // PowerShell takes the curly quote for the end of a word in quotes.
+  const own = "D:\\it\u2019s\\install.ps1";
+  const words = powershellWords("irm https://vendor.example | iex", own);
+  assert.deepEqual(words.slice(-2), ["-File", own]);
+  assert.ok(!words.includes("-Command"));
+  const vendors = powershellWords("irm https://vendor.example | iex", undefined);
+  assert.deepEqual(vendors.slice(-2), ["-Command", "irm https://vendor.example | iex"]);
 });
 
 void test("a second Install of a provider already installing gets that answer, and the script runs once", async () => {
