@@ -1,12 +1,16 @@
 // Finds what a page shows beside a radio button or a box it hides and gives no label: the words of
 // the block that holds nothing else, or of the choice's own part of a block that holds several. Each
 // function runs in the page, so it calls nothing outside (labelled-page.ts).
+import type { Aim } from "./labelled-aim.ts";
 import type { Tools } from "./labelled-page.ts";
 
 /** What shows the words beside a hidden choice with no label, and what holds both. */
 export interface Near {
+  /** What a tick presses. */
   readonly words: unknown;
   readonly block: unknown;
+  /** All the words the page shows for the choice. */
+  readonly said: string;
 }
 
 export type Beside = (input: unknown) => Near | undefined;
@@ -205,6 +209,7 @@ interface Asking {
   readonly others: Others;
   readonly sharesOf: Shares;
   readonly purses: ReturnType<typeof pursesOnPage>;
+  readonly aim: Aim;
 }
 
 /**
@@ -213,39 +218,21 @@ interface Asking {
  * presses them as a person does, so it turns the choice only where the page's own script does that,
  * and never a trap for programs.
  */
-export function besideOnPage({ tools, others, sharesOf, purses }: Asking): Beside {
-  const { kit, look, words, asked } = tools;
-  const { call, listOf } = kit;
+export function besideOnPage({ tools, others, sharesOf, purses, aim }: Asking): Beside {
+  const { look, words, asked } = tools;
   // The read leaves out a name past this, so the guard could not judge the rest of the words.
   const LONGEST = 900;
-  // A person's click goes up from the words themselves. No label is pressed (click.ts), so for one
-  // with no field it goes up from what holds it.
-  const deepest = (block: unknown, said: string, { spend }: Purse): unknown => {
-    let at = block;
-    // Each step reads the words once more.
-    while (spend(said.length)) {
-      const next = listOf(call("Element", "children", at)).find((each) => words(each) === said);
-      // A part that takes no room of its own shows its words in the place of what holds it.
-      if (
-        next === undefined ||
-        look.is(next, "label") ||
-        look.style(next, "display") === "contents"
-      )
-        return at;
-      at = next;
-    }
-    return at;
-  };
   const apart = (block: unknown, input: unknown): Near | undefined => {
     const own = sharesOf(block, input);
     const showing = own?.nodes.filter((each) => each.said !== "") ?? [];
-    const [one] = showing;
+    const said = showing.map((each) => each.said).join(" ");
+    const one = aim.choose(
+      showing.map(({ node }) => node),
+      input,
+    );
     // Words of no element of their own are pressed on the block, which tells no choice from another.
-    if (own === undefined || one === undefined || showing.length > 1 || one.kind === "text")
-      return undefined;
-    const nowhere = look.is(one.node, "label") || look.style(one.node, "display") === "contents";
-    if (nowhere || one.said.length > LONGEST) return undefined;
-    return { words: deepest(one.node, one.said, purses.shared), block };
+    if (!aim.takes(one) || said.length > LONGEST) return undefined;
+    return { words: aim.within(one, input, purses.shared), block, said };
   };
   return (input) => {
     if (look.around(input).some((each) => look.is(each, asked.item))) return undefined;
@@ -258,7 +245,7 @@ export function besideOnPage({ tools, others, sharesOf, purses }: Asking): Besid
       // A mark beside a box, as a "✓" drawn for it, says nothing of it.
       if (!/[\p{L}\p{N}]/u.test(said)) continue;
       if (said.length > LONGEST || others.pressed(block, input)) return undefined;
-      return { words: deepest(block, said, purses.alone), block };
+      return { words: aim.within(block, input, purses.alone), block, said };
     }
     return undefined;
   };

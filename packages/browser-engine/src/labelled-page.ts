@@ -50,6 +50,8 @@ export interface Pair {
    * a choice that has none.
    */
   readonly block?: unknown;
+  /** All the words the page shows for that choice, of which those that take the press are a part. */
+  readonly said?: string;
 }
 
 /** The hidden controls of a page, the labels of each, and what may open a file field. */
@@ -185,7 +187,9 @@ export function pairsOnPage({ tools, found, search }: Asking): Pair[] {
   const pairs = found.inputs.flatMap(({ input, labels, beside }): Pair[] => {
     if (labels.length > 0) return [{ input, by: labels, guessed: false }];
     if (beside !== undefined)
-      return [{ input, by: [beside.words], guessed: false, block: beside.block }];
+      return [
+        { input, by: [beside.words], guessed: false, block: beside.block, said: beside.said },
+      ];
     if (!tools.look.is(input, tools.asked.file)) return [];
     const opener = search.openerOf(input);
     return opener === undefined ? [] : [{ input, by: [opener], guessed: true }];
@@ -210,11 +214,11 @@ export function shownOnPage(pairs: readonly Pair[], { tools, found, search }: As
     }
     return "";
   };
-  const shown = pairs.map(({ input, by }) => {
+  const shown = pairs.map(({ input, by, said }) => {
     const file = look.is(input, asked.file);
     const type = look.is(input, '[type="radio" i]') ? "radio" : "checkbox";
     const choice = look.is(input, '[role="switch" i]') ? "switch" : type;
-    const drawn = by.map(spoken);
+    const drawn = said === undefined ? by.map(spoken) : [said];
     const asks = file ? question(by[0], input) : "";
     const mixed = kit.call("HTMLInputElement", "indeterminate", input) === true;
     const checked = kit.call("HTMLInputElement", "checked", input) === true;
