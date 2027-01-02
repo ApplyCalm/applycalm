@@ -1,7 +1,6 @@
 // The names of the controls that show more of a list of jobs, in each language the guard has words for
 // (ARCHITECTURE §4.4). A name counts only as a whole, less its numbers, so no other word stands beside
 // it. Case, accents and marks make no difference (fold.ts).
-// Azerbaijani has none: most of its names hold a letter the guard takes for an odd one on any button.
 
 interface MoreWords {
   /** The language's name in English. */
@@ -31,6 +30,13 @@ export const MORE_WORDS: readonly MoreWords[] = [
     some: "تحميل المزيد, عرض المزيد, إظهار المزيد, أظهر المزيد, مشاهدة المزيد",
     next: "التالي, التالية",
     pager: "ترقيم الصفحات, الصفحات, صفحات, صفحات النتائج, التنقل بين الصفحات",
+  },
+  {
+    language: "Azerbaijani",
+    more: "daha çox vakansiya, daha çox vakansiya göstər, daha çox vakansiya yüklə, daha çox iş elanı, daha çox iş elanı göstər, daha çox iş elanı yüklə, daha çox elan göstər, daha çox nəticə, daha çox nəticə göstər, növbəti səhifə, növbəti səhifəyə keç",
+    some: "daha çox göstər, daha çox yüklə, daha çoxunu göstər",
+    next: "növbəti, sonrakı, irəli",
+    pager: "səhifələr, səhifələmə, səhifə nömrələri, səhifə naviqasiyası",
   },
   {
     language: "Bengali",
