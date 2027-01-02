@@ -592,7 +592,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 663. End `applycalm-cli start --wait` when the app was closed while the application stood in the waiting line. After the next start the line waits for the person's Go on, and the workspace does not say that the app started again, so the wait goes on until they press it.
 664. End `applycalm-cli start --wait` after a crash of the app that nobody opens again. The workspace still says that the agent works until the next start, so the wait goes on.
 665. Done. A second `applycalm-cli start --wait` for the same link in the same data folder exits with code 4 before it opens the app. Other links and starts without a wait still work.
-666. Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
+666. Run `applycalm-cli` once on Linux from an installed package. The script and the messages are tested, the program there is not. On Windows it ran from the installed app on 2027-01-02: `list` and `--help` answered and ended with 0.
 
 ## Browser profiles
 
@@ -1320,3 +1320,14 @@ Number 1365 is left for another branch.
 1468. Don't count a field that a page moved out of sight by its place, as a trap for bots often is, as one the person is asked. A form that marks nothing as required and has such a field never counts as whole, so a script of its page can send it as the agent types (`fieldsOnPage` in `whole-form.ts`, the council on sending once).
 1469. Tell a save from the form sent in a form that marks nothing as required and that its site filled before the agent came. Each save of all its answers waits for Send it now (`neededOnPage` in `whole-form.ts`, the second council on sending once). So does a form whose page saves it for the first time while another form there is whole. Taking the address of that save for one of saves would let the whole form out by it (CodeRabbit on #772).
 1470. Read a form in the encoding of its page. On a page that is not in UTF-8, an Arabic answer in the browser's own form never equals the one in a script's copy, so one Send it sends both (`textOf` and `fieldOf` in `fields.ts`, the second council on sending once).
+1468. Look at a tab on the phone from a Windows PC with a screen, once with ApplyCalm behind another window and once with the screen locked. Chromium's and Electron's source say that the pictures go on there as they do with the window closed (`drawings.ts`), and nobody has tried it (the Windows trial of 2027-01-02).
+1469. Take what the Windows uninstaller leaves: 111 MB in `applycalm-updater` and the key `applycalm-job`. A few lines of an `installer.nsh` could remove both. The privacy page names them (same trial).
+1470. Fit the smallest window on a small Windows screen. At 1920 by 1080 and 150 % it reaches about 28 points under the taskbar until it is maximised (same trial).
+1471. Give a key from the phone to a frame inside a frame each time. It gets "not ready" now and then in a window that was never shown (`phone-press`, one case, same trial).
+1472. Show a way back to Claude Code's sign-in page on Windows. Claude Code opens the page itself there, so a person who closed it can only cancel and sign in again (same trial).
+1473. Run the five end-to-end files on Windows that lean on Unix file rights: `codex-home` 4 cases, `codex-remove` 2, `codex-sign-out` 1, `composer-folder` 1 and `default-folder-end` (same trial).
+1474. Run the four end-to-end files on Windows whose stand-in is a shell script or that stop a program with a signal: `force-stop` 8 cases, `traces` 1, `settings-window` 1 and `page-crash` 1 (same trial).
+1475. Give the test of the app's own update a Windows release. Its site has only `latest-mac.yml`, so 4 cases of `app-update` fail there. The installed app did update (same trial).
+1476. Wait on a slower PC for what these tests press: `photo-worker` 9 cases and `pdf-worker` 1 load 1,066 files at each start, `your-turn-edges` 1, `phone-cv-changes` 1 and `find-jobs` 1 look too soon, and `dev-page` 1 needs a wider screen than SSH has (same trial).
+1477. Tell the outline of a field from the letters in the kept picture on Windows. Their edges are coloured there, and one case of `point-field` counts them (same trial).
+1478. Run the unit tests on Windows that lean on Unix: 36 cases in 13 files of storage and core (rights, signals, pipes, a restore in a process that has the workspace open), 46 in 24 files of the harness package with 6 files that hang, 130 in 38 files on Bun, and one speed test of the guard, whose clock counts in steps of 15.6 ms there (same trial).
