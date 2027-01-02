@@ -88,7 +88,11 @@ A signed build uses Apple's hardened runtime with one exception, which lets Chro
 
 ### Windows
 
-The build signs with Microsoft's [Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart), as T3 Code does.
+The Windows installer is unsigned today, and Windows warns before it opens. The owner buys no certificate and chose against the Microsoft Store on 2027-01-02 ([owner answers](./log/owner-answers.md)).
+
+After the first public release, ask the [SignPath Foundation](https://signpath.org) for a signature. It signs open-source programs for free. Its terms ask for a program that is already released in the form to be signed, a licence approved by the OSI for every part of it, and two-factor sign-in. It may still say no. Windows would then name SignPath Foundation as the publisher.
+
+The steps below are for a paid certificate. The build signs with Microsoft's [Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart), as T3 Code does.
 
 **Check that you can join before you pay.** On 2026-12-22 Microsoft accepted individual developers only in the United States and Canada. Organizations could join from those two, the European Union, the United Kingdom, Australia, New Zealand, Japan, South Korea, Singapore, Switzerland, Norway and Israel. From elsewhere you need a certificate from another company, and the build needs a change to use it.
 
