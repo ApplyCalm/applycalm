@@ -50,6 +50,16 @@ function badEnd({ keep, ends = [] }: ImportSave, offered: ReturnType<typeof revi
   return unfit?.id ?? asked.find((id) => !ends.some((end) => end.id === id));
 }
 
+/**
+ * The link `input` keeps that the review did not offer, or that it says nothing of any. Only the
+ * review of a file from a phone shows links and a summary to leave out.
+ */
+function badPart({ links, cvs }: ImportSave, { whole }: ReturnType<typeof reviewOf>) {
+  if (whole !== undefined && links === undefined) return "links";
+  if (whole === undefined && cvs.some(({ noSummary }) => noSummary)) return "summary";
+  return links?.find((link) => whole?.links.includes(link) !== true);
+}
+
 /** Fails unless every choice, entry and file in `input` is one the review offered. */
 function check(
   input: ImportSave,
@@ -63,6 +73,8 @@ function check(
     if (choice === undefined || !choice.choices.includes(value))
       return Effect.fail(new ChoiceRefused({ what: field }));
   }
+  const part = badPart(input, offered);
+  if (part !== undefined) return Effect.fail(new ChoiceRefused({ what: part }));
   const shown = new Set(offered.groups.flatMap((group) => group.entries.map((found) => found.id)));
   const unshown = input.keep.find((id) => !shown.has(id));
   if (unshown !== undefined) return Effect.fail(new ChoiceRefused({ what: unshown }));
@@ -84,10 +96,10 @@ function check(
 function mergedProfile(
   before: StoredProfile | undefined,
   proposal: ImportProposal,
-  chosen: ImportSave["contact"],
+  { contact: chosen, links: kept }: ImportSave,
 ) {
   const given = (field: keyof ImportSave["contact"]) => {
-    // The person left it out, which only the review of a CV built with the agent offers.
+    // The person left it out, which only a review that shows all it saves offers.
     if (chosen[field]?.trim() === "") return before?.[field] ?? null;
     return (
       chosen[field]?.trim() ??
@@ -99,7 +111,8 @@ function mergedProfile(
   };
   const fullName = given("fullName");
   if (fullName === null) return Effect.fail(new NoName());
-  const links = [...(before?.links ?? []), ...proposal.cvs.flatMap((cv) => cv.contact.links)];
+  const found = kept ?? proposal.cvs.flatMap((cv) => cv.contact.links);
+  const links = [...(before?.links ?? []), ...found];
   const profile: Profile = {
     fullName,
     headline: before?.headline ?? null,
@@ -144,7 +157,7 @@ function edited(found: ProposedEntry, edits: ImportSave["edits"]): ProposedEntry
 
 /**
  * The row of a job: My profile's, or a new one, with its own details only if the person kept them. Of
- * a CV built `given` a page or answers, a job they left out is saved only for an entry kept under it.
+ * a review `given` that shows all it saves, a job they left out is saved only for an entry kept under it.
  */
 const jobRow = (job: ImportJob, input: ImportSave, given: boolean) =>
   Effect.gen(function* () {
@@ -199,7 +212,7 @@ const saveEntries = (
 export interface Originals {
   readonly folder: string;
   readonly files: readonly GivenCvFile[];
-  /** What a CV built with the agent was made from, in the place of files. */
+  /** What a review that shows all it saves was made from. */
   readonly given?: Given | undefined;
 }
 
@@ -216,11 +229,14 @@ const joinCv = (cv: number, { ids, keptOut }: Rows, held: readonly StoredEntry[]
   });
 
 /** Whether `read` says no contact fact other than the one `profile` holds, as an old phone. */
-const saysHeld = (read: ProposedCv, profile: Profile) =>
-  CONTACT_FIELDS.every((field) => {
-    const said = read.contact[field]?.trim();
+function saysHeld({ contact }: ProposedCv, profile: Profile) {
+  const links = new Set(profile.links.map(same));
+  const facts = CONTACT_FIELDS.every((field) => {
+    const said = contact[field]?.trim();
     return !said || same(said) === same(profile[field] ?? "");
   });
+  return facts && contact.links.every((link) => link.trim() === "" || links.has(same(link)));
+}
 
 const wordsOf = (entry: ProposedEntry | StoredEntry) => [
   entry.org.trim(),
@@ -267,18 +283,19 @@ const heldBy = (read: ProposedCv, { entries }: ImportProposal) =>
 
 /**
  * Whether what is saved says all that the file of `read` says, in its words: its contact facts,
- * its title and each entry it holds. Then the file goes to employers.
+ * its title, its summary and each entry it holds. Then the file goes to employers.
  */
 function leftAsRead(read: ProposedCv, input: ImportSave, found: ImportProposal, saving: Saving) {
   const kept = input.cvs.find((cv) => cv.file === read.file);
-  if (kept?.title.trim() !== read.title.trim() || !saysHeld(read, saving.profile)) return false;
+  if (kept === undefined || kept.noSummary || kept.title.trim() !== read.title.trim()) return false;
+  if (!saysHeld(read, saving.profile)) return false;
   return heldBy(read, found).every((entry) => saidAsFound(entry, input, saving));
 }
 
 /** Saves one CV of `proposal` with the entries it shows, and the file it came from. */
 const saveCv = (
   read: ProposedCv,
-  kept: ImportSave["cvs"][number],
+  { name, title, noSummary }: ImportSave["cvs"][number],
   rows: Rows,
   original: {
     readonly folder: string;
@@ -292,9 +309,9 @@ const saveCv = (
     // once, where it first stands, as the owner chose on 2026-12-08.
     const named = new Set(read.entryIds.flatMap((id) => rows.ids.get(id) ?? []));
     const entryIds = [...named].filter((id) => !rows.keptOut.has(id));
-    const { summary } = read;
+    const summary = noSummary ? "" : read.summary;
     const language = languageAsCode(read.language);
-    const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
+    const id = yield* addCv({ name, title, language, summary, entryIds, template: TEMPLATE });
     if (original.file === undefined) return id;
     const inFile = original.holds.flatMap((entry) => rows.ids.get(entry.id) ?? []);
     yield* keepOriginal(original.folder, id, original.file, [...new Set(inFile)]);
@@ -314,7 +331,7 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       const held = yield* listEntries;
       const offered = reviewOf(proposal, before, held, originals.given);
       yield* check(input, proposal, offered);
-      const profile = yield* mergedProfile(before, proposal, input.contact);
+      const profile = yield* mergedProfile(before, proposal, input);
       yield* saveFilledProfile(profile);
       const { given } = originals;
       const rows = yield* saveEntries(proposal, input, { held, given });

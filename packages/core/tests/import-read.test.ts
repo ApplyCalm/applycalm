@@ -248,3 +248,31 @@ void test("an entry shows each of its lines but the name it begins with, and a j
   assert.deepEqual(under("project", "Help pages\nWrote them."), ["Help pages", "Wrote them."]);
   assert.deepEqual(under("role", "Help pages\nWrote them."), ["Help pages", "Wrote them."]);
 });
+
+void test("the review of a phone's file says what stays of its summary and links, and another does not", () => {
+  const [cv] = REVIEW.cvs;
+  assert.ok(cv);
+  const links = ["https://rana.example", "https://maps.example/rana?of=2"];
+  const whole = {
+    ...REVIEW,
+    cvs: [{ ...cv, summary: "Helps people who are stuck." }],
+    whole: { links, held: [] },
+  };
+  const sent = (review: ImportReview, edits: Readonly<Record<string, string>> = {}) => {
+    const read = readSave(review, startedWith(review, edits));
+    assert.ok("input" in read);
+    return [read.input.links, read.input.cvs.map(({ noSummary }) => noSummary)];
+  };
+  assert.deepEqual(sent(whole), [links, [undefined]]);
+  const left = { [FIELD.cvSummary(0)]: "", [FIELD.link(links[1] ?? "")]: "" };
+  assert.deepEqual(sent(whole, left), [[links[0]], [true]]);
+  assert.deepEqual(sent(REVIEW, left), [undefined, [undefined, undefined]]);
+  // A job of it that is left out is not saved, so nobody has to say when it ended.
+  const job = { id: "orchard", type: "role", title: "Engineer", text: "", skills: [], files: [] };
+  const early = { ...job, type: "role" as const, from: "2021", askedEnd: "2019" };
+  const group = { org: "Orchard Lane", role: "Engineer", from: "2021", to: "2019", known: false };
+  const asked = { ...whole, groups: [{ ...group, entries: [early] }] };
+  assert.ok("input" in readSave(asked, startedWith(asked, { [FIELD.keep("orchard")]: "" })));
+  const own = { ...REVIEW, groups: asked.groups };
+  assert.ok("problems" in readSave(own, startedWith(own, { [FIELD.keep("orchard")]: "" })));
+});

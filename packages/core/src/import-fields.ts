@@ -6,7 +6,11 @@ import type { ImportReview } from "./import-review.ts";
 export const FIELD = {
   cvName: (at: number) => `cv-${at}-name`,
   cvTitle: (at: number) => `cv-${at}-title`,
+  /** Whether the summary of a file from a phone is kept. */
+  cvSummary: (at: number) => `cv-${at}-summary`,
   contact: (field: string) => `contact-${field}`,
+  /** Whether a link of a file from a phone is kept. */
+  link: (link: string) => `link-${link}`,
   /** The name the person writes when no file and no profile gives one. */
   fullName: "full-name",
   keep: (id: string) => `keep-${id}`,
@@ -23,7 +27,7 @@ export const FIELD = {
 /** A name FIELD gives, with an agent's id for an entry as long as Save takes one. */
 export const FieldNameSchema = Schema.String.check(
   Schema.isPattern(
-    /^(cv-\d{1,3}-(name|title)|contact-[a-zA-Z]{1,20}|full-name|keep-.{1,64}|entry-.{1,64}-(name|text|skills|end|endYear))$/su,
+    /^(cv-\d{1,3}-(name|title|summary)|contact-[a-zA-Z]{1,20}|link-.{1,500}|full-name|keep-.{1,64}|entry-.{1,64}-(name|text|skills|end|endYear))$/su,
   ),
 );
 
@@ -33,7 +37,11 @@ export function startingFields(review: ImportReview): Readonly<Record<string, st
     ...review.cvs.flatMap((cv, at) => [
       [FIELD.cvName(at), cv.name],
       [FIELD.cvTitle(at), cv.title],
+      ...(review.whole === undefined || cv.summary === undefined
+        ? []
+        : [[FIELD.cvSummary(at), "on"]]),
     ]),
+    ...(review.whole?.links ?? []).map((link) => [FIELD.link(link), "on"]),
     ...review.contact.map((choice) => [FIELD.contact(choice.field), choice.choices[0] ?? ""]),
     ...review.groups.flatMap((group) =>
       group.entries.flatMap((entry) => [

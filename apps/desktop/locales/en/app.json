@@ -3845,6 +3845,12 @@
     "elsewhereReads": "The AI is reading your CVs. You check what it finds before anything is saved.",
     "elsewhereWaits": "Your CV import waits for you. Nothing in it is saved yet.",
     "elsewhereOpen": "Open the import",
+    "whole": {
+      "links": "Links",
+      "held": "Already in My profile",
+      "heldHelp": "The new CV shows these as My profile has them. Nothing is added to them, even where your file says more.",
+      "keepsFile": "The CV keeps the file it came from, and employers get that file. If you leave out or change anything here, they get ApplyCalm’s file instead. You can choose the file on the CV’s page."
+    },
     "given": {
       "title": "Build your CV",
       "files": "What the agent reads",

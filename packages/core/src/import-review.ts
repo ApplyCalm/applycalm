@@ -11,6 +11,8 @@ export const CV_FILES_MAX = 10;
  * profile holds become an entry of their own (cv-given.ts).
  */
 export const IMPORT_ENTRIES_MAX = 1000;
+/** The most links the agent gives of one file. */
+const LINKS_MAX = 20;
 
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
 export const ReviewCvSchema = Schema.Struct({
@@ -18,13 +20,14 @@ export const ReviewCvSchema = Schema.Struct({
   language: Schema.String,
   name: Schema.String,
   title: Schema.String,
-  /** For a CV built with the agent, the summary it gets. An import's shows on the CV's page. */
+  /** For a CV built with the agent or from a phone's file, the summary it gets. One of the computer's
+   * own files shows on the CV's page. */
   summary: Schema.optionalKey(Schema.String),
 });
 
 /**
  * A contact fact the files, or the files and My profile, give differently. For a CV built with the
- * agent it is each new one, which an empty choice leaves out.
+ * agent or from a phone's file it is each new one, which an empty choice leaves out.
  */
 export const ContactChoiceSchema = Schema.Struct({
   field: Schema.Literals(["fullName", "email", "phone", "location"]),
@@ -71,6 +74,14 @@ export const ReviewGroupSchema = Schema.Struct({
 });
 export type ReviewGroup = typeof ReviewGroupSchema.Type;
 
+/** What the review of a file from a phone shows besides, so that it holds all that Save writes. */
+const WholeSchema = Schema.Struct({
+  /** The links of the file that My profile lacks. */
+  links: Schema.Array(Schema.String),
+  /** What My profile holds already, as it has it, which the new CV shows too. */
+  held: Schema.Array(Schema.Struct({ org: Schema.String, title: Schema.String })),
+});
+
 export const ImportReviewSchema = Schema.Struct({
   cvs: Schema.Array(ReviewCvSchema),
   contact: Schema.Array(ContactChoiceSchema),
@@ -81,19 +92,22 @@ export const ImportReviewSchema = Schema.Struct({
   nameMissing: Schema.Boolean,
   /** For a CV built with the agent, what it gave that the page or the answers don't say. */
   unsaid: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** For a file from a phone. The person can then leave out each part, a new job too. */
+  whole: Schema.optionalKey(WholeSchema),
 });
 export type ImportReview = typeof ImportReviewSchema.Type;
 
 /**
  * The entries whose end the person has to give: those they keep, by id, and a job with an entry
- * kept under it. A job of files is saved in any case, with its title and dates alone.
+ * kept under it. A job of the computer's own files is saved in any case, with its title and dates alone.
  */
 export const endsAsked = (
-  { groups, unsaid }: ImportReview,
+  { groups, unsaid, whole }: ImportReview,
   keep: readonly string[],
 ): readonly ReviewEntry[] =>
   groups.flatMap(({ entries }) => {
-    const saved = unsaid === undefined || entries.some(({ id }) => keep.includes(id));
+    const always = unsaid === undefined && whole === undefined;
+    const saved = always || entries.some(({ id }) => keep.includes(id));
     return entries.filter(
       ({ id, type, askedEnd }) =>
         askedEnd !== undefined && (keep.includes(id) || (type === "role" && saved)),
@@ -105,6 +119,7 @@ export const IMPORT_MAX = {
   cvName: 100,
   title: 200,
   fullName: 200,
+  link: 500,
   lines: 30,
   line: 1000,
   skills: 50,
@@ -134,6 +149,8 @@ export const ImportSaveSchema = Schema.Struct({
       file: Text(255),
       name: Text(IMPORT_MAX.cvName).check(Schema.isNonEmpty()),
       title: Text(IMPORT_MAX.title),
+      /** The person left out the summary that the review showed. */
+      noSummary: Schema.optionalKey(Schema.Literal(true)),
     }),
   ).check(Schema.isMaxLength(CV_FILES_MAX)),
   /** For each fact the files gave differently, the one the person chose. */
@@ -143,6 +160,10 @@ export const ImportSaveSchema = Schema.Struct({
     phone: Schema.optionalKey(Text(50)),
     location: Schema.optionalKey(Text(200)),
   }),
+  /** The links the person keeps, of a review that shows them. Another one saves all of them. */
+  links: Schema.optionalKey(
+    Schema.Array(Text(IMPORT_MAX.link)).check(Schema.isMaxLength(LINKS_MAX)),
+  ),
   /** The ids of the entries the person left ticked. */
   keep: Schema.Array(Text(64)).check(Schema.isMaxLength(IMPORT_ENTRIES_MAX)),
   /** Left out when the person edited no entry. */

@@ -103,16 +103,21 @@ export function endCheck(entry: ReviewEntry, get: Fields): Checked {
   return [FIELD.entryEndYear(entry.id), !isYear(end) ? "year" : early ? "toBeforeFrom" : undefined];
 }
 
+const isOn = (value: string): boolean => value === "on";
+
 /** What Save sends from the review's fields, or what it cannot take, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
   const cvs = review.cvs.map((cv, at) => ({
     file: cv.file,
     name: get(FIELD.cvName(at)).trim(),
     title: get(FIELD.cvTitle(at)).trim(),
+    ...(review.whole !== undefined && cv.summary !== undefined && !isOn(get(FIELD.cvSummary(at)))
+      ? { noSummary: true as const }
+      : {}),
   }));
   const fullName = get(FIELD.fullName).trim();
   const entries = review.groups.flatMap((group) => group.entries);
-  const keep = entries.filter((entry) => get(FIELD.keep(entry.id)) === "on");
+  const keep = entries.filter((entry) => isOn(get(FIELD.keep(entry.id))));
   const ids = keep.map((entry) => entry.id);
   const asked = endsAsked(review, ids);
   const edited = editedIn(review, get, keep);
@@ -139,6 +144,11 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   ]);
   const edits = editsOf(edited, get);
   const ends = asked.map((entry) => ({ id: entry.id, end: endOf(entry, get) }));
-  const more = { ...(edits.length > 0 && { edits }), ...(ends.length > 0 && { ends }) };
+  const links = review.whole?.links.filter((link) => isOn(get(FIELD.link(link))));
+  const more = {
+    ...(links !== undefined && { links }),
+    ...(edits.length > 0 && { edits }),
+    ...(ends.length > 0 && { ends }),
+  };
   return { input: { cvs, contact, keep: ids, ...more } };
 }
