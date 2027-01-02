@@ -118,7 +118,6 @@ void test(
       readFileSync(log, "utf8"),
       /^\S+Z start\nError: A made-up failure as the app starts\n/,
     );
-    neverInFront();
   },
 );
 
@@ -135,7 +134,6 @@ void test(
     assert.ok(logged.includes(`The folder could not be made: ${workspace}`), logged);
     // The system's own error stays in the log, under the app's.
     assert.match(logged, /\[cause\]: Error: EEXIST/);
-    neverInFront();
   },
 );
 
@@ -154,6 +152,7 @@ void test(
     assert.match(readFileSync(logOf(userData), "utf8"), /Another build encrypted the sign-ins/);
     assert.equal(readFileSync(cookies, "utf8"), "made-up encrypted sign-ins");
     assert.deepEqual(readdirSync(profile), ["Cookies"]);
-    neverInFront();
   },
 );
+
+void test("the app never came to the front while the tests ran", neverInFront);

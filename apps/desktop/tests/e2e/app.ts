@@ -1,7 +1,7 @@
 // Starts the packaged test build in the background and attaches Playwright over its DevTools
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
 import assert from "node:assert/strict";
-import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -14,7 +14,6 @@ import { dirname, join, sep } from "node:path";
 import { env } from "node:process";
 import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { type Browser, type CDPSession, chromium, type Locator, type Page } from "playwright-core";
 import { codeOfEnd, LIMIT_SIGNAL } from "../../src/main/limit-end.ts";
 import { unpackedResources } from "../../scripts/unpacked.ts";
@@ -25,6 +24,7 @@ import { startedSites } from "../forms/server.ts";
 import { atTestEnd } from "./at-test-end.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { exitCode, isOver, windowOpened } from "./launched.ts";
+import { frontBundleId, sampleFront } from "./front-mac.ts";
 import { looksAtFront } from "./front-windows.ts";
 import { quitsWhenAsked } from "./quit-windows.ts";
 import { runFolders } from "./run-folders.ts";
@@ -72,7 +72,6 @@ export async function giveRoom(page: Page): Promise<void> {
     await setPageSize(page, USUAL);
 }
 
-const execFileAsync = promisify(execFile);
 const folders = runFolders(join(desktop, "dist", "e2e"), process.pid);
 process.once("exit", folders.finish);
 export const freshFolder = folders.freshFolder;
@@ -104,40 +103,6 @@ export function appExecutable(): string {
   return join(pack, arch, "ApplyCalm.app", "Contents", "MacOS", "ApplyCalm");
 }
 
-/**
- * The bundle ID in lsappinfo's answer about one app. An app with no bundle ID answers [ NULL ],
- * and one that quit after the question which app is in front answers nothing. Neither is the test
- * app, which always has its bundle ID.
- */
-export function bundleIdIn(info: string): string {
-  return /bundleID="([^"]*)"/.exec(info)?.[1] ?? "";
-}
-
-/** The bundle ID of the app in front, from macOS's lsappinfo, or "" for an app with none. */
-export function frontBundleId(): string {
-  const front = spawnSync("lsappinfo", ["front"], { encoding: "utf8" });
-  const asn = front.stdout.trim();
-  if (front.status !== 0 || asn === "") throw new Error(`lsappinfo front failed: ${front.stderr}`);
-  const info = spawnSync("lsappinfo", ["info", "-only", "bundleid", asn], { encoding: "utf8" });
-  if (info.status !== 0) throw new Error(`lsappinfo info failed: ${info.stderr}`);
-  return bundleIdIn(info.stdout);
-}
-
-/** Async front-app lookup that caches the bundle ID per ASN to avoid redundant lsappinfo calls. */
-async function sampleFront(cache: { asn: string; id: string }): Promise<string> {
-  const front = await execFileAsync("lsappinfo", ["front"], { encoding: "utf8" });
-  const asn = front.stdout.trim();
-  if (asn === "") throw new Error(`lsappinfo front returned empty ASN: ${front.stderr}`);
-  if (asn === cache.asn) return cache.id;
-  const info = await execFileAsync("lsappinfo", ["info", "-only", "bundleid", asn], {
-    encoding: "utf8",
-  });
-  const id = bundleIdIn(info.stdout);
-  cache.asn = asn;
-  cache.id = id;
-  return id;
-}
-
 /** The same on Windows, where a program is known by its path: none of this checkout came up. */
 function watchFrontOnWindows(): () => void {
   let ended: (() => readonly string[]) | undefined;
@@ -153,12 +118,8 @@ function watchFrontOnWindows(): () => void {
   };
 }
 
-/**
- * Samples the app in front while one test file runs, without blocking Node's event loop, and gives
- * the check for the file's last test: the test app never came to the front (AGENTS.md rule 1).
- * Linux has no question for it that each desktop answers.
- */
-export function watchFront(bundleId: string = BUNDLE_ID): () => void {
+/** The look itself and its check, which ends the look. */
+function frontWatch(bundleId: string): () => void {
   if (WINDOWS) return watchFrontOnWindows();
   if (process.platform !== "darwin") return () => assert.notEqual(process.platform, "darwin");
   const fronts: string[] = [];
@@ -200,6 +161,21 @@ export function watchFront(bundleId: string = BUNDLE_ID): () => void {
     fronts.push(frontBundleId());
     assert.deepEqual(errors, []);
     assert.equal(fronts.filter((id) => id === bundleId).length, 0);
+  };
+}
+
+/**
+ * Samples the app in front while one test file runs, without blocking Node's event loop, and gives
+ * the check for the file's last test: the test app never came to the front (AGENTS.md rule 1). The
+ * check ends the look, so a second one fails. Linux has no question for it each desktop answers.
+ */
+export function watchFront(bundleId: string = BUNDLE_ID): () => void {
+  const check = frontWatch(bundleId);
+  let asked = false;
+  return () => {
+    assert.ok(!asked, "Ask once, in the file's last test: the first question ended the look");
+    asked = true;
+    check();
   };
 }
 
