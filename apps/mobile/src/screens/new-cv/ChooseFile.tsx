@@ -11,7 +11,7 @@ import { type NewCvNow, useFileOnItsWay } from "../../use.ts";
 import { MOST_MB } from "../cv/file-words.ts";
 import { Sending } from "../cv/FileParts.tsx";
 import { usePickNew } from "./use-pick-new.ts";
-import { WhyNoNewFile } from "./WhyNoNewFile.tsx";
+import { ByHand, WhyNoNewFile } from "./WhyNoNewFile.tsx";
 
 /** What happens with a file, and the button that picks one. It shows the file while it is sent. */
 export function ChooseFile({ now }: { readonly now: NewCvNow }) {
@@ -49,6 +49,7 @@ export function ChooseFile({ now }: { readonly now: NewCvNow }) {
               <Words size="small" tone="inkMuted">
                 {t("cvs.file.kinds", { size: MOST_MB })}
               </Words>
+              <ByHand told={told} />
             </>
           )}
         </View>

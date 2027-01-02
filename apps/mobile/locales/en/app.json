@@ -795,7 +795,7 @@
     "now": {
       "file": "Go on with {{file}}",
       "reading": "The AI is reading {{file}}",
-      "review": "Check what the AI found in {{file}}"
+      "review": "The AI has read {{file}}"
     },
     "review": {
       "title": "Check your new CV",

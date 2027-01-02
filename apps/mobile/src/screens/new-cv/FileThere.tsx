@@ -17,7 +17,7 @@ import { type NewCvNow, useDayNow, useFileOnItsWay } from "../../use.ts";
 import { endedWords, goesToWords } from "./new-cv-words.ts";
 import { Working } from "./Reading.tsx";
 import { usePickNew } from "./use-pick-new.ts";
-import { WhyNoNewFile } from "./WhyNoNewFile.tsx";
+import { ByHand, WhyNoNewFile } from "./WhyNoNewFile.tsx";
 
 type WithFile = Extract<ImportNow, { readonly kind: "file" }>;
 
@@ -104,6 +104,7 @@ export function FileThere({ now, at }: { readonly now: NewCvNow; readonly at: Wi
             {stopping === true ? t("newCv.stopping") : t("newCv.ready")}
           </Words>
           <WhyNoNewFile told={told} />
+          <ByHand told={told} />
         </View>
       </Card>
       <GoesTo agent={agent} />
