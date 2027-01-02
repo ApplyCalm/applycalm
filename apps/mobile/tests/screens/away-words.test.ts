@@ -8,16 +8,21 @@ import type { TFunction } from "i18next";
 import { awayWords, tailscaleSteps } from "../../src/screens/away-words.ts";
 import { wordsIn } from "../../src/words.ts";
 
-/** What the computer's Settings calls the button that opens its guide. */
-function desktopButton(language: "en" | "ar"): string {
+/** What the computer's Settings says in its guide. */
+function desktopGuide(language: "en" | "ar") {
   const file = join(import.meta.dirname, "../../../desktop/locales", language, "app.json");
   const words: unknown = JSON.parse(readFileSync(file, "utf8"));
   const { settings } = Schema.decodeUnknownSync(Guide)(words);
-  return settings.phones.guide.open;
+  return settings.phones.guide;
 }
 const Guide = Schema.Struct({
   settings: Schema.Struct({
-    phones: Schema.Struct({ guide: Schema.Struct({ open: Schema.String }) }),
+    phones: Schema.Struct({
+      guide: Schema.Struct({
+        open: Schema.String,
+        home: Schema.Struct({ addAgain: Schema.String }),
+      }),
+    }),
   }),
 });
 
@@ -63,7 +68,18 @@ for (const [language, choice] of [
       ["computer", "home", "phone", "try"],
     );
     const [computer] = steps;
-    assert.ok(computer?.words.includes(desktopButton(language)) === true, computer?.words);
+    assert.ok(computer?.words.includes(desktopGuide(language).open) === true, computer?.words);
+  });
+
+  void test(`in ${language}, a person gets Tailscale before they are told to sign in to it`, () => {
+    const phone = tailscaleSteps(t).find(({ step }) => step === "phone");
+    assert.equal(phone?.words, t("help.tailscale.phone"));
+    assert.equal(phone.afterButton, t("help.tailscale.signIn"));
+  });
+
+  void test(`in ${language}, the computer names the button that forgets it as this app has it`, () => {
+    const { addAgain } = desktopGuide(language).home;
+    assert.ok(addAgain.includes(t("settings.forget")), addAgain);
   });
 
   void test(`in ${language}, a phone with no key for the server is told how it gets one`, () => {
