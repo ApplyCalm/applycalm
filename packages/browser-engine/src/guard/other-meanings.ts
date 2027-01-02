@@ -59,6 +59,16 @@ const BY_LETTERS = /\bPI['’]?s\b|\bNI['’]s\b|\bnibs?\b/g;
 const OF_A_NUMBER =
   /\bnumbers?\b(?! of\b)|[#№]|\bno\.|\bno$|\b(?:nr|num|id|identity|identification|insurance|social|security|national|citizens?|registration|payroll|administration|personnel)\b/i;
 
+// A whole label that asks for an amount in NIS and says to write it in numbers. With any word more,
+// as in "For salary payment, fill in NIS (numbers only)", it may ask for the number of that name.
+const AMOUNT_IN_NIS = new RegExp(
+  String.raw`^\s*(?:(?:your|the|expected|current|desired|preferred|target|minimum|maximum|average|last|monthly|yearly|annual|hourly|daily|weekly|gross|net|base|basic|total) )*` +
+    String.raw`(?:salar(?:y|ies)|pay|wages?|rate|compensation|remuneration|earnings|income)(?: (?:expectations?|requirements?|range))?` +
+    String.raw` in NIS(?: (?:per|a) (?:month|year|hour|day|week))?\s*[([,;:.–—-]\s*` +
+    String.raw`(?:please )?(?:(?:enter|type|use|write) )?(?:(?:whole )?numbers only|only (?:whole )?numbers)(?: please)?[\s)\].*✱:]*$`,
+  "i",
+);
+
 const PINCODE = /\bpin(?:-?codes?)?\b/gi;
 const PLACE =
   /\b(?:zip|postal|post ?codes?|address|area|city|town|village|locality|location|residence|residential|district|state|region|country)\b/i;
@@ -97,6 +107,7 @@ export interface Around {
 
 /** `text` without the short names in it that plainly say something else than a private number. */
 export function lessOthers(text: string, { option, words }: Around): string {
+  if (AMOUNT_IN_NIS.test(text)) return text.replace(/\bNIS\b/i, " ");
   const said = isPostal(text, words) ? text.replaceAll(PINCODE, " ") : text;
   if (OF_A_NUMBER.test(said)) return said;
   const kept = option ? said.replaceAll(CITY, " ") : said;
