@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
 import { phoneInHost } from "./tab-host-run.ts";
+import { COVERED } from "./unseen.ts";
 
 const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
@@ -23,7 +24,14 @@ const readRate = Schema.decodeUnknownSync(
   }),
 );
 
-for (const place of ["never-shown", "in-view", "put-away", "minimized", "covered"] as const)
+for (const place of [
+  "never-shown",
+  "in-view",
+  "put-away",
+  "minimized",
+  ...COVERED,
+  "closed",
+] as const)
   void test(
     `${place}: a tab streams its pictures, and the agent's reader comes and goes beside them`,
     LIMIT,

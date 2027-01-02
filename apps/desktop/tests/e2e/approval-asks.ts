@@ -1,9 +1,14 @@
 // The requests a scripted Codex makes before it acts, in the shapes of Codex's own protocol, for
 // the end-to-end tests of their cards (approvals.e2e.ts). Made-up data only (AGENTS.md, rule 8).
+import { join } from "node:path";
 import type { FakeAsk } from "@applycalm/harness-bridge/fake-asks";
 
 const TURN = { threadId: "thread", turnId: "turn", startedAtMs: 0 };
-const PROJECT = "/Users/made-up/letters";
+// On Windows a card shows no file whose path names no disk (acp/file-cards.ts).
+const PROJECT =
+  process.platform === "win32" ? String.raw`C:\Users\made-up\letters` : "/Users/made-up/letters";
+/** The path of the file `name` in the made-up project, as a card shows it. */
+export const inProject = (name: string) => join(PROJECT, name);
 
 const command = (itemId: string, words: string, more: object = {}): FakeAsk => ({
   method: "item/commandExecution/requestApproval",
@@ -59,13 +64,13 @@ export const FILES: FakeAsk = {
     id: "files",
     status: "inProgress",
     changes: [
-      { path: `${PROJECT}/index.md`, kind: { type: "add" }, diff: "final.md\nold.md\n" },
+      { path: inProject("index.md"), kind: { type: "add" }, diff: "final.md\nold.md\n" },
       {
-        path: `${PROJECT}/draft.md`,
-        kind: { type: "update", move_path: `${PROJECT}/final.md` },
-        diff: `@@ -1,2 +1,2 @@\n-Dear reader,\n+Dear made-up reader,\n Thank you.\n\n\nMoved to: ${PROJECT}/final.md`,
+        path: inProject("draft.md"),
+        kind: { type: "update", move_path: inProject("final.md") },
+        diff: `@@ -1,2 +1,2 @@\n-Dear reader,\n+Dear made-up reader,\n Thank you.\n\n\nMoved to: ${inProject("final.md")}`,
       },
-      { path: `${PROJECT}/old.md`, kind: { type: "delete" }, diff: "An old letter\n" },
+      { path: inProject("old.md"), kind: { type: "delete" }, diff: "An old letter\n" },
     ],
   },
 };
@@ -178,7 +183,7 @@ export const CLAUDES = [
     description: "Give each letter a name",
   }),
   claude("Write", {
-    file_path: "/Users/made-up/letters/index.md",
+    file_path: inProject("index.md"),
     content: "final.md\nold.md\n",
   }),
   claude("WebFetch", { url: "https://books.example.com/list?page=2", prompt: "Read the titles" }),

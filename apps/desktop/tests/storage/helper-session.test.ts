@@ -9,7 +9,7 @@ import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import { runnerIn, statesIn, withHelperWorkspace } from "./job-helpers-setup.ts";
 
 void test("a helper is told which lines of its task quote the agent, as the message box tells them", () =>
-  withHelperWorkspace("applycalm-helper-session", async (at) => {
+  withHelperWorkspace("helper-session", async (at) => {
     const settled = Promise.withResolvers<void>();
     const turns: HarnessTurn[] = [];
     const made = fakeHarness([], { says: "Six years." });
@@ -42,7 +42,7 @@ void test("a helper is told which lines of its task quote the agent, as the mess
   }));
 
 void test("the error log is told why a helper's tools could not open", () =>
-  withHelperWorkspace("applycalm-helper-tools", async (at) => {
+  withHelperWorkspace("helper-tools", async (at) => {
     // A folder stands where the helper's tools look for the store.
     const folder = join(at.runsDir, "no-store");
     mkdirSync(join(folder, DATABASE_FILE), { recursive: true });
@@ -62,7 +62,7 @@ void test("the error log is told why a helper's tools could not open", () =>
   }));
 
 void test("the error log is told of a helper's folder that could not be removed", () =>
-  withHelperWorkspace("applycalm-helper-folder", async (at) => {
+  withHelperWorkspace("helper-folder", async (at) => {
     const { runsDir, workspace, app } = at;
     const moved = `${runsDir}-moved`;
     const settled = Promise.withResolvers<void>();

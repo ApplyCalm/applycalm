@@ -1,6 +1,5 @@
 // The app's own main process, which holds its answer when the page takes a message out of the list
 // of those put aside, as a slow disk would, until the page says "let-go" on its console.
-import { join } from "node:path";
 import { app, ipcMain } from "electron";
 import { STASH_CHANNELS } from "../../src/shared/message-stash.ts";
 
@@ -18,4 +17,4 @@ ipcMain.handle = (channel, answer) =>
     return await answer(event, ...asked);
   });
 
-await import(join(import.meta.dirname, "../../dist/app-test/main.js"));
+await import(new URL("../../dist/app-test/main.js", import.meta.url).href);

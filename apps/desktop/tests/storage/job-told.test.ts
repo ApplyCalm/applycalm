@@ -3,9 +3,6 @@
 // they mentioned is as the store holds it once every wait of the turn is over, and goes only while
 // the site is confirmed (docs/T3_FEATURES.md §3).
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import type { Language } from "../../src/shared/settings.ts";
 import { addApplication } from "@applycalm/core/applications";
@@ -16,6 +13,7 @@ import { removeEntry } from "@applycalm/core/remove";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { messagesTo, toldAfterSiteTo } from "../../src/main/job-told.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
 import { fillTools } from "./fill-tools.ts";
 import { testFolder } from "./folder.ts";
@@ -23,32 +21,28 @@ import { changing, dataOf, nextOf, takeSitesBack, TURNS } from "./told-turns.ts"
 
 // Made-up data only (AGENTS.md, rule 8).
 void test("a turn reads the app's language as it starts, before the person's messages", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-told-"));
-  try {
-    const opened = openWorkspace(folder);
-    const application = await opened(
-      addApplication({
-        company: "Orchard Lane",
-        roleTitle: "Support Engineer",
-        location: null,
-        sourceUrl: "https://orchard-lane.example/careers/support-engineer",
-        status: "in_progress",
-      }),
-    );
-    let language: Language = "en";
-    // The person picks Arabic in Settings while the turn reads what they wrote.
-    const workspace: typeof opened = (effect) => {
-      language = "ar";
-      return opened(effect);
-    };
-    const next = { workspace, folder, appLanguage: () => language, changed: () => undefined };
-    language = "en";
-    assert.equal((await messagesTo(next, application)).appLanguage, "en");
-    language = "en";
-    assert.equal((await toldAfterSiteTo(next, application)).appLanguage, "en");
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  const folder = tempFolder("job-told");
+  const opened = openWorkspace(folder);
+  const application = await opened(
+    addApplication({
+      company: "Orchard Lane",
+      roleTitle: "Support Engineer",
+      location: null,
+      sourceUrl: "https://orchard-lane.example/careers/support-engineer",
+      status: "in_progress",
+    }),
+  );
+  let language: Language = "en";
+  // The person picks Arabic in Settings while the turn reads what they wrote.
+  const workspace: typeof opened = (effect) => {
+    language = "ar";
+    return opened(effect);
+  };
+  const next = { workspace, folder, appLanguage: () => language, changed: () => undefined };
+  language = "en";
+  assert.equal((await messagesTo(next, application)).appLanguage, "en");
+  language = "en";
+  assert.equal((await toldAfterSiteTo(next, application)).appLanguage, "en");
 });
 
 const PROJECT: Entry = {

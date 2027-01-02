@@ -45,4 +45,4 @@ app.on("browser-window-created", (_event, window) => {
   window.webContents.on("console-message", ({ message }) => cues.get(message)?.());
 });
 
-await import(join(import.meta.dirname, "../../dist/app-test/main.js"));
+await import(new URL("../../dist/app-test/main.js", import.meta.url).href);

@@ -43,6 +43,11 @@ async function picturesRun(name: string, at: { page: string; result: string }): 
  */
 async function readyFor(local: readonly string[]): Promise<void> {
   (await import("./page-boxes.ts")).drawNoBox();
+  // A run of the phone places its windows itself (tab-phone.ts).
+  if (run?.startsWith("phone-") !== true) {
+    const { keepUnseen } = await import("../../src/main/test-run.ts");
+    app.on("browser-window-created", (_event, window) => keepUnseen(window));
+  }
   (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
   if (watched !== undefined) (await import("./tab-watched.ts")).watchEveryTab(watched);
 }

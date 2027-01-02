@@ -11,8 +11,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import type { ProviderId } from "../../src/shared/providers.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
@@ -22,7 +22,7 @@ import { freshFolder, providerRootOf, startApp, STEP_MS } from "./app.ts";
 import { plant } from "./provider-steps.ts";
 import type { Cues } from "./start-options.ts";
 
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const codexPath = KEY_CODEX;
 export const EMAIL = "rana.haddad@example.com";
 
 export type HeldTool = Exclude<ProviderId, "codex">;

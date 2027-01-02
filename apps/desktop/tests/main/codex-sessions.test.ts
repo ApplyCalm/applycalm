@@ -98,9 +98,13 @@ void test("the session key survives first launch under a linked parent", async (
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const link = join(root, "link");
   symlinkSync(root, link, "dir");
-  const env = { HOME: link };
+  // Windows answers the real profile, which no test may touch, so there the folder is named and made.
+  const named = process.platform === "win32";
+  if (named) mkdirSync(join(root, ".codex"));
+  const env = named ? { CODEX_HOME: join(link, ".codex") } : { HOME: link };
   const before = await codexHome(env);
-  mkdirSync(join(link, ".codex"));
+  if (!named) mkdirSync(join(link, ".codex"));
+  assert.equal(before, join(root, ".codex"));
   assert.equal(await codexHome(env), before);
 });
 

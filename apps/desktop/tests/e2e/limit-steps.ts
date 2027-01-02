@@ -5,10 +5,10 @@ import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { createInstance } from "i18next";
 import type { CDPSession, Locator, Page } from "playwright-core";
 import { DATABASE_FILE } from "@applycalm/core/storage";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { localeOf } from "../../src/renderer/format.ts";
 import { whenWords } from "../../src/renderer/when-words.ts";
@@ -91,7 +91,7 @@ export function limitedCodex(
     ...(cliModel === undefined ? {} : { cliModel }),
     ...(shared === undefined ? {} : { codexAccounts: [{ ...shared, home }] }),
   };
-  const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+  const codexPath = KEY_CODEX;
   const main = join(import.meta.dirname, "limit-main.ts");
   const startWith = (script: readonly object[]) => {
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: script })}\n`);

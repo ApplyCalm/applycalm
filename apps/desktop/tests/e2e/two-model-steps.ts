@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import { appearIn } from "./appear.ts";
 import { freshFolder, type RunningApp, setPageSize, shown, shownWhen, STEP_MS } from "./app.ts";
@@ -188,7 +188,7 @@ export const turnsOf = (
   { form, board = false, more = 0, after = [] }: Turns,
 ) => [importTurn(language, more), readTurn(language, form, board), fitTurn(language), ...after];
 
-const CODEX = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const CODEX = KEY_CODEX;
 export const SOL = { model: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true };
 export const LUNA = { model: "gpt-6.2-luna", displayName: "GPT-6.2-Luna", isDefault: false };
 

@@ -1,7 +1,6 @@
 // The app's own main process, with a person's keys for the pages of its browser. A key sent over the
 // DevTools port skips Electron's before-input-event, so a page of app-shortcuts.e2e.ts asks for its
 // next press by a line on its console, and it comes as one from the keyboard does.
-import { join } from "node:path";
 import { app } from "electron";
 
 const ASK = /^press (\S+) ?(\S*)$/;
@@ -22,4 +21,4 @@ app.on("web-contents-created", (_event, page) => {
   });
 });
 
-await import(join(import.meta.dirname, "../../dist/app-test/main.js"));
+await import(new URL("../../dist/app-test/main.js", import.meta.url).href);

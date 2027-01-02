@@ -255,6 +255,12 @@ void test("the page can load its own address again", LIMIT, async () => {
   }
 });
 
+// A whole path on this computer, where no Codex is.
+const NO_CODEX =
+  process.platform === "win32"
+    ? String.raw`C:\nonexistent\made-up\codex.exe`
+    : "/nonexistent/made-up/codex";
+
 const LIVE_SETTINGS_CASES = [
   [
     "en",
@@ -299,13 +305,13 @@ void test(
         await shown(app.page.getByRole("button", { name: testLabel }));
         const path = app.page.getByRole("textbox", { name: pathLabel });
         const saved = () => readFileSync(join(folder, "settings.json"), "utf8");
-        await path.fill("/nonexistent/made-up/codex");
+        await path.fill(NO_CODEX);
         await path.press("Enter");
         await until("saved path", () => saved().includes("codexPath") || undefined);
         assert.deepEqual(JSON.parse(saved()), {
           language,
           appearance: "light",
-          codexPath: "/nonexistent/made-up/codex",
+          codexPath: NO_CODEX,
         });
         // An empty field takes the path back, once the person leaves it.
         await path.fill("");

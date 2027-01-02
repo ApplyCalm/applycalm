@@ -104,10 +104,11 @@ for (const [language, appearance] of [
         const told: unknown = JSON.parse(toldData(app.userData).at(-1) ?? "");
         assert.ok(typeof told === "object" && told !== null && "documents" in told);
         assert.deepEqual(told.documents, [{ name: LOCKED.name, text }]);
-        assert.equal(holds(app.userData, PASSWORD), false);
       } finally {
         await app.close();
       }
+      // Windows keeps files of Chromium's shut until then.
+      assert.equal(holds(app.userData, PASSWORD), false);
     },
   );
 }

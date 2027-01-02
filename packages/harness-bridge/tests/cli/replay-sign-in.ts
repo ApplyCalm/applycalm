@@ -49,8 +49,10 @@ function until(folder: string, name: string) {
 
 export async function signIn(folder: string, tool: string) {
   // A program the tool starts, as a browser helper, which must end with the tool.
+  // The stand-in of Windows holds Bun, which runs the words when it is told to be Bun.
   const helper = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
     stdio: "ignore",
+    env: { ...process.env, BUN_BE_BUN: "1" },
   });
   if (existsSync(join(folder, "stubborn"))) process.on("SIGTERM", () => {});
   writeFileSync(join(folder, "sign-in-env"), JSON.stringify(process.env));

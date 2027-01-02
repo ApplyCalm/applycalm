@@ -4,13 +4,14 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const codexPath = KEY_CODEX;
 // The scripted Codex runs each turn in place of the fake, so its signed-out answer ends the run.
 const SCRIPTED = { APPLYCALM_FAKE_HARNESS: "" } as const;
 const link = "https://sample.example/jobs/7";

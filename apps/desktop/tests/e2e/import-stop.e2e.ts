@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { count, localeOf } from "../../src/renderer/format.ts";
 import {
   fakeHarnessFile,
@@ -118,7 +119,7 @@ void test(
       {
         language: "en",
         appearance: "light",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexPath: KEY_CODEX,
         codexAccounts: [{ id, name: "Work", home }],
       },
       { CODEX_HOME: home },

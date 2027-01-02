@@ -17,24 +17,30 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { type Browser, type CDPSession, chromium, type Locator, type Page } from "playwright-core";
 import { codeOfEnd, LIMIT_SIGNAL } from "../../src/main/limit-end.ts";
+import { unpackedResources } from "../../scripts/unpacked.ts";
 import type { Section } from "../../src/renderer/settings/sections.ts";
+import { USUAL } from "../../src/main/window-place.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { atTestEnd } from "./at-test-end.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { exitCode, isOver, windowOpened } from "./launched.ts";
+import { looksAtFront } from "./front-windows.ts";
+import { quitsWhenAsked } from "./quit-windows.ts";
 import { runFolders } from "./run-folders.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 import { type Cues, type StartOptions, switchesOf } from "./start-options.ts";
+import { UNSEEN } from "./unseen.ts";
 import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
 export { drawnWhole, openScreen, shown, shownAt, shownWhen };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const WINDOWS = process.platform === "win32";
 export const DEBUG_PORT = "--remote-debugging-port=0";
 // Each fresh profile discards its shaders. Writing them can delay exit under load.
-const FRESH_PROFILE_ARGS = [DEBUG_PORT, "--disable-gpu-shader-disk-cache"];
+const FRESH_PROFILE_ARGS = [DEBUG_PORT, "--disable-gpu-shader-disk-cache", ...UNSEEN];
 export const BUNDLE_ID = "com.applycalm.desktop.test";
 export const STEP_MS = 30_000;
 // Bun's node:test gives each test and hook 5 s unless told otherwise.
@@ -60,6 +66,12 @@ export async function setPageSize(
   });
 }
 
+/** A Windows PC with no screen, as over SSH, has room for a smaller window than the usual one. */
+export async function giveRoom(page: Page): Promise<void> {
+  if (WINDOWS && (await page.evaluate(() => innerWidth)) < USUAL.width)
+    await setPageSize(page, USUAL);
+}
+
 const execFileAsync = promisify(execFile);
 const folders = runFolders(join(desktop, "dist", "e2e"), process.pid);
 process.once("exit", folders.finish);
@@ -67,7 +79,7 @@ export const freshFolder = folders.freshFolder;
 
 export interface RunningApp {
   readonly page: Page;
-  /** Quits the app as the system does, with SIGTERM, and fails unless it quit by itself with 0. */
+  /** Asks the app to quit, as `askedToQuit` does, and fails unless it quit by itself with 0. */
   readonly close: () => Promise<void>;
   /** Waits until the app has quit by itself with 0, as after its window closed, or fails. */
   readonly quits: () => Promise<void>;
@@ -77,6 +89,12 @@ export interface RunningApp {
 
 export function appExecutable(): string {
   const pack = join(desktop, "dist", "pack-test");
+  if (WINDOWS) {
+    const program = join(pack, ...unpackedResources(process).slice(0, -1), "ApplyCalm.exe");
+    if (!existsSync(program))
+      throw new Error("No ApplyCalm.exe. Run bun apps/desktop/scripts/build.ts --test");
+    return program;
+  }
   const arch = existsSync(pack)
     ? readdirSync(pack).find((name) => existsSync(join(pack, name, "ApplyCalm.app")))
     : undefined;
@@ -119,11 +137,29 @@ async function sampleFront(cache: { asn: string; id: string }): Promise<string> 
   return id;
 }
 
+/** The same on Windows, where a program is known by its path: none of this checkout came up. */
+function watchFrontOnWindows(): () => void {
+  let ended: (() => readonly string[]) | undefined;
+  before(async () => {
+    ended = await looksAtFront();
+  }, LIMIT);
+  after(() => void ended?.(), LIMIT);
+  return () => {
+    const checkout = join(desktop, "..", "..").toLowerCase();
+    const own = ended?.().filter((path) => path.toLowerCase().startsWith(checkout));
+    ended = undefined;
+    assert.deepEqual(own, []);
+  };
+}
+
 /**
  * Samples the app in front while one test file runs, without blocking Node's event loop, and gives
  * the check for the file's last test: the test app never came to the front (AGENTS.md rule 1).
+ * Linux has no question for it that each desktop answers.
  */
 export function watchFront(bundleId: string = BUNDLE_ID): () => void {
+  if (WINDOWS) return watchFrontOnWindows();
+  if (process.platform !== "darwin") return () => assert.notEqual(process.platform, "darwin");
   const fronts: string[] = [];
   const errors: string[] = [];
   const cache = { asn: "", id: "" };
@@ -192,14 +228,28 @@ const endingOf = (child: ChildProcess): string =>
 // the save of the sites' data (sites-saved.ts) and 12 s until the limit ends the app (limit-end.ts).
 const QUIT_MS = 32_000;
 
-/** Closes the app, and answers how it ended, as `endingOf` says, unless it had to be killed. */
-async function closed(child: ChildProcess, browser: Browser | undefined): Promise<string> {
+/** Asks the app to quit, and answers whether it ended within QUIT_MS. */
+async function askedToQuit(
+  child: ChildProcess,
+  browser: Browser | undefined,
+  userData: string,
+): Promise<boolean> {
+  if (WINDOWS && browser?.isConnected() === true)
+    return quitsWhenAsked(browser, userData, () => isOver(child), QUIT_MS);
   await browser?.close();
-  if (isOver(child)) return endingOf(child);
-  child.kill("SIGTERM");
-  if (await exitedWithin(child, QUIT_MS)) return endingOf(child);
+  if (!isOver(child)) child.kill("SIGTERM");
+  return exitedWithin(child, QUIT_MS);
+}
+
+/** Closes the app, and answers how it ended, as `endingOf` says, unless it had to be killed. */
+async function closed(
+  child: ChildProcess,
+  browser: Browser | undefined,
+  userData: string,
+): Promise<string> {
+  if (await askedToQuit(child, browser, userData)) return endingOf(child);
   child.kill("SIGKILL");
-  return `was still running ${String(QUIT_MS)} ms after SIGTERM, and was killed`;
+  return `was still running ${String(QUIT_MS)} ms after it was asked to quit, and was killed`;
 }
 
 /** Stops the app and answers how it ended, after a picture of it when the run keeps them. */
@@ -213,7 +263,7 @@ async function stop(
     // Asked for by the release check alone (release-check.ts), since each picture takes a moment.
     if (env["APPLYCALM_E2E_PICTURES"] === "1") await keepPictures(browser, userData);
   } finally {
-    ending = await closed(child, browser);
+    ending = await closed(child, browser, userData);
   }
   return ending;
 }
@@ -272,6 +322,25 @@ export const fakeRepliesFile = (userData: string): string => join(userData, "fak
  */
 export const providerRootOf = (userData: string): string => join(userData, "providers");
 
+/**
+ * The person's folders on Windows, inside the test's own. Node hands a program the real USERPROFILE
+ * when it is left out, and the app asks Windows for the folder of Codex when CODEX_HOME is.
+ */
+function windowsFolders(userData: string): NodeJS.ProcessEnv {
+  const home = join(providerRootOf(userData), "home");
+  const [codex, temp] = [join(home, ".codex"), join(userData, "temp")];
+  for (const folder of [codex, temp]) mkdirSync(folder, { recursive: true });
+  return {
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: join(home, "AppData", "Roaming"),
+    LOCALAPPDATA: join(providerRootOf(userData), "AppData", "Local"),
+    CODEX_HOME: codex,
+    TEMP: temp,
+    TMP: temp,
+  };
+}
+
 export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
@@ -286,6 +355,7 @@ export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
     APPLYCALM_FAKE_REPLIES: fakeRepliesFile(userData),
     APPLYCALM_PROVIDER_ROOT: providerRootOf(userData),
     APPLYCALM_LOCAL_SITES: startedSites.join(" "),
+    ...(WINDOWS ? windowsFolders(userData) : {}),
     ...cues,
   };
 }
@@ -346,7 +416,7 @@ export async function startApp(
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
-  const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
+  const args = shaderCache === "default" ? [DEBUG_PORT, ...UNSEEN] : FRESH_PROFILE_ARGS;
   const switches = [...switchesOf(siteHere, withoutGpu), ...words];
   const from = main === undefined ? [] : [main];
   let browser: Browser | undefined;
@@ -367,6 +437,7 @@ export async function startApp(
     });
     const page = windowPage(browser);
     if (!preserveTabScheme) await page.emulateMedia({ colorScheme: null });
+    await giveRoom(page);
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {

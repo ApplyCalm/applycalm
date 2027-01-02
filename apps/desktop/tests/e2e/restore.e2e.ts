@@ -3,15 +3,7 @@
 // The hidden run picks the folder the test names in place of the system's chooser.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts restore
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -29,6 +21,7 @@ import {
   assertNoErrorsLogged,
   exitCodeOf,
   freshFolder,
+  giveRoom,
   LIMIT,
   shown,
   startApp,
@@ -39,7 +32,7 @@ import { atTestEnd } from "./at-test-end.ts";
 import { boxReads } from "./draft-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { JOB, linkTo, noticeOf } from "./open-link-steps.ts";
-import { endAgain } from "./restarted.ts";
+import { endAgain, portOf } from "./restarted.ts";
 import { shownWhen } from "./shown.ts";
 import { until } from "./until.ts";
 
@@ -64,10 +57,6 @@ const inWorkspace = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient
 const companies = async (folder: string) =>
   (await inWorkspace(folder, listApplications)).map((each) => String(each.company)).toSorted();
 
-const portFile = (userData: string) => join(userData, "DevToolsActivePort");
-const portOf = (userData: string) =>
-  existsSync(portFile(userData)) ? readFileSync(portFile(userData), "utf8").split("\n")[0] : "";
-
 /** The page of the app that started itself again on `userData`, and the way to end that app. */
 async function startedAgain(userData: string, before: string | undefined) {
   const port = await until("DevTools port", () => {
@@ -82,6 +71,7 @@ async function startedAgain(userData: string, before: string | undefined) {
   const browser = await chromium.connectOverCDP(address, { timeout: STEP_MS });
   const page = browser.contexts()[0]?.pages()[0];
   if (page === undefined) throw new Error("The app's window has no page");
+  await giveRoom(page);
   return { page, close: () => browser.close() };
 }
 
@@ -315,7 +305,8 @@ void test("in ar, a start says that it went back from a restored workspace", LIM
     // The app logs this one entry, and the close fails on any other.
     const said = join(userData, "expected.log");
     renameSync(join(userData, "logs", "errors.log"), said);
-    const entries = readFileSync(said, "utf8");
+    // An error's own text writes each backslash of a Windows path twice.
+    const entries = readFileSync(said, "utf8").replaceAll("\\\\", "\\");
     assert.equal(entries.match(/^\S+Z \w+$/gm)?.length, 1);
     assert.ok(entries.includes(join(userData, FAILED)));
   } finally {
@@ -326,10 +317,13 @@ void test("in ar, a start says that it went back from a restored workspace", LIM
   assert.deepEqual(await companies(failed), ["Orchard Lane"]);
 });
 
-for (const { when, other, tried } of [
-  { when: "waits", other: "workspace-restoring-20261222-101530", tried: false },
-  { when: "did not work out", other: ASIDE, tried: true },
-])
+// Only a Mac refuses a start for the sign-ins of a signed build (kept-sign-ins.ts).
+for (const { when, other, tried } of process.platform === "darwin"
+  ? [
+      { when: "waits", other: "workspace-restoring-20261222-101530", tried: false },
+      { when: "did not work out", other: ASIDE, tried: true },
+    ]
+  : [])
   void test(
     `a start that is refused changes nothing of a restore that ${when}`,
     LIMIT,

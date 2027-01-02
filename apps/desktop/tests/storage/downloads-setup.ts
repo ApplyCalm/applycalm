@@ -12,6 +12,7 @@ import { type DownloadLimits, placeDownloads } from "../../src/main/downloads.ts
 import { createFileWriters, type FileWriters } from "../../src/main/file-writers.ts";
 import type { UnderWay } from "../../src/main/under-way.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { removeFolder } from "../temp-folder.ts";
 
 export const LIMITS: DownloadLimits = {
   fileBytes: 10,
@@ -125,7 +126,7 @@ export async function setUp(limits: DownloadLimits) {
         .map(({ file, kept, why }) => ({ file, kept, why }))
         .toSorted((one, other) => one.file.localeCompare(other.file));
     },
-    close: () => rmSync(folder, { recursive: true, force: true }),
+    close: () => removeFolder(folder),
   };
 }
 

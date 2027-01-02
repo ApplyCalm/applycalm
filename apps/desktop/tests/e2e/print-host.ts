@@ -15,7 +15,7 @@ const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fromUi = createRequire(join(desktop, "..", "..", "packages", "ui", "package.json"));
 const [name, template, output] = process.argv.slice(-3);
 
-app.setActivationPolicy("accessory");
+if (process.platform === "darwin") app.setActivationPolicy("accessory");
 // The print window is the only one, and closing it must not end the run before the file is written.
 app.on("window-all-closed", () => undefined);
 

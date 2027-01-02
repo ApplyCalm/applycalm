@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { startFormServer } from "../forms/server.ts";
 import { appendOnlyFolder, openFolder } from "./append-only.ts";
@@ -40,7 +40,7 @@ async function setup(language: "en" | "ar") {
     {
       language,
       appearance: language === "en" ? "light" : "dark",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [{ id, name: "Work" }],
       codexAccount: id,
     },
@@ -116,7 +116,7 @@ for (const action of ["after-save", "before-read"] as const) {
         {
           language: "en",
           appearance: "light",
-          codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+          codexPath: KEY_CODEX,
           codexAccounts: [
             { id, name: "Work" },
             { id: side, name: "Side" },
@@ -170,7 +170,7 @@ void test(`in ar, Remove says the default sign-in in its folder goes too`, LIMIT
     {
       language: "ar",
       appearance: "dark",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [{ id, name: "Work" }],
     },
     { CODEX_HOME: home },
@@ -216,7 +216,7 @@ void test(
       {
         language: "en",
         appearance: "light",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexPath: KEY_CODEX,
         codexAccounts: [{ id, name: "Work" }],
       },
       { CODEX_HOME: home },
@@ -259,7 +259,7 @@ void test(
       {
         language: "en",
         appearance: "light",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+        codexPath: KEY_CODEX,
         codexAccounts: [{ id, name: "Work" }],
       },
       { CODEX_HOME: home },

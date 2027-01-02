@@ -62,9 +62,12 @@ async function getClaude({ page, say, shot }: Walk, vendor: string): Promise<voi
   await shown(card.getByText(signedOut), { timeout: STEP_MS });
   await card.getByRole("button", { name: say("settings.providers.signIn"), exact: true }).click();
   const site = "\u2068claude.com\u2069";
-  await shown(card.getByText(say("settings.providers.tool.waiting", { site })), {
-    timeout: STEP_MS,
-  });
+  // On Windows Claude Code opens its page itself, and tells nobody where that is.
+  const waits =
+    process.platform === "win32"
+      ? say("settings.providers.tool.starting", { name })
+      : say("settings.providers.tool.waiting", { site });
+  await shown(card.getByText(waits), { timeout: STEP_MS });
   await shot("ai-waiting");
   writeFileSync(join(vendor, "let-in"), "");
   const use = button(page, say("setup.ai.use", { name }));

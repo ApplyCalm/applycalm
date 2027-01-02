@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { send } from "./job-steps.ts";
@@ -22,7 +23,7 @@ import { messagesOf } from "./messages.ts";
 import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 const neverInFront = watchFront();
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+const codexPath = KEY_CODEX;
 const account = "codex-11111111-1111-4111-8111-111111111111";
 
 for (const [language, method] of [

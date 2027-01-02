@@ -54,10 +54,12 @@ const askSettings = (page: WebContents): void => {
   page.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers });
 };
 
+/** Whether a person sees the window. On Windows a hidden run has a clear one there (test-run.ts). */
+const inView = (window: BrowserWindow): boolean => window.isVisible() && window.getOpacity() > 0;
+
 const giveKeys = (address: string): void => {
   // Electron would bring a shown window forward with them.
-  if (BrowserWindow.getAllWindows().some((window) => window.isVisible()))
-    throw new Error("The window is shown");
+  if (BrowserWindow.getAllWindows().some(inView)) throw new Error("The window is shown");
   tabAt(address).focus();
 };
 
@@ -80,6 +82,6 @@ app.on("web-contents-created", (_event, page) => {
   });
 });
 
-await import(join(import.meta.dirname, "../../dist/app-test/main.js"));
+await import(new URL("../../dist/app-test/main.js", import.meta.url).href);
 if (app.isReady()) throw new Error("The app was ready before the link came");
 for (const word of process.argv) if (word.startsWith(AT_START)) hand(word.slice(AT_START.length));

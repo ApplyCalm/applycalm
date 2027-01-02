@@ -1,6 +1,7 @@
 // What a card names of a step the agent asks to take in the page (ARCHITECTURE §4.4): the words
 // the page gives its field, and never another element's.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { ActAt } from "@applycalm/browser-engine/refusals";
 import { agreedAt, askedStep, placeOfStep, refusedStep } from "../../src/main/asked-step.ts";
@@ -28,7 +29,7 @@ void test("each act says what it does, to which field and with what", () => {
       { does: "choose", field: "Country", about: [], value: "Germany" },
       { does: "tick", field: "I agree", about: [] },
       { does: "untick", field: "I agree", about: [] },
-      { does: "attach", field: "Resume", about: [], value: "/files/cv.pdf" },
+      { does: "attach", field: "Resume", about: [], value: join("/files", "cv.pdf") },
       { does: "pressButton", field: "Next", about: [] },
       { does: "pressKey", field: "Email", about: [], value: "Tab" },
     ],

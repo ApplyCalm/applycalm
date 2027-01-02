@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setInterval } from "node:timers/promises";
+import { plantProgram } from "../program.ts";
 
 const LOOK_MS = 20;
 
@@ -22,6 +23,7 @@ export function plantOpenCode(bin: string) {
   mkdirSync(bin, { recursive: true });
   const replay = join(import.meta.dirname, "command.ts");
   const program = join(bin, "opencode");
+  if (process.platform === "win32") return plantProgram(replay, `${program}.exe`, [bin]);
   writeFileSync(
     program,
     `#!/bin/sh

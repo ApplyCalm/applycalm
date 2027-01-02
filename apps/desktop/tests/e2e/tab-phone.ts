@@ -29,9 +29,17 @@ const PAST_SHADOW = 60;
 
 /**
  * How the app's window is while the person holds the phone. In all but the first the tab was drawn
- * before. "put-away" is a window in view whose tab is behind another screen of the app.
+ * before. "put-away" is a window in view whose tab is behind another screen of the app, and "closed"
+ * one the person closed while the app goes on without it.
  */
-const Place = Schema.Literals(["never-shown", "in-view", "put-away", "minimized", "covered"]);
+const Place = Schema.Literals([
+  "never-shown",
+  "in-view",
+  "put-away",
+  "minimized",
+  "covered",
+  "closed",
+]);
 export type Place = typeof Place.Type;
 const readPlace = Schema.decodeUnknownSync(Place);
 
@@ -97,6 +105,7 @@ async function putIn(place: Place, window: BrowserWindow, controls: BrowserTab) 
     window.minimize();
     await minimized;
   }
+  if (place === "closed") window.hide();
   if (place !== "covered") return undefined;
   const cover = quietWindow(PAST_SHADOW, false);
   const hidden = once(window, "hide");

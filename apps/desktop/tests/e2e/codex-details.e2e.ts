@@ -15,8 +15,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -29,6 +29,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { isShut } from "./unseen.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -66,7 +67,7 @@ async function setup(language: Language, appearance: Appearance, codexAccount?: 
     {
       language,
       appearance,
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       ...(codexAccount === undefined ? {} : { codexAccount }),
       codexAccounts: [
         { id: WORK, name: "Work", home: work },
@@ -86,7 +87,7 @@ async function setupShared() {
     {
       language: "en",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [{ id: WORK, name: "Work", home }],
     },
     { CODEX_HOME: home },
@@ -117,11 +118,16 @@ async function signOut(page: Page, say: Say): Promise<void> {
   await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
 }
 
-/** The words ApplyCalm wrote to the disk under `folder`, read as text whatever the file holds. */
-function written(folder: string): string {
+/**
+ * The words ApplyCalm wrote to the disk under `folder`, read as text whatever the file holds. While
+ * it runs, Windows keeps files of Chromium's shut, and those are read once it closed.
+ */
+function written(folder: string, runs: boolean): string {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "latin1"))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) => !runs || !isShut(path))
+    .map((path) => readFileSync(path, "latin1"))
     .join("\n");
 }
 
@@ -181,7 +187,7 @@ for (const [language, appearance] of [
         await shown(details(page).getByText(say("settings.providers.detailsNone")));
         await attachmentShot(page, join(shots, `${name}-none-narrow.png`));
 
-        assert.ok(!written(folder).includes(EMAIL), "a file of ApplyCalm's holds the email");
+        assert.ok(!written(folder, true).includes(EMAIL), "a file of ApplyCalm's holds the email");
 
         // Codex names the account and then fails, so no email is on its way.
         await open(page, WORK);
@@ -207,7 +213,7 @@ for (const [language, appearance] of [
         await app.close();
       }
       assert.ok(existsSync(join(folder, "settings.json")));
-      assert.ok(!written(folder).includes(EMAIL), "a file of ApplyCalm's holds the email");
+      assert.ok(!written(folder, false).includes(EMAIL), "a file of ApplyCalm's holds the email");
     },
   );
 }

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import {
   freshFolder,
@@ -107,7 +108,7 @@ void test("in ar, Check again closes key entry even after an external sign-in", 
   const app = await startApp(folder, {
     language: "ar",
     appearance: "dark",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id, name: "Work" }],
   });
   try {
@@ -188,7 +189,7 @@ async function workPage(name: string, language: "en" | "ar") {
   const app = await startApp(freshFolder(name), {
     language,
     appearance: "light",
-    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexPath: KEY_CODEX,
     codexAccounts: [{ id: work, name: "Work", home }],
   });
   const status = app.page.locator("[data-part=provider-detail] [data-part=status]");
@@ -309,7 +310,7 @@ async function sharedHome(name: string, own: boolean) {
     {
       language: "en",
       appearance: "light",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: accounts,
     },
     own ? { CODEX_HOME: home } : {},

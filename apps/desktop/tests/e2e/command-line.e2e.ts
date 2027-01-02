@@ -3,7 +3,7 @@
 // the list reads the same with the app open or closed. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts command-line
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -14,6 +14,7 @@ import { runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
+import { endTree, powershell } from "../../src/main/windows-tools.ts";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -41,16 +42,38 @@ after(async () => {
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const say = messagesOf("en");
-const SCRIPT = join(appExecutable(), "../../Resources/bin/applycalm-cli");
+const WINDOWS = process.platform === "win32";
+const SCRIPT = WINDOWS
+  ? join(appExecutable(), "../resources/bin/applycalm-cli.cmd")
+  : join(appExecutable(), "../../Resources/bin/applycalm-cli");
+
+/** Starts the script as a terminal does. Windows runs a command file in its command prompt alone. */
+function startTool(userData: string, words: readonly string[]) {
+  const options = { env: backgroundEnv(userData, {}), timeout: STEP_MS * 2 };
+  if (!WINDOWS) return spawn(SCRIPT, words, options);
+  const line = ["/d", "/s", "/c", `""${SCRIPT}" ${words.join(" ")}"`];
+  return spawn("cmd.exe", line, { ...options, windowsVerbatimArguments: true });
+}
+
+/** `words` with their link or text on standard input, as Windows takes one (DEVELOPERS.md). */
+function onInput(words: readonly string[], input: string) {
+  const at = new Map([
+    ["start", 1],
+    ["send", 2],
+  ]).get(words[0] ?? "");
+  if (!WINDOWS || at === undefined || words[at] === "-") return { words, input };
+  return { words: words.with(at, "-"), input: words[at] ?? "" };
+}
 
 /** Runs the tool on the data of `userData`, with `input` on its standard input. */
-async function tool(userData: string, words: readonly string[], input = "") {
-  const env = backgroundEnv(userData, {});
-  const child = spawn(SCRIPT, words, { env, timeout: STEP_MS * 2 });
+async function tool(userData: string, given: readonly string[], typed = "") {
+  const { words, input } = onInput(given, typed);
+  const child = startTool(userData, words);
   child.stdin.end(input);
   const over = new Promise<number | null>((done) => child.once("exit", done));
-  const [printed, said, code] = await Promise.all([text(child.stdout), text(child.stderr), over]);
-  return { code, printed, said };
+  const [all, said, code] = await Promise.all([text(child.stdout), text(child.stderr), over]);
+  // Electron writes an empty line of its own first on Windows, apart from the terminal's prompt.
+  return { code, printed: WINDOWS ? all.replace(/^\r\n/, "") : all, said };
 }
 
 const Listed = Schema.fromJsonString(
@@ -123,59 +146,87 @@ void test("a link and a message from the tool go the way of the app's own box", 
   }
 });
 
-void test("Ctrl+C lets a new command wait for the same link (ar-dark)", LIMIT, async () => {
-  const userData = freshFolder("command-line-interrupted");
-  const app = await startApp(userData, { language: "ar", appearance: "dark" });
-  const arabic = messagesOf("ar");
-  const waitAndInterrupt = async () => {
-    const child = spawn(SCRIPT, ["start", LINK, "--wait"], {
-      env: backgroundEnv(userData, {}),
-      timeout: STEP_MS * 2,
-    });
-    const closed = new Promise<void>((done) => child.once("close", () => done()));
+/** Ends the program `pid` on Windows and all it started, and says whether that was done. */
+function endsTree(pid: number): boolean {
+  const { command, args } = endTree(process.env, pid);
+  return spawnSync(command, args).status === 0;
+}
+
+/**
+ * Ends the waiting command as Ctrl+C does on a Mac and Linux. Windows sends that from a console
+ * alone, so there the command prompt and its program are ended from outside.
+ */
+const interrupt = (child: ChildProcess): boolean =>
+  WINDOWS ? endsTree(child.pid ?? 0) : child.kill("SIGINT");
+
+void test(
+  "once a waiting command was ended, a new one waits for the same link (ar-dark)",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("command-line-interrupted");
+    const app = await startApp(userData, { language: "ar", appearance: "dark" });
+    const arabic = messagesOf("ar");
+    const waitAndInterrupt = async () => {
+      const child = startTool(userData, ["start", WINDOWS ? "-" : LINK, "--wait"]);
+      child.stdin.end(LINK);
+      const closed = new Promise<void>((done) => child.once("close", () => done()));
+      try {
+        await boxReads(app.page, LINK);
+        const duplicate = await tool(userData, ["start", "-", "--wait"], LINK);
+        assert.equal(duplicate.code, 4, duplicate.said);
+        assert.ok(duplicate.said.includes(arabic("commandLine.alreadyWaiting")), duplicate.said);
+        assert.equal(duplicate.printed, "");
+        assert.equal(await noticeOf(app.page).count(), 0);
+        await nothingStarted(app.page, userData);
+      } finally {
+        const interrupted = interrupt(child);
+        await closed;
+        assert.ok(interrupted, "the waiting command had already ended");
+        // Windows gives a program that was ended the code 1.
+        assert.ok(
+          child.signalCode === "SIGINT" || child.exitCode === (WINDOWS ? 1 : 130),
+          `The command exited with ${String(child.signalCode ?? child.exitCode)}`,
+        );
+      }
+    };
     try {
-      await boxReads(app.page, LINK);
-      const duplicate = await tool(userData, ["start", "-", "--wait"], LINK);
-      assert.equal(duplicate.code, 4, duplicate.said);
-      assert.ok(duplicate.said.includes(arabic("commandLine.alreadyWaiting")), duplicate.said);
-      assert.equal(duplicate.printed, "");
-      assert.equal(await noticeOf(app.page).count(), 0);
-      await nothingStarted(app.page, userData);
+      await waitAndInterrupt();
+      await boxOf(app.page, arabic).fill("");
+      await boxReads(app.page, "");
+      await waitAndInterrupt();
     } finally {
-      const interrupted = child.kill("SIGINT");
-      await closed;
-      assert.ok(interrupted, "the waiting command had already ended");
-      assert.ok(
-        child.signalCode === "SIGINT" || child.exitCode === 130,
-        `The command exited with ${String(child.signalCode ?? child.exitCode)}`,
-      );
+      await app.close();
     }
-  };
+  },
+);
+
+/** The program that holds this test's own data folder, which the link of Chromium's lock names. */
+function lockedBy(userData: string): string | undefined {
   try {
-    await waitAndInterrupt();
-    await boxOf(app.page, arabic).fill("");
-    await boxReads(app.page, "");
-    await waitAndInterrupt();
-  } finally {
-    await app.close();
+    return /-(\d+)$/.exec(readlinkSync(join(userData, "SingletonLock")))?.[1];
+  } catch {
+    return undefined;
   }
-});
+}
+
+/** The app that was opened with the link, whose port is this test's own. Windows has no such lock. */
+function openedOnWindows(): string | undefined {
+  const list =
+    'Get-CimInstance Win32_Process -Filter "Name=\'ApplyCalm.exe\'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }';
+  const words = ["-NoProfile", "-NonInteractive", "-Command", list];
+  const { stdout } = spawnSync(powershell(process.env), words, { encoding: "utf8" });
+  const opened = stdout.split(/\r?\n/).find((line) => line.trim().endsWith(` ${linkTo(LINK)}`));
+  return opened?.split(" ")[0];
+}
 
 /**
  * Runs `work` while the app the tool opened on `userData` is there, and ends that app after it by
  * its own process id, also when `work` fails.
  */
 async function withOpened(userData: string, work: () => Promise<void>): Promise<void> {
-  // The link of Chromium's lock names the program that holds this test's own data folder.
-  const lock = join(userData, "SingletonLock");
-  const pid = await until("app", () => {
-    try {
-      return /-(\d+)$/.exec(readlinkSync(lock))?.[1];
-    } catch {
-      return undefined;
-    }
-  });
+  const pid = await until("app", () => (WINDOWS ? openedOnWindows() : lockedBy(userData)));
   const runs = () => {
+    if (WINDOWS) return openedOnWindows() === pid;
     const { stdout } = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
     return stdout.trim() === `${appExecutable()} ${linkTo(LINK)}`;
   };
@@ -183,7 +234,7 @@ async function withOpened(userData: string, work: () => Promise<void>): Promise<
     assert.ok(runs(), "the app was opened with the link");
     await work();
   } finally {
-    if (runs()) process.kill(Number(pid), "SIGTERM");
+    if (runs() && !(WINDOWS && endsTree(Number(pid)))) process.kill(Number(pid), "SIGTERM");
     await until("end of the app", () => (runs() ? undefined : true));
   }
 }

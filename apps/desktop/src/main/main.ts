@@ -31,6 +31,7 @@ import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
 import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
+import { revealing } from "./reveal.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { serveCvWays } from "./cv-ways.ts";
 import { serveCvs } from "./cvs-ipc.ts";
@@ -172,14 +173,7 @@ function lockDown(window: BrowserWindow): void {
   page.session.on("will-download", (event) => event.preventDefault());
 }
 
-// A test run never shows its window, so it never covers the owner's work or takes the focus,
-// as the owner asked on 2026-12-01. A person's run comes to the front. Maximizing shows a window
-// too, so only a shown one maximizes.
-function reveal(window: BrowserWindow, maximized = false): void {
-  if (inBackground) return;
-  if (maximized) window.maximize();
-  window.show();
-}
+const reveal = revealing(inBackground);
 
 /** Brings the window to the front, out of the Dock too, as the person asked for it. */
 function toFront(window: BrowserWindow): void {

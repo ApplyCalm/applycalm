@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { KEY_CODEX } from "../key-codex-program.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
@@ -55,7 +56,7 @@ async function setup(name: string, language: "en" | "ar", personal?: string) {
     {
       language,
       appearance: language === "en" ? "light" : "dark",
-      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexPath: KEY_CODEX,
       codexAccounts: [
         { id: WORK, name: "Work", home },
         { id: SIDE, name: "Side", home },

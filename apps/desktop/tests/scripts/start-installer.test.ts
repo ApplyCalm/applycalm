@@ -38,7 +38,8 @@ void test("an AppImage is copied without its marker, and nothing else in it chan
   writeFileSync(file, Buffer.from([...head, 0x41, 0x49, 2, 9, 9]));
   copyWithoutMarker(file, copy);
   assert.deepEqual([...readFileSync(copy)], [...head, 0, 0, 0, 9, 9]);
-  assert.equal(statSync(copy).mode & 0o111, 0o111);
+  // Windows keeps no such mode, and starts no AppImage.
+  if (process.platform !== "win32") assert.equal(statSync(copy).mode & 0o111, 0o111);
   writeFileSync(file, Buffer.from([...head, 0, 0, 0]));
   assert.throws(() => copyWithoutMarker(file, copy), /is no AppImage/);
 });

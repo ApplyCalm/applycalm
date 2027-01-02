@@ -50,6 +50,7 @@ export function claudeOnOffer(folder: string): string {
 
 /** An install script on this computer that puts `program` in the home folder as `command`. */
 export function onOffer(folder: string, program: string, command: string): void {
+  if (process.platform === "win32") return onOfferOnWindows(folder, program, command);
   plant(
     join(providerRootOf(folder), "bin", "curl"),
     [
@@ -59,6 +60,24 @@ export function onOffer(folder: string, program: string, command: string): void 
       "SCRIPT",
     ].join("\n"),
   );
+}
+
+/** The same in PowerShell, as the script a test build runs there in place of the vendor's. */
+function onOfferOnWindows(folder: string, program: string, command: string): void {
+  const bin = join(providerRootOf(folder), "bin");
+  mkdirSync(bin, { recursive: true });
+  // The path stands in a file of its own, as PowerShell would read its quotes and signs.
+  writeFileSync(join(bin, "program.txt"), program);
+  const script = [
+    '$program = Get-Content -Raw -Encoding UTF8 -LiteralPath "$PSScriptRoot\\program.txt"',
+    `$to = "$env:USERPROFILE\\.local\\bin\\${command}.exe"`,
+    "New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null",
+    // Windows links no file from another drive.
+    "try { New-Item -ItemType HardLink -Path $to -Target $program -ErrorAction Stop | Out-Null }",
+    "catch { Copy-Item -LiteralPath $program $to }",
+    'Copy-Item -LiteralPath "$program.words" "$to.words"',
+  ];
+  writeFileSync(join(bin, "install.ps1"), script.join("\n"));
 }
 
 /** Waits for the set-up's `step`, whose heading holds `title`. */

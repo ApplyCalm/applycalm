@@ -130,7 +130,7 @@ void test("searchRoots reads the PATH and the Mac's application folders", () => 
     {
       pathDirs: ["/opt/homebrew/bin", "/usr/bin"],
       home: "/Users/maya",
-      appDirs: ["/Applications", "/Users/maya/Applications"],
+      appDirs: ["/Applications", join("/Users/maya", "Applications")],
       platform: "darwin",
     },
   );
@@ -159,12 +159,19 @@ void test("searchRoots looks only inside a test's folder when the test names one
       platform: "darwin",
     }),
     {
-      pathDirs: ["/tmp/p/bin"],
-      home: "/tmp/p/home",
-      appDirs: ["/tmp/p/Applications"],
+      pathDirs: [join("/tmp/p", "bin")],
+      home: join("/tmp/p", "home"),
+      appDirs: [join("/tmp/p", "Applications")],
       platform: "darwin",
     },
   );
+});
+
+void test("a test's folder on Windows also holds the script that stands in for the vendors'", () => {
+  const windows = { path: "", home: "C:\\Users\\maya", platform: "win32" } as const;
+  const roots = searchRoots({ ...windows, providerRoot: "/tmp/p" });
+  assert.equal(roots.installStandIn, join("/tmp/p", "bin", "install.ps1"));
+  assert.equal(searchRoots({ ...windows, providerRoot: undefined }).installStandIn, undefined);
 });
 
 void test("pathOf reads the PATH under the name Windows gives it, such as Path", () => {

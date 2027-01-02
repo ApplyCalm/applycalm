@@ -5,6 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { addressOf } from "@applycalm/server-contract/address";
 import type {
   BaseWindow,
+  BrowserWindow,
   Clipboard,
   Dialog,
   MessageBoxOptions,
@@ -153,6 +154,26 @@ export function iconByFile(folder: string): ShowIcon {
       },
     };
   };
+}
+
+type Ghost = Pick<
+  BrowserWindow,
+  "setFocusable" | "setIgnoreMouseEvents" | "setOpacity" | "setSkipTaskbar" | "showInactive"
+>;
+
+/**
+ * Keeps a hidden run's window from the person. Chromium on Windows draws no tab of a window that is
+ * hidden, so there the window shows with nothing to see, lets every click through and never takes
+ * the keyboard.
+ */
+export function keepUnseen(window: Ghost, platform: NodeJS.Platform = process.platform): void {
+  if (platform !== "win32") return;
+  window.setOpacity(0);
+  window.setIgnoreMouseEvents(true);
+  window.setSkipTaskbar(true);
+  // Alt+Tab would else give it the keys of whoever works there.
+  window.setFocusable(false);
+  window.showInactive();
 }
 
 const inKey = (bytes: Buffer) => Buffer.from(bytes.map((byte) => byte ^ 0x5a));

@@ -18,6 +18,7 @@ import { codexEntry, signOutTold, toolTold } from "../../src/main/known-entries.
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import type { CodexOverview } from "../../src/shared/settings-info.ts";
+import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 import { codex } from "../provider-fixtures.ts";
 import { WORK, SIDE, computer, tool, grok, names } from "./known-computer.ts";
 import { toolsOf } from "./tools-of.ts";
@@ -45,7 +46,7 @@ void test("the next start knows what the last checks said, each as its own check
     `codex ${WORK}`,
     "tool claude",
   ]);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(statSync(file).mode & 0o777, keptMode(0o600));
   assert.deepEqual(failures, []);
 });
 
