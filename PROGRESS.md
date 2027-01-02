@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 An end-to-end file asks once whether the app came to the front, in its last test, and a second question fails on every system. Two files asked more often, which failed on Windows and hardly watched the later tests on a Mac (found beside the Electron update).
 - 2027-01-02 Let the test of an organisation's file pass on Windows: it asked twice whether the app came to the front, and the second time got no answer
 - 2027-01-02 Update Electron from 45.7.0 to 45.8.3, which brings the security fixes of Chromium and V8 up to 2026-12-29
 - 2027-01-02 Fix a test of the iPhone's status that failed on GitHub only: the phone's first language decides the side in a small function with a test of its own
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A text box that a page builds itself stays the person's when the page renames it while it holds text, also with no name of its own, and a read shows it as [hidden], so the agent no longer types over what they wrote there (Next 554).
 - 2027-01-02 The test of a program that writes more than a busy app reads uses long lines, so it takes a fifth of the time and keeps its own limit on a busy computer (Next 786).
 - 2027-01-02 On Windows, Ctrl+Q in a page counts as a use of that page, as the menu has no such key there and the page alone gets it. One rule says so for the press and for the page now (Next 480, council on `small-waits`).
-- 2027-01-02 A turn keeps 8 MB of its AI tool's output at most while the app is busy, and past that the tool waits, as it did before this branch. A program that writes without a pause could fill the app's memory until then. A broken pipe is told apart from a tool that closed again (Next 786, council on `small-waits`).
