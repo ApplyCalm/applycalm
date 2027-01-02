@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The phone sends a new CV's text only where it said, also after a wait for the run before it. What the person typed for an AI in Settings counts, and the phone then names no company. Remove reaches no file that is still opening, and a file turned away leaves why the last run brought nothing (council on 1160, round 2).
 - 2027-01-02 On the phone, a PDF that holds only pictures of text keeps Choose a file as its first button, with My profile under it. The pictures of a new CV's pages are new, in light English and dark Arabic.
 - 2027-01-02 On the phone, phone numbers, email addresses and links in the Arabic check of a new CV read from left to right.
 - 2027-01-02 On the phone, an application that stopped for want of a CV leads on with Try again once a CV is there, and a saved CV says where its facts are.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A quit waits until the app has saved how each form on its way ended, and asks about the form of a button that only moves on too, as its last step may send the application (Next 1517, last round of the council).
 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 Copy and the zoom no longer end the reading of a job list, nor the wait for a site's thanks after the person sent a form (Next 1509, 1510).
-- 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.

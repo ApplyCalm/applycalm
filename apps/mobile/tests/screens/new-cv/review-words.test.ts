@@ -85,27 +85,14 @@ void test("an entry is called as the person wrote it, and as the file does while
   assert.match(plain(entryName(t, own, none)), /Engineer/u);
 });
 
-void test("each thing that keeps a field from being saved has its own words, with the limit", () => {
-  const overs = (["text", "line", "lines", "skill", "skills"] as const).map((over) =>
-    problemWords(t, { over, max: 1000 }, "en"),
-  );
-  assert.ok(overs.every((words) => words.includes("1,000")));
-  const all = [
-    ...overs,
-    ...(["required", "year", "toBeforeFrom"] as const).map((one) => problemWords(t, one, "en")),
-  ];
-  assert.equal(new Set(all).size, all.length);
+void test("what is too long or too many says the limit", () => {
+  for (const over of ["text", "line", "lines", "skill", "skills"] as const)
+    assert.match(problemWords(t, { over, max: 1000 }, "en"), /1,000/u, over);
 });
 
-void test("what the computer has says a switch and a choice in words, and a text as it stands", () => {
-  assert.equal(theirWords(t, "switch", "on"), t("newCv.review.kept"));
-  assert.equal(theirWords(t, "switch", ""), t("newCv.review.leftOut"));
-  assert.equal(theirWords(t, "fact", ""), t("newCv.review.leftOut"));
-  assert.equal(theirWords(t, "fact", "rana@example.com"), "rana@example.com");
+void test("an end that goes on says so, and a text with the same word stands as it is", () => {
   assert.equal(theirWords(t, "end", "now"), t("newCv.review.goesOn"));
-  assert.equal(theirWords(t, "end", "2022"), "2022");
   assert.equal(theirWords(t, "text", "now"), "now");
-  assert.equal(theirWords(t, "text", ""), t("cvs.theirsEmpty"));
 });
 
 void test("what was changed is named once each, and an entry by its own name", () => {

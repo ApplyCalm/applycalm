@@ -1,7 +1,6 @@
 // What the phone says of a new CV from a file: who gets its text, why the AI brought nothing, and why
 // the computer did not take the file.
-import type { ImportNow } from "@applycalm/core/phone-link/cv-import";
-import type { PhoneAgent } from "@applycalm/core/phone-link/find-jobs";
+import type { CvReader, ImportNow } from "@applycalm/core/phone-link/cv-import";
 import type { TFunction } from "i18next";
 import AGENTS from "../../agent-names.json" with { type: "json" };
 import type { Language } from "../../languages.ts";
@@ -13,10 +12,12 @@ import { vendorOf } from "../finds/job-words.ts";
 
 type WithFile = Extract<ImportNow, { readonly kind: "file" }>;
 
-/** Who gets the text of the file at the press, and that it may cost something. */
-export function goesToWords(t: TFunction, agent: PhoneAgent): string {
-  const [name, vendor] = [AGENTS.names[agent.provider], vendorOf(agent)];
-  if (agent.provider === "codex") return t("newCv.goesTo.codex", { name });
+/** Who gets the text of the file at the press, and that it may cost something. What the person typed
+ * for the AI's own tool can name any provider, so then this names none. */
+export function goesToWords(t: TFunction, agent: CvReader): string {
+  const name = AGENTS.names[agent.provider];
+  const vendor = agent.own ? undefined : vendorOf(agent);
+  if (agent.provider === "codex" && !agent.own) return t("newCv.goesTo.codex", { name });
   const goes =
     vendor === undefined
       ? t("newCv.goesTo.settings", { name })

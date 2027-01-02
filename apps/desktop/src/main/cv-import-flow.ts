@@ -70,16 +70,20 @@ export interface ImportFlowOptions extends AgentTurnOptions {
   readonly givenSent?: () => void;
 }
 
+/** Whether the text still goes where the phone said, with the provider the person said yes to. */
+export type GoesTo = (confirmed: ConfirmedProvider | undefined) => boolean;
+
 export interface ImportFlow {
   /** The agent of a press, taken once as the person presses and handed to the run it starts. */
   readonly agent: () => RunAgent;
   /** One run with `agent`, or none when the page named `to` or Settings name another by now. */
   readonly find: (files: readonly ReadSource[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
-  /** One run for a phone, or none when one of `files` was added at the computer. */
+  /** One run for a phone, or none when one of `files` was added at the computer, or the text would go
+   * elsewhere than the phone said. */
   readonly findSent: (
     files: readonly ReadSource[],
     agent: RunAgent,
-    to: Agent,
+    pressed: { readonly to: Agent; readonly goesTo: GoesTo },
   ) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
   readonly confirmProvider: (files: readonly ReadSource[], agent: RunAgent) => Promise<FindResult>;
@@ -163,12 +167,15 @@ const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop)
 
 /**
  * Runs `turn` on `agent`, with the provider the person said yes to. One they did not comes back as
- * the question to ask, kept for the account it is about.
+ * the question to ask, kept for the account it is about. `turn` hears which provider that is.
  */
-export async function agentTurn<O extends { readonly kind: "found" }>(
+export async function agentTurn<O extends { readonly kind: "found" | "agentChanged" }>(
   options: AgentTurnOptions,
   agent: RunAgent,
-  turn: (harness: Harness<unknown>) => Promise<O | Unfound>,
+  turn: (
+    harness: Harness<unknown>,
+    confirmed: ConfirmedProvider | undefined,
+  ) => Promise<O | Unfound>,
   { unsaved, once }: Agreed,
 ) {
   if (unsaved) return refusedBy(unsaved);
@@ -176,7 +183,7 @@ export async function agentTurn<O extends { readonly kind: "found" }>(
   const confirmed = harnessOf(agent) !== "codex" ? undefined : await confirmedFor(agent, once);
   if (confirmed instanceof Error) return refusedBy(confirmed);
   const harness = options.harness(confirmed, false, setupOf(agent));
-  const outcome = await turn(harness);
+  const outcome = await turn(harness, confirmed);
   if (outcome.kind !== "provider") return outcome;
   if (revision !== options.recipientRevision()) return { kind: "cancelled" } as const;
   const { account, providerFile: file } = agent;
@@ -209,14 +216,20 @@ async function readEntries(
   options: ImportFlowOptions,
   agent: RunAgent,
   files: readonly ReadSource[],
-  { stop, ...agreed }: Agreed & { readonly stop: AbortSignal },
+  { stop, goesTo, agreed = {} }: Pressed & { readonly stop: AbortSignal },
 ) {
   const given = files.find(isGiven);
   const texts = files.filter(isFile).map(({ name, text }) => ({ name, text }));
-  const reads = (harness: Harness<unknown>): Promise<Sorted | Unfound> =>
-    given === undefined
+  const reads = async (
+    harness: Harness<unknown>,
+    confirmed: ConfirmedProvider | undefined,
+  ): Promise<Sorted | Unfound | AgentChanged> => {
+    // The press can have waited for the run before it, and this is the last moment to say no.
+    if (goesTo?.(confirmed) === false) return agentChanged(options.agentOf(undefined));
+    return given === undefined
       ? findEntries(texts, harness, options.runs, stop)
       : sortGiven(options, given, harness, stop);
+  };
   const outcome = await agentTurn(options, agent, reads, agreed);
   if (outcome.kind !== "found") return outcome;
   const found: Found = { proposal: outcome.proposal, files: [...files], notes: outcome.notes };
@@ -250,26 +263,32 @@ interface Pressed {
   readonly to?: Agent | undefined;
   readonly confirmed?: PendingProvider;
   readonly agreed?: Agreed;
-  /** A phone pressed, whose files alone it may send. */
-  readonly sent?: true;
+  /** A phone pressed, whose files alone it may send, and only while this says yes. */
+  readonly goesTo?: GoesTo;
 }
+
+type AgentChanged = Extract<FindResult, { readonly kind: "agentChanged" }>;
+const agentChanged = (now: RunAgent): AgentChanged => ({
+  kind: "agentChanged",
+  now: shownAgent(now),
+});
 
 /** Why `files` go to no AI, or undefined when they go to `agent`. */
 function notSent(
   options: ImportFlowOptions,
   files: readonly ReadSource[],
   agent: RunAgent,
-  { to, confirmed, sent }: Pressed,
+  { to, confirmed, goesTo }: Pressed,
 ): FindResult | undefined {
   if (files.length === 0) return { kind: "nothing" };
   if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
-  if (sent && !files.every(isSent)) return { kind: "cancelled" };
+  if (goesTo && !files.every(isSent)) return { kind: "cancelled" };
   // Files can still be read after the press, and the person can pick another AI meanwhile.
   const now = options.agentOf(undefined);
   const named = to === undefined || sameFallback(shownAgent(agent), to);
   // Another name for the same account is no other AI.
   if (named && isDeepStrictEqual({ ...agent, name: now.name }, now)) return undefined;
-  return { kind: "agentChanged", now: shownAgent(now) };
+  return agentChanged(now);
 }
 
 /** Whether the question `ask` still holds, if there is one. */
@@ -318,14 +337,14 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   ): Promise<FindResult> => {
     const unsent = notSent(options, files, agent, pressed);
     if (unsent) return unsent;
-    const answer = await readEntries(options, agent, files, { stop, ...pressed.agreed });
+    const answer = await readEntries(options, agent, files, { ...pressed, stop });
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
       asked = answer.ask;
       return providerQuestion(asked.provider);
     }
-    if (answer.kind === "refused" || answer.kind === "nothing") return answer;
+    if (answer.kind !== "found") return answer;
     found = answer.found;
     return { kind: "found", review: answer.review };
   };
@@ -352,7 +371,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   return {
     agent: () => options.agentOf(undefined),
     find: (files, agent, to) => runs.track(look(files, agent, begin(), { to })),
-    findSent: (files, agent, to) => runs.track(look(files, agent, begin(), { to, sent: true })),
+    findSent: (files, agent, pressed) => runs.track(look(files, agent, begin(), pressed)),
     confirmProvider,
     save,
     review: async () => found && (await reviewFor(options.workspace, found)),

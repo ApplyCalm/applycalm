@@ -17,7 +17,7 @@ import { type GivenText, isGiven } from "./cv-given.ts";
 import type { Drafts } from "./cv-drafts.ts";
 import { draftsOf, lost } from "./cv-kept-draft.ts";
 import type { GivenDraft } from "./cv-given-draft.ts";
-import type { ImportFlow } from "./cv-import-flow.ts";
+import type { GoesTo, ImportFlow } from "./cv-import-flow.ts";
 import {
   agreesIn,
   type Came,
@@ -79,8 +79,8 @@ export interface KeptImport {
    * review that is being saved, and one the person did not name.
    */
   readonly startOver: (from: StartFrom) => void;
-  /** Changes the files, which ends what was read from them. */
-  readonly change: (edit: Edit) => Promise<Rows>;
+  /** Changes the files, which ends what was read from them. With `keepsEnd` it leaves that to `edit`. */
+  readonly change: (edit: Edit, how?: { readonly keepsEnd: true }) => Promise<Rows>;
   /** The import as it stands, for files that the person now picks for it. */
   readonly at: () => number;
   /** Adds the files `names` to import `to`. Once that has moved on they join no other. */
@@ -88,8 +88,8 @@ export interface KeptImport {
   readonly list: () => Rows;
   /** Reads the files with `to`, the agent the page names, and with no other. */
   readonly find: (to?: Agent) => Promise<FindResult>;
-  /** Reads them for a phone, and none of them once one was added at the computer. */
-  readonly findSent: (to: Agent) => Promise<FindResult>;
+  /** Reads them for a phone, and none of them once one was added at the computer or `goesTo` says no. */
+  readonly findSent: (to: Agent, goesTo: GoesTo) => Promise<FindResult>;
   readonly confirmProvider: () => Promise<FindResult>;
   /** Ends the run at work, which then keeps nothing. What a run already brought stays. */
   readonly stop: () => void;
@@ -158,11 +158,12 @@ function changesOf(hand: InHand, changed: () => void) {
   // The import of each change under way, as one set aside meanwhile keeps none of its files.
   const changing: CvImport[] = [];
 
-  const change: KeptImport["change"] = async (edit) => {
+  const change: KeptImport["change"] = async (edit, how) => {
     const of = hand.files();
     changing.push(of);
     hand.noneLate();
-    hand.backToFiles();
+    if (how?.keepsEnd) changed();
+    else hand.backToFiles();
     const edited = Promise.resolve(edit(of));
     // The run needs no more than the end of each, and what one came to would stay with the import.
     const over = Promise.allSettled([adding.get(of), edited]).then(() => undefined);
@@ -261,7 +262,8 @@ type Reads = ReturnType<typeof readsOf>;
 /** The presses that have the agent read the files. */
 const findsOf = ({ run }: Reads, flow: ImportFlow) => ({
   find: (to?: Agent) => run((files, agent) => flow.find(files, agent, to)),
-  findSent: (to: Agent) => run((files, agent) => flow.findSent(files, agent, to)),
+  findSent: (to: Agent, goesTo: GoesTo) =>
+    run((files, agent) => flow.findSent(files, agent, { to, goesTo })),
   confirmProvider: () => run(flow.confirmProvider),
 });
 

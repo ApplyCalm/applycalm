@@ -1,5 +1,4 @@
-import type { ImportNow } from "@applycalm/core/phone-link/cv-import";
-import type { PhoneAgent } from "@applycalm/core/phone-link/find-jobs";
+import type { CvReader, ImportNow } from "@applycalm/core/phone-link/cv-import";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import FileText from "lucide-react-native/icons/file-text";
 import Monitor from "lucide-react-native/icons/monitor";
@@ -43,7 +42,7 @@ function Training() {
 }
 
 /** Who gets the text, which the person reads before they have the file read. */
-function GoesTo({ agent }: { readonly agent: PhoneAgent | null }) {
+function GoesTo({ agent }: { readonly agent: CvReader | null }) {
   const { t } = useTranslation();
   if (agent === null)
     return (
