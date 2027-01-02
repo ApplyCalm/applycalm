@@ -89,6 +89,10 @@ function hasMigrations(database: DatabaseSync): boolean {
   return readCount(database.prepare(table).get()).count > 0;
 }
 
+/** Whether the database has nothing at all in it, as a new one. */
+const isBlank = (database: DatabaseSync): boolean =>
+  readCount(database.prepare("SELECT COUNT(*) AS count FROM sqlite_master").get()).count === 0;
+
 /** The migrations the database has had, oldest first, by the names this build gives its own. */
 function migrationsIn(database: DatabaseSync): string[] {
   const all = "SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id";
@@ -317,7 +321,7 @@ export function refuseNewer(folder: string): void {
   const database = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
   try {
     if (!hasMigrations(database)) {
-      if (holdsWork(folder)) throw new BackupRefused("damaged", true);
+      if (holdsWork(folder)) throw new BackupRefused("damaged", isBlank(database));
       return;
     }
     // A number may be left out of the list, so neither its length nor the newest number tells.
@@ -379,7 +383,9 @@ export async function workspaceTrouble(
   } catch (error) {
     if (!(error instanceof BackupRefused)) return undefined;
     if (error.reason === "damaged") return error.unreadable ? "damaged" : "misread";
-    return error.reason === "otherVersion" ? "newer" : undefined;
+    if (error.reason === "otherVersion") return "newer";
+    // The start refused what has tables and no list of its migrations, which a copy can take from.
+    return cause instanceof BackupRefused && cause.reason === "damaged" ? "misread" : undefined;
   }
   return undefined;
 }

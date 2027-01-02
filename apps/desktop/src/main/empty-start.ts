@@ -85,7 +85,7 @@ export async function moveDamagedAside(
 /** The damaged workspace the last move kept in `data`, while its folder is there. */
 export async function keptDamaged(data: string): Promise<KeptWorkspace | undefined> {
   const entries = await readdir(data, { withFileTypes: true });
-  // A file or a link of such a name is no workspace.
+  // A file or a link is no workspace by its name alone.
   const names = entries.filter((entry) => entry.isDirectory()).map(({ name }) => name);
   // A record lost since still leaves the folder, which the person then hears of once more.
   const newest = () =>
@@ -94,8 +94,11 @@ export async function keptDamaged(data: string): Promise<KeptWorkspace | undefin
       .toSorted()
       .at(-1);
   const { folder, seen } = (await recordIn(data)) ?? { folder: newest(), seen: false };
-  if (folder === undefined || !names.includes(folder)) return undefined;
-  return { folder: join(data, folder), seen };
+  // The person may keep their workspace elsewhere, and then the move took the link to it.
+  const there = entries.some(
+    (entry) => entry.name === folder && (entry.isDirectory() || entry.isSymbolicLink()),
+  );
+  return folder !== undefined && there ? { folder: join(data, folder), seen } : undefined;
 }
 
 // Two presses of Dismiss at once would both write the record.
