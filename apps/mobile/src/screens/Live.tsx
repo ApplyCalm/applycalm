@@ -140,6 +140,14 @@ function askOf(now: JobNow, shown: PageShown, { held, leaves }: Asking): SiteAsk
   return { site, off: old || sending !== undefined, answers };
 }
 
+/** Whether no page is left: at once where the form arrived. After one that closed for another reason
+ * the screen waits a moment, as the next may follow. */
+function useEmpty({ tabs }: PageShown, job: JobNow["job"]): boolean {
+  const none = tabs?.length === 0;
+  const held = useHeld(none, QUIET_MS);
+  return held || (none && job?.applied === true);
+}
+
 /** One application's page, live from the computer, which the person can take and use. */
 export function Live({ route, navigation }: Props) {
   const { t } = useTranslation();
@@ -160,7 +168,7 @@ export function Live({ route, navigation }: Props) {
   const closed = useHeld(!open, QUIET_MS);
   const line = useLine(shown, { ready: open, held: form !== undefined, job });
   useEffect(() => page.drewLine(line));
-  const empty = useHeld(shown.tabs?.length === 0, QUIET_MS);
+  const empty = useEmpty(shown, job);
   if (isOutdated(connection))
     return (
       <Page>
