@@ -108,6 +108,49 @@ void test(
   },
 );
 
+const opening = { ...ready("a.2"), file: MINE, opening: true } as const;
+
+void test(
+  "a file that can't be opened says why, also where the phone saw the computer open it",
+  LIMIT,
+  async () => {
+    for (const isAnswerFirst of [true, false])
+      await openedNewCv(NONE, async ({ guest, cv, shown, moves }) => {
+        void cv.give(picked);
+        await callTo(guest, "addNewCvFile");
+        await moves(2, opening);
+        await shown(({ now }) => now?.kind === "file");
+        if (!isAnswerFirst) {
+          await moves(3, NONE);
+          assert.equal((await shown(({ now }) => now?.kind === "none")).end, undefined);
+        }
+        await answers(guest, ["addNewCvFile", 1], "unopened");
+        await answers(guest, ["getCvImport", isAnswerFirst ? 3 : 4], { ...NONE });
+        const { told, end } = await shown((now) => now.now?.kind === "none" && !now.sending);
+        assert.deepEqual([told, end], ["fileUnopened", undefined]);
+      });
+  },
+);
+
+void test("another file takes the place of the first one, which is no news", LIMIT, () =>
+  openedNewCv(ready(), async ({ guest, cv, shown }) => {
+    void cv.give(picked);
+    await answers(guest, ["addNewCvFile", 1], "here");
+    const next = { ...ready("a.2"), file: MINE };
+    await answers(guest, ["getCvImport", 2], { now: next, saved: null });
+    const { now, end, told } = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([now, end, told], [next, undefined, undefined]);
+  }),
+);
+
+void test("a file whose opening failed while the app was closed is told as not there", LIMIT, () =>
+  openedNewCv(opening, async ({ shown, moves }) => {
+    await moves(2, NONE);
+    const { end, told } = await shown(({ now }) => now?.kind === "none");
+    assert.deepEqual([end, told], [undefined, "fileNotKept"]);
+  }),
+);
+
 void test("Save sends what the person left, and the CV then opens", LIMIT, () =>
   openedNewCv(review(), async ({ guest, cv, shown }) => {
     cv.write("cv-0-name", "Help desk");

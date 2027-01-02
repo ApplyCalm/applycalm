@@ -20,7 +20,13 @@ const FILE = "Rana 2027.pdf";
 const PDF = readFileSync(
   new URL("../../../../packages/resume-engine/tests/fixtures/cv.pdf", import.meta.url),
 );
-const picked = { name: FILE, reading: Promise.resolve(new Uint8Array(PDF)) };
+const fileOf = (name: string, bytes: Uint8Array) => ({
+  name,
+  reading: Promise.resolve(new Uint8Array(bytes)),
+});
+const picked = fileOf(FILE, PDF);
+const DAMAGED = fileOf("Broken.pdf", PDF.subarray(0, 3000));
+const OTHER = fileOf("Rana 2028.pdf", Buffer.concat([PDF, Buffer.from("\n")]));
 const LINK = "https://rana.example/maps";
 const entry = (id: string, fields: object) => ({
   id,
@@ -129,6 +135,18 @@ void test("a file from the phone becomes a CV with what the person kept of it", 
     const page = await app.page.locator("body").innerText();
     for (const gone of ["Desk rota", "BA in Design", "Cut refunds", "Leeds"])
       assert.ok(!page.includes(gone), gone);
+
+    cv.begin();
+    await settled("the import to be over", ({ now }) => now?.kind === "none");
+    await cv.give(DAMAGED);
+    const turned = await settled("the word on it", (now) => (now.told ?? now.end) !== undefined);
+    assert.deepEqual([turned.told, turned.end], ["fileUnopened", undefined]);
+    for (const file of [picked, OTHER]) {
+      await cv.give(file);
+      const isThere = ({ now, end: over }: NewCvShown) =>
+        over !== undefined || (now?.kind === "file" && now.file.name === file.name);
+      assert.equal((await settled("the next file", isThere)).end, undefined);
+    }
   } finally {
     link.back();
     await app.close();

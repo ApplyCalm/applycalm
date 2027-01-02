@@ -52,9 +52,11 @@ export function Reading({ now, at }: ReadingProps) {
     <Working title={t("newCv.reading")} file={at.file.name}>
       <View style={{ gap: SPACE.xs }}>
         <Words size="small">{startedAt(t, at.since, language)}</Words>
-        <Words size="small" tone="inkMuted">
-          {t("newCv.goesOn")}
-        </Words>
+        {old ? null : (
+          <Words size="small" tone="inkMuted">
+            {t("newCv.goesOn")}
+          </Words>
+        )}
       </View>
       <Button
         label={t("newCv.stop")}

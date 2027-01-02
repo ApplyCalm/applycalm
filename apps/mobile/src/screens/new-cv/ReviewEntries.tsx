@@ -27,7 +27,7 @@ export interface ReviewFields {
   readonly write: (name: string, value: string) => void;
   /** Nothing can be changed now. */
   readonly off: boolean;
-  /** Empty until the person pressed Save. */
+  /** Those Save met the last time, as far as they are still there. */
   readonly problems: ProblemsByField;
   /** The first field to mend, and how often Save met it. The page then moves there. */
   readonly first: { readonly field: string | undefined; readonly tries: number };
@@ -38,14 +38,15 @@ interface EntryProps {
   readonly fields: ReviewFields;
 }
 
-/** Asks when an entry ended whose dates in the file can't both be right. */
-function EndAsked({ entry, fields }: EntryProps) {
+/** Asks when the entry `name` ended, whose dates in the file can't both be right. */
+function EndAsked({ entry, name: called, fields }: EntryProps & { readonly name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { get, write, off, problems, first } = fields;
   const [name, yearName] = [FIELD.entryEnd(entry.id), FIELD.entryEndYear(entry.id)];
   if (entry.askedEnd === undefined || agentsEnd(entry) !== undefined) return null;
   const isFirst = first.field === name;
+  const asks = t("newCv.review.endAsk", { entry: isolated(called) });
   const [, wrong] = endCheck(entry, get);
   const needed = problems[name] !== undefined && wrong === "required";
   const choices = [
@@ -54,9 +55,13 @@ function EndAsked({ entry, fields }: EntryProps) {
   ];
   return (
     <Mended tries={isFirst ? first.tries : 0}>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t("newCv.review.endAsk")}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={asks}
+        style={{ gap: SPACE.s, paddingTop: SPACE.s }}
+      >
         <Words size="small" weight="strong">
-          {t("newCv.review.endAsk")}
+          {asks}
         </Words>
         {choices.map(({ value, label }) => (
           <Option
@@ -165,7 +170,7 @@ function Entry({ entry, group, fields }: EntryProps & { readonly group: ReviewGr
             {t("newCv.review.leftOut")}
           </Words>
         )}
-        <EndAsked entry={entry} fields={fields} />
+        <EndAsked entry={entry} name={entry.type === "role" ? group.role : name} fields={fields} />
       </View>
     </Mended>
   );

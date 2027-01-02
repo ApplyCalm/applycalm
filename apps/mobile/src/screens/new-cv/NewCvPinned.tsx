@@ -19,7 +19,8 @@ export function NewCvPinned({ now }: { readonly now: NewCvNow }) {
   const words = toldWords(t, told);
   const away = connection === "away";
   if (closed) {
-    const text = at.kind === "reading" ? t("newCv.readingAway") : t("cvs.old");
+    const goesOn = at.kind === "reading" ? t("newCv.readingAway") : t("cvs.old");
+    const text = at.kind === "review" ? t("newCv.review.away") : goesOn;
     return <OldBanner away={away} text={told === "lost" ? t("newCv.told.lost") : text} />;
   }
   return (
