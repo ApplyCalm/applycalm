@@ -8,16 +8,20 @@
 // `getProfile` holds no line of a job or an entry, which `profileRow` gives for one of them, and
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
 // `addCvOwnFile` takes the bytes of a file the person picked on the phone, in parts, as a phone can
-// name no file of this computer.
+// name no file of this computer. `addNewCvFile` takes one so for the import that makes a new CV. The
+// five others of an import go on with one of a phone's file alone. `readCvImport` has the agent for
+// new applications read that file, when it is the one the phone named, and `saveCvImport` names what
+// the phone showed of the review. Of an import with the computer's own files a phone hears that it is
+// open, and nothing else.
 // `setLooking` says whether anyone looks at the phone, or at the other computer that is one here, and
 // changes only whether this computer tells another phone whose app is closed.
 // `getLook` gives a search for jobs as a phone draws it, and `lookAgain` passes each site with no yes.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
-// reads there. `removeCv` and `removeFromProfile` are the two that delete something. None of them
-// deletes an application or a search, reads or changes a saved answer by itself, starts an import,
-// searches the web, says yes for a site's lists, picks an agent, or changes the providers or any other
-// setting. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+// reads there. `removeCv` and `removeFromProfile` are the two that delete something saved. None of
+// them deletes an application or a search, reads or changes a saved answer by itself, searches the
+// web, says yes for a site's lists, picks an agent, or changes the providers or any other setting.
+// A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { listKin } from "@applycalm/core/forks";
 import { ListAsked } from "@applycalm/core/phone-link/applications";
@@ -110,6 +114,16 @@ export const PHONE_CVS = {
   send: "phone:chooseCvSent",
   give: "phone:addCvOwnFile",
   remove: "phone:removeCv",
+} satisfies Record<string, string>;
+
+/** Those on a new CV from a file on the phone, which phone-import.ts carries out. */
+export const PHONE_IMPORT = {
+  give: "phone:addNewCvFile",
+  look: "phone:getCvImport",
+  read: "phone:readCvImport",
+  stop: "phone:stopCvImport",
+  drop: "phone:dropCvImport",
+  save: "phone:saveCvImport",
 } satisfies Record<string, string>;
 
 /** Those on the person's profile, which phone-profile.ts carries out. */
@@ -241,6 +255,12 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["chooseCvSent", { channel: PHONE_CVS.send }],
   ["addCvOwnFile", { channel: PHONE_CVS.give }],
   ["removeCv", { channel: PHONE_CVS.remove }],
+  ["addNewCvFile", { channel: PHONE_IMPORT.give }],
+  ["getCvImport", { channel: PHONE_IMPORT.look }],
+  ["readCvImport", { channel: PHONE_IMPORT.read }],
+  ["stopCvImport", { channel: PHONE_IMPORT.stop }],
+  ["dropCvImport", { channel: PHONE_IMPORT.drop }],
+  ["saveCvImport", { channel: PHONE_IMPORT.save }],
   ["getProfile", { channel: PHONE_PROFILE.read }],
   ["profileRow", { channel: PHONE_PROFILE.row }],
   ["saveContact", { channel: PHONE_PROFILE.contact }],

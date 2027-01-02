@@ -69,10 +69,11 @@ export function importOn(
   const folder = tempFolder("import-kept");
   const workspace = openWorkspace(join(folder, "workspace"));
   const settings = settingsKeeper(join(folder, "settings.json"), starts);
+  const agentOf = () => runAgent(folder, settings.current(), undefined);
   const flow = importFlow({
     harness,
     runs: folder,
-    agentOf: () => runAgent(folder, settings.current(), undefined),
+    agentOf,
     settings: settings.current,
     recipientRevision: settings.recipientRevision,
     workspace,
@@ -93,7 +94,7 @@ export function importOn(
   });
   settings.onSaved(kept.settingsSaved);
   const add = (name = FILE) => kept.change((files) => files.add([{ name, bytes: BYTES }]));
-  return { kept, workspace, heard, gone, hold, add, settings, use: settings.edit };
+  return { kept, workspace, heard, gone, hold, add, settings, agentOf, use: settings.edit };
 }
 
 /** A harness that works until the test ends it, and tells once it is at work. */

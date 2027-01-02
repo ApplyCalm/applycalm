@@ -19,6 +19,13 @@ import type { Drafts } from "./cv-drafts.ts";
 import { draftsOf, lost } from "./cv-kept-draft.ts";
 import type { GivenDraft } from "./cv-given-draft.ts";
 import type { ImportFlow } from "./cv-import-flow.ts";
+import {
+  agreesIn,
+  type Came,
+  type LastSaved,
+  type PhoneSave,
+  pressesOf,
+} from "./cv-import-press.ts";
 import { ranBy, type RunAgent, shownAgent } from "./run-agent.ts";
 
 export type Phase =
@@ -52,6 +59,11 @@ type Edit = (files: CvImport) => Promise<Rows> | Rows;
 export interface KeptImport {
   /** The import as it stands, opened from what a CV is for, or for itself. */
   readonly open: (from: ImportFor) => Promise<ImportState>;
+  /** The import as it stands, for a phone, which opens it from nowhere. */
+  readonly look: () => Promise<ImportState>;
+  /** How far it is, and whether it has files or is past them. */
+  readonly standing: () => { readonly kind: Phase["kind"]; readonly underWay: boolean };
+  readonly lastSaved: () => LastSaved | undefined;
   readonly status: () => ImportStatus;
   /** Hears that Settings changed. What the page says of an AI goes once they name another. */
   readonly settingsSaved: () => void;
@@ -80,6 +92,8 @@ export interface KeptImport {
   readonly stop: () => void;
   readonly keep: (field: ImportField) => void;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
+  /** Saves for a phone, and nothing once the review is another than it showed. */
+  readonly saveFor: (input: ImportSave, phone: PhoneSave) => Promise<Came>;
   /**
    * Takes the page or the answers of a CV built with the agent in the place of files. False while
    * the AI reads, or a review waits.
@@ -254,22 +268,29 @@ async function backTo(
   return (await atWork(from)) ? { application: from } : {};
 }
 
+/** The files that no CV of `input` is made from. */
+function leftOutOf(hand: InHand, { cvs }: ImportSave): string[] {
+  const names = new Set(
+    hand
+      .files()
+      .list()
+      .map(({ name }) => name),
+  );
+  for (const { file } of cvs) names.delete(file);
+  return [...names];
+}
+
 /** Save, and the application or the search it leads back to. */
 function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: KeptOptions) {
   let cameFrom: ImportFor = null;
-  let saving: Promise<SaveResult> | undefined;
   let last: { readonly review: number; readonly result: Saved } | undefined;
+  let lastSaved: LastSaved | undefined;
 
-  const saveOnce = async (input: ImportSave): Promise<SaveResult> => {
+  const saveOnce = async (input: ImportSave, phone?: PhoneSave): Promise<Came> => {
     const mine = hand.phase();
+    const at = hand.id();
     const from = cameFrom;
-    const given = new Set(
-      hand
-        .files()
-        .list()
-        .map(({ name }) => name),
-    );
-    for (const { file } of input.cvs) given.delete(file);
+    const leftOut = leftOutOf(hand, input);
     const refuse = () => {
       if (mine.kind !== "review" || hand.phase() !== mine) return;
       mine.saveFailed = true;
@@ -277,14 +298,16 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
     try {
       const back = await backTo(from, atWork);
       const unsaid = flow.found()?.notes?.unsaid.length ?? 0;
-      const result = await flow.save(input);
+      const result = await flow.save(input, agreesIn(mine, phone));
+      if (result.kind === "changedSince") return result;
       if (result.kind !== "saved") {
         refuse();
         return result;
       }
       if ("build" in back) built?.(result.cvs, unsaid);
-      const saved: Saved = { ...result, leftOut: [...given], ...back };
+      const saved: Saved = { ...result, leftOut, ...back };
       if (mine.kind === "review") last = { review: mine.id, result: saved };
+      lastSaved = { at, by: phone?.by, cvs: result.cvs };
       if (hand.phase() === mine) {
         cameFrom = null;
         hand.startOver();
@@ -297,22 +320,15 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
   };
 
   return {
+    ...pressesOf(saveOnce, changed),
     last: () => last,
-    settled: () => saving && Promise.allSettled([saving]).then(() => undefined),
+    lastSaved: () => lastSaved,
     /** An import opened for itself, with nothing under way, leads back to nothing. */
     openedFrom: (from: ImportFor) => {
       const underWay = isUnderWay(hand, reads);
       // What the agent builds a CV from leads back to that, whichever page the person came by.
       if (hand.files().read().some(isGiven)) cameFrom = { build: true };
       else if (from !== null || !underWay) cameFrom = from;
-    },
-    save: (input: ImportSave) => {
-      // A second press, as after coming back while the first one saves, joins it.
-      saving ??= saveOnce(input).finally(() => {
-        saving = undefined;
-        changed();
-      });
-      return saving;
     },
   };
 }
@@ -359,11 +375,10 @@ async function phaseShown(
   return { kind: "review", id, review, ...kept };
 }
 
-/** Reads the import for a page. */
-function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow): KeptImport["open"] {
-  return async (from) => {
+/** Reads the import for a page or a phone. */
+function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow) {
+  const look: KeptImport["look"] = async () => {
     const began = hand.phase();
-    saves.openedFrom(from);
     const phase = await phaseShown(hand, flow, () => saves.settled() !== undefined);
     const last = saves.last();
     const during = began.kind === "review" && began.id === last?.review;
@@ -377,6 +392,11 @@ function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow): Ke
       saved: last === undefined ? null : { ...last, during },
     };
   };
+  const open: KeptImport["open"] = (from) => {
+    saves.openedFrom(from);
+    return look();
+  };
+  return { open, look };
 }
 
 /** The page or the answers of a CV built with the agent, in the place of files. */
@@ -430,7 +450,9 @@ export function keptImport(given: KeptOptions): KeptImport {
       await gives.restore(draft);
       restoring = false;
     },
-    open: opensOf(hand, reads, saves, flow),
+    ...opensOf(hand, reads, saves, flow),
+    standing: () => ({ kind: hand.phase().kind, underWay: isUnderWay(hand, reads) }),
+    lastSaved: saves.lastSaved,
     status: () => statusIn(hand.phase(), gives.given()),
     settingsSaved: () => {
       if (outdated(hand.phase(), flow, switched())) hand.backToFiles();
@@ -464,5 +486,6 @@ export function keptImport(given: KeptOptions): KeptImport {
       drafts.write(hand);
     },
     save: saves.save,
+    saveFor: saves.saveFor,
   };
 }

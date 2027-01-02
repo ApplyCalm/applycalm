@@ -33,7 +33,7 @@ import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
 import { onceReady, revealing } from "./reveal.ts";
 import { facesIn } from "./cv-fonts.ts";
-import { serveCvWays } from "./cv-ways.ts";
+import { type ServedWays, serveCvWays } from "./cv-ways.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
@@ -145,6 +145,7 @@ let phones: PhonesAway | undefined;
 let limits: ServedLimits | undefined;
 let postings: ReturnType<typeof watchPostings> | undefined;
 let finds: ServedFinds | undefined;
+let imports: ServedWays | undefined;
 const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
@@ -350,11 +351,12 @@ const tellingIn = (
 /** Phone access, with the window that can close while it is on. */
 const phonesIn = (
   window: BrowserWindow,
-  of: Omit<AwayOptions, "addresses" | "files" | "icon" | "toFront" | "finds">,
+  of: Omit<AwayOptions, "addresses" | "files" | "icon" | "toFront" | "finds" | "imports">,
 ) =>
   servePhonesAway(window, {
     ...of,
     finds: () => finds,
+    imports: () => imports,
     addresses,
     files: here,
     icon: inBackground ? iconByFile(app.getPath("userData")) : undefined,
@@ -399,7 +401,7 @@ async function start(): Promise<void> {
   const heard = await runSetup(playbooks, settings);
   const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look, reviewed };
   serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
-  const imports = await serveCvWays(window, text, { ...setup, ...last, jobs: () => runs });
+  imports = await serveCvWays(window, text, { ...setup, ...last, jobs: () => runs }, () => phones);
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });
   serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);

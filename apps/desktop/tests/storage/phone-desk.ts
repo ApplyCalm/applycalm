@@ -46,10 +46,12 @@ interface Tabs {
 /** What the app's turns say of the line, with none under way until a test says so. */
 interface Turns {
   line: WaitingLine;
-  /** What is new in the searches for jobs. `looksChanged` tells of a change. */
+  /** What is new in the searches for jobs. `listChanged` tells of a change. */
   newJobs: NeedsYou["newJobs"];
   /** How often it was read. */
   newJobsRead: number;
+  /** How far the import of a CV is. */
+  cvImport: NeedsYou["cvImport"];
   readonly busy: Set<number>;
   /** The applications whose tab the person has since its last turn, and how they came to it. */
   readonly page: Map<number, PagesHand>;
@@ -78,6 +80,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
     line: nobody,
     newJobs: undefined,
     newJobsRead: 0,
+    cvImport: undefined,
     busy: new Set(),
     page: new Map(),
     removed: async () => undefined,
@@ -96,6 +99,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
       turns.newJobsRead += 1;
       return turns.newJobs;
     },
+    cvImport: () => turns.cvImport,
     removed: (phone: number) => turns.removed(phone),
   };
   const moment = () => {

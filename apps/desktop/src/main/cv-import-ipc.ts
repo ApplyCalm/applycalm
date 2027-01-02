@@ -27,7 +27,10 @@ import { draftsOf } from "./cv-drafts.ts";
 import { GivenDraftSchema } from "./cv-given-draft.ts";
 import { importFlow, type ImportFlowOptions } from "./cv-import-flow.ts";
 import { type KeptImport, keptImport } from "./cv-import-kept.ts";
-import { handle } from "./ipc.ts";
+import { handle, handlePhone } from "./ipc.ts";
+import { PHONE_IMPORT } from "./phone-calls.ts";
+import { phoneImport, PhoneImportInputs } from "./phone-import.ts";
+import type { ServedPhones } from "./phones-ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
 async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise<CvFileRow[]> {
@@ -52,20 +55,44 @@ export interface ServedImport extends Pick<KeptImport, "quit" | "loses" | "settl
   readonly tell: () => void;
   /** Names the CV built with the agent, which is served after the browser it reads. */
   readonly goesOnWith: (build: ServedBuild) => void;
+  /** What a phone hears of it with what waits. */
+  readonly cvImport: () => ReturnType<ReturnType<typeof phoneImport>["told"]>;
+  /** Ends what a phone the person allows no more began. */
+  readonly phonesChanged: () => void;
+}
+
+/** What a phone does with the import. */
+function servePhones(kept: KeptImport, { agentOf, failed }: ImportServices) {
+  const phones = phoneImport({ kept, agentOf: () => agentOf(undefined), failed });
+  handlePhone(PHONE_IMPORT.give, PhoneImportInputs.give, phones.give);
+  handlePhone(PHONE_IMPORT.look, Schema.Undefined, phones.look);
+  handlePhone(PHONE_IMPORT.read, PhoneImportInputs.read, phones.read);
+  handlePhone(PHONE_IMPORT.stop, PhoneImportInputs.press, phones.stop);
+  handlePhone(PHONE_IMPORT.drop, PhoneImportInputs.press, phones.drop);
+  handlePhone(PHONE_IMPORT.save, PhoneImportInputs.save, phones.save);
+  return phones;
+}
+
+interface ImportServices extends ImportFlowOptions, Pick<SettingsKeeper, "onSaved"> {
+  readonly failed: (error: unknown) => void;
+  /** Phone access, once it is served. */
+  readonly phonesNow: () => Pick<ServedPhones, "listChanged"> | undefined;
 }
 
 /** Serves the one CV import, which goes on while the person is on another page. */
 export async function serveCvImport(
   window: BrowserWindow,
   text: i18n,
-  options: ImportFlowOptions &
-    Pick<SettingsKeeper, "onSaved"> & { readonly failed: (error: unknown) => void },
+  options: ImportServices,
 ): Promise<ServedImport> {
-  const { workspace, failed } = options;
+  const { workspace, failed, phonesNow } = options;
   const drafts = draftsOf({ workspace, part: "import", schema: GivenDraftSchema, failed });
   let build: ServedBuild | undefined;
+  let changes = 0;
   const tell = () => {
+    changes += 1;
     if (!window.isDestroyed()) window.webContents.send(IMPORT_CHANNELS.changed);
+    phonesNow()?.listChanged();
   };
   const kept = keptImport({
     flow: importFlow({ ...options, givenSent: () => build?.sent() }),
@@ -80,8 +107,11 @@ export async function serveCvImport(
   const status = () => kept.status() ?? build?.status() ?? null;
   handle(window, IMPORT_CHANNELS.status, Schema.Undefined, status);
   serveSteps(window, text, kept);
+  const { told, phonesChanged } = servePhones(kept, options);
   return {
     kept,
+    cvImport: () => told(changes),
+    phonesChanged,
     tell,
     goesOnWith: (served) => {
       build = served;

@@ -380,10 +380,10 @@ function serveLists(
 export function serveFinds(
   window: BrowserWindow,
   services: FindServices,
-  phonesNow: () => Pick<ServedPhones, "looksChanged"> | undefined,
+  phonesNow: () => Pick<ServedPhones, "listChanged"> | undefined,
 ): ServedFinds {
   const { workspace, jobs, look: told, failed } = services;
-  const { tell, changes, ...both } = newsOf(window, () => phonesNow()?.looksChanged());
+  const { tell, changes, ...both } = newsOf(window, () => phonesNow()?.listChanged());
   const { changed, followedChanged } = both;
   const standIn = systemsStandIn(process.env, APPLYCALM_TEST_BUILD);
   const followed = followedJobs(workspace, standIn);

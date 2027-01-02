@@ -31,6 +31,8 @@ export interface Paired {
   readonly line?: NeedsYou["line"];
   readonly atWork?: NeedsYou["atWork"];
   readonly newJobs?: NeedsYou["newJobs"];
+  /** The import of a CV that is open there. */
+  readonly cvImport?: NeedsYou["cvImport"];
   /** Whether that list is from before the connection was lost. */
   readonly old: boolean;
 }
@@ -67,7 +69,7 @@ export function pairedAfter(
   change: PairedChange,
   { kept, host, there, tooOld, phone, listed }: Known,
 ): Paired {
-  const { waiting, line, atWork, newJobs } = change.said ?? before ?? {};
+  const { waiting, line, atWork, newJobs, cvImport } = change.said ?? before ?? {};
   return {
     state: "paired",
     connection: change.connection ?? before?.connection ?? "calling",
@@ -81,6 +83,7 @@ export function pairedAfter(
     ...(line === undefined ? {} : { line }),
     ...(atWork === undefined ? {} : { atWork }),
     ...(newJobs === undefined ? {} : { newJobs }),
+    ...(cvImport === undefined ? {} : { cvImport }),
     old: before?.waiting !== undefined && !listed,
   };
 }

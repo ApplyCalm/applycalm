@@ -10,9 +10,11 @@ const Input = Schema.Struct({
   bytes: Schema.Uint8Array.check(
     Schema.makeFilter((bytes) => bytes.byteLength <= PICTURE_BYTES_MAX),
   ),
+  /** The text may be as long as it is, as that of a CV for an import. */
+  whole: Schema.Boolean,
 });
 
-async function extract({ kind, bytes }: typeof Input.Type) {
+async function extract({ kind, bytes, whole }: typeof Input.Type) {
   if (kind === "docx") {
     const size = await docxSize(bytes, PICTURE_BYTES_MAX);
     if (size !== "fits") return { reason: size };
@@ -20,7 +22,7 @@ async function extract({ kind, bytes }: typeof Input.Type) {
   const read = await readDocument(kind, bytes);
   if (read.text === undefined)
     return { reason: read.state === "pictures" ? "noText" : "unreadable" };
-  if (read.text.length > DOCUMENT_TEXT_MAX) return { reason: "longText" };
+  if (!whole && read.text.length > DOCUMENT_TEXT_MAX) return { reason: "longText" };
   return { text: read.text };
 }
 

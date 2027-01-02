@@ -18,7 +18,7 @@ import { TOOL_CHANNELS } from "../shared/tool-calls.ts";
 import { TWO_MODEL_CHANNELS } from "../shared/two-models.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
-import { PHONE_CVS, PHONE_PROFILE, RENAME_PHONE, START_LINK } from "./phone-calls.ts";
+import { PHONE_CVS, PHONE_IMPORT, PHONE_PROFILE, RENAME_PHONE, START_LINK } from "./phone-calls.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -170,6 +170,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   PHONE_CVS.send,
   PHONE_CVS.give,
   PHONE_CVS.remove,
+  PHONE_IMPORT.save,
   PHONE_PROFILE.contact,
   PHONE_PROFILE.preferences,
   PHONE_PROFILE.job,
