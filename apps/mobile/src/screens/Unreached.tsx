@@ -62,9 +62,12 @@ export function AwayButtons({ off = false, onAgain }: AwayButtonsProps) {
   );
 }
 
-/** First what helps a person who has Tailscale, and then how another one gets it once they are home. */
-function AwayOverTailscale() {
+/** First what helps a person who has Tailscale, and then how another one gets it once they are home.
+ * Nothing where the words on what to check don't name it. */
+export function AwayOverTailscale() {
   const { t } = useTranslation();
+  const { steps } = useAwayWords();
+  if (!steps.includes("help")) return null;
   return (
     <View style={{ paddingTop: SPACE.m }}>
       <Card title={t("help.away")}>
@@ -84,11 +87,11 @@ function AwayOverTailscale() {
 
 export function Away() {
   const { t } = useTranslation();
-  const { help, steps } = useAwayWords();
+  const { help } = useAwayWords();
   return (
     <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help} long>
       <AwayButtons />
-      {steps.includes("help") ? <AwayOverTailscale /> : null}
+      <AwayOverTailscale />
     </Notice>
   );
 }
