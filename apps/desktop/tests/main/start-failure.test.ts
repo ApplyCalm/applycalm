@@ -9,7 +9,6 @@ import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
 import { NoSandbox } from "../../src/main/sandbox.ts";
 import {
   emptyStartWords,
-  notMovedWords,
   startFailureWords,
   stoppedBefore,
   workspaceTroubleWords,
@@ -100,6 +99,10 @@ void test("the box says whether the saved work is damaged or from a newer versio
     ways: ["restore", "empty", "quit"],
     quitFirst: false,
   });
+  // A file that is whole keeps the two ways it had, as this build alone can't use what is in it.
+  const misread = workspaceTroubleWords("misread", text, log);
+  assert.deepEqual([misread.ways, misread.quitFirst], [["restore", "quit"], false]);
+  assert.ok(misread.detail.startsWith(text.t("errors.startMisreadDetail")));
   assert.deepEqual(newer, {
     message: text.t("errors.startNewer"),
     detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
@@ -109,7 +112,8 @@ void test("the box says whether the saved work is damaged or from a newer versio
   });
   assert.match(newer.detail, /Releases/);
   // With no copy to restore, the person still reads where to turn.
-  assert.match(damaged.detail, /GitHub/);
+  for (const { detail } of [damaged, misread])
+    assert.match(detail, /GitHub\. Don’t post its files/);
 });
 
 void test("the question before an empty start says what goes out of sight and where it is kept", async () => {
@@ -119,10 +123,10 @@ void test("the question before an empty start says what goes out of sight and wh
     const { message, detail } = emptyStartWords(text, aside);
     assert.equal(message, text.t("errors.startEmptyAsk"));
     assert.deepEqual(detail.split("\n"), [
-      text.t("errors.startEmptyHides"),
-      "",
       text.t("errors.startEmptyKeeps"),
       aside,
+      "",
+      text.t("errors.startEmptyHides"),
       "",
       text.t("errors.startEmptyLater"),
     ]);
@@ -132,14 +136,6 @@ void test("the question before an empty start says what goes out of sight and wh
   const { detail } = emptyStartWords(await startMainI18n("en"), aside);
   for (const lost of ["applications", "profile", "CVs", "answers"])
     assert.ok(detail.includes(lost), lost);
-});
-
-void test("a workspace that could not be moved is said to be where it was", async () => {
-  const text = await startMainI18n("en");
-  assert.deepEqual(notMovedWords(text, { written: true, file: LOG }), {
-    message: text.t("errors.startNotMoved"),
-    detail: `${text.t("errors.startNotMovedDetail")}\n\n${text.t("errors.logged")}\n${LOG}`,
-  });
 });
 
 void test("a start that stopped for its folder or its package never looks at the workspace", () => {

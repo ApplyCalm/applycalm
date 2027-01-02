@@ -1,20 +1,22 @@
-// The notice about a damaged workspace that ApplyCalm keeps beside the one in use (ARCHITECTURE §9).
+// The damaged workspace that ApplyCalm keeps beside the one in use, for the notice about it and its row
+// in Your data (ARCHITECTURE §9).
 import { useEffect, useState } from "react";
+import type { KeptWorkspace } from "../../shared/backup.ts";
 import type { FrameData } from "./frame-data.ts";
 
-/** The damaged workspace's folder, which only a start moves, so it is read once. */
+/** Only a start moves a workspace aside, so it is read once. */
 export function useKeptWorkspace(): FrameData["keptWorkspace"] {
-  const [folder, setFolder] = useState<string | undefined>(undefined);
+  const [kept, setKept] = useState<KeptWorkspace | undefined>(undefined);
   useEffect(() => {
-    void window.applycalm.getKeptWorkspace().then(setFolder);
+    void window.applycalm.getKeptWorkspace().then(setKept, window.reportError);
   }, []);
-  if (folder === undefined) return undefined;
+  if (kept === undefined) return undefined;
   return {
-    folder,
+    ...kept,
     show: () => void window.applycalm.showKeptWorkspace(),
     // Where this could not be kept, the next start shows the notice again.
     dismiss: () => {
-      setFolder(undefined);
+      setKept({ ...kept, seen: true });
       void window.applycalm.putKeptWorkspaceAway();
     },
   };

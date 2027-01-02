@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,11 +20,18 @@ import {
   keptDamaged,
   moveDamagedAside,
   putDamagedAway,
+  RECORD,
 } from "../../src/main/empty-start.ts";
-import { workspaceFolder, workspaceTrouble } from "../../src/main/workspace-restore.ts";
+import { heldJournal } from "../../src/main/held-journal.ts";
+import { settleLastQuit } from "../../src/main/last-quit.ts";
+import {
+  stageBackup,
+  workspaceFolder,
+  workspaceTrouble,
+} from "../../src/main/workspace-restore.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
-import { links, posting, TIME } from "./restore-setup.ts";
+import { exported, links, posting, TIME } from "./restore-setup.ts";
 
 const root = testFolder("empty-start");
 const DAMAGED = "damaged ".repeat(1024);
@@ -46,6 +55,7 @@ const BESIDE: Readonly<Record<string, string>> = {
   "codex-accounts/one/auth.json": "a sign-in",
   "Partitions/applycalm-browser/Cookies": "a sign-in",
 };
+const allFiles = Object.keys(IN_WORKSPACE).length + Object.keys(BESIDE).length;
 
 function write(folder: string, files: Readonly<Record<string, string>>): void {
   for (const [name, text] of Object.entries(files)) {
@@ -79,13 +89,14 @@ void test("a damaged workspace moves aside whole, and an empty one opens in its 
   assert.equal(await workspaceTrouble(data), "damaged");
   const aside = damagedAside(data, TIME);
   assert.equal(aside, join(data, `workspace-damaged-${TIME}`));
-  await moveDamagedAside(data, aside);
+  await moveDamagedAside(data, aside, assert.ifError);
   assert.deepEqual(filesIn(aside), IN_WORKSPACE);
   assert.deepEqual(
     readdirSync(data).toSorted(),
     [
       "Partitions",
       "codex-accounts",
+      RECORD,
       "outside-agents.json",
       "phone-access.key",
       "settings.json",
@@ -104,39 +115,45 @@ void test("a damaged workspace moves aside whole, and an empty one opens in its 
     assert.equal(readFileSync(join(data, name), "utf8"), text);
 });
 
-void test("a workspace the computer keeps the app from reading is not called damaged", async () => {
-  const data = damaged();
-  const database = join(data, "workspace", DATABASE_FILE);
-  chmodSync(database, 0o000);
-  assert.equal(await workspaceTrouble(data), undefined);
-  chmodSync(database, 0o600);
-  // A data folder that takes no copy to look at is no fault of the workspace either.
-  chmodSync(data, 0o500);
-  assert.equal(await workspaceTrouble(data), undefined);
-  chmodSync(data, 0o700);
-  assert.equal(await workspaceTrouble(data), "damaged");
-});
+// Windows takes no reading away by a file's mode.
+if (process.platform !== "win32")
+  void test("a workspace the computer keeps the app from reading is not called damaged", async () => {
+    const data = damaged();
+    const database = join(data, "workspace", DATABASE_FILE);
+    try {
+      chmodSync(database, 0o000);
+      assert.equal(await workspaceTrouble(data), undefined);
+      chmodSync(database, 0o600);
+      // A data folder that takes no copy to look at is no fault of the workspace either.
+      chmodSync(data, 0o500);
+      assert.equal(await workspaceTrouble(data), undefined);
+    } finally {
+      chmodSync(data, 0o700);
+      chmodSync(database, 0o600);
+    }
+    assert.equal(await workspaceTrouble(data), "damaged");
+  });
 
 void test("a move that fails leaves the workspace in its place, whole, and can be tried again", async () => {
   const data = damaged();
   const before = filesIn(data);
   const aside = damagedAside(data, TIME);
   write(aside, { "someone-elses": "a file" });
-  await assert.rejects(moveDamagedAside(data, aside));
+  await assert.rejects(moveDamagedAside(data, aside, assert.ifError));
   rmSync(aside, { recursive: true });
   assert.deepEqual(filesIn(data), before);
   assert.equal(await keptDamaged(data), undefined);
-  await moveDamagedAside(data, aside);
+  await moveDamagedAside(data, aside, assert.ifError);
   assert.deepEqual(filesIn(aside), IN_WORKSPACE);
 });
 
 void test("a name that is taken is never used again", async () => {
   const data = damaged();
-  await moveDamagedAside(data, damagedAside(data, TIME));
+  await moveDamagedAside(data, damagedAside(data, TIME), assert.ifError);
   write(join(data, "workspace"), { [DATABASE_FILE]: DAMAGED });
   const second = damagedAside(data, TIME);
   assert.equal(second, join(data, `workspace-damaged-${TIME}-2`));
-  await moveDamagedAside(data, second);
+  await moveDamagedAside(data, second, assert.ifError);
   assert.deepEqual(filesIn(join(data, `workspace-damaged-${TIME}`)), IN_WORKSPACE);
   assert.deepEqual(filesIn(second), { [DATABASE_FILE]: DAMAGED });
 });
@@ -146,30 +163,73 @@ void test("the database the failed start had open is closed before it moves, wit
   const workspace = openWorkspace(join(data, "workspace"));
   await workspace(addApplication(posting("first")));
   const aside = damagedAside(data, TIME);
-  await moveDamagedAside(data, aside);
+  await moveDamagedAside(data, aside, assert.ifError);
   // Work the start left under way can't write to the workspace any more, and makes no new one.
   await assert.rejects(workspace(listApplications));
-  assert.deepEqual(readdirSync(data), [`workspace-damaged-${TIME}`]);
+  assert.deepEqual(readdirSync(data).toSorted(), [RECORD, `workspace-damaged-${TIME}`]);
   assert.deepEqual(await links(openWorkspace(aside)), ["https://jobs.example.com/first"]);
 });
 
-void test("the app names the workspace kept last until the person puts it away or deletes it", async () => {
+void test("the app names the workspace kept last until the person deletes it, and keeps that they read it", async () => {
   const data = damaged();
   assert.equal(await keptDamaged(data), undefined);
   // Nothing is kept, so there is nothing to put away.
   await putDamagedAway(data);
-  assert.ok(!readdirSync(data).some((name) => name.startsWith("workspace-")));
-  const first = damagedAside(data, TIME);
-  await moveDamagedAside(data, first);
-  assert.equal(await keptDamaged(data), first);
+  assert.equal(Object.keys(filesIn(data)).length, allFiles);
+  const first = damagedAside(data, "20270102-090000");
+  await moveDamagedAside(data, first, assert.ifError);
+  assert.deepEqual(await keptDamaged(data), { folder: first, seen: false });
   await putDamagedAway(data);
-  assert.equal(await keptDamaged(data), undefined);
+  assert.deepEqual(await keptDamaged(data), { folder: first, seen: true });
   assert.deepEqual(filesIn(first), IN_WORKSPACE);
-  // One kept later is new to the person.
+  // One kept later is new to the person, though the clock was set back a year meanwhile.
   write(join(data, "workspace"), IN_WORKSPACE);
-  const second = damagedAside(data, "20270102-090000");
-  await moveDamagedAside(data, second);
-  assert.equal(await keptDamaged(data), second);
+  const second = damagedAside(data, "20260102-090000");
+  await moveDamagedAside(data, second, assert.ifError);
+  assert.deepEqual(await keptDamaged(data), { folder: second, seen: false });
   rmSync(second, { recursive: true });
+  // The older one was put away, so it does not come back in its place.
   assert.equal(await keptDamaged(data), undefined);
+});
+
+void test("the record of the kept workspace is replaced, never written through a link", async () => {
+  const data = damaged();
+  const other = join(data, "settings.json");
+  for (const name of [RECORD, `${RECORD}.next`]) symlinkSync(other, join(data, name));
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  assert.equal(readFileSync(other, "utf8"), BESIDE["settings.json"]);
+  assert.equal(lstatSync(join(data, RECORD)).isFile(), true);
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+});
+
+void test("with a record nobody can read, the app still tells of the workspace it keeps", async () => {
+  const data = damaged();
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  for (const text of ["", "{}", JSON.stringify({ folder: "../elsewhere", seen: true })]) {
+    writeFileSync(join(data, RECORD), text);
+    assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false }, text);
+  }
+});
+
+void test("a restore that worked puts the notice away, and one that did not leaves it", async () => {
+  const { data, folder, copy } = await exported();
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  const settles = async () => {
+    const workspace = openWorkspace(await workspaceFolder(data));
+    const journal = heldJournal(folder);
+    await settleLastQuit({ workspace, folder, journal, failed: assert.ifError });
+  };
+  await settles();
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  // The start ended before it got through the restored one, so the next goes back to the empty one.
+  await settles();
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+  await stageBackup(data, copy, TIME);
+  await settles();
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: true });
 });

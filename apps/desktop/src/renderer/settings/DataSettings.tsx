@@ -2,6 +2,7 @@ import { use, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { ReportContext } from "../report/report-context.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
@@ -73,6 +74,26 @@ function ReportRow() {
   );
 }
 
+/** Where a damaged workspace is kept, also once the person put the notice about it away. */
+function KeptWorkspaceRow() {
+  const { t } = useTranslation();
+  const { keptWorkspace } = useFrameData();
+  if (keptWorkspace === undefined) return null;
+  return (
+    <SettingsRow
+      heading="h3"
+      part="kept-workspace-row"
+      title={t("settings.data.keptTitle")}
+      description={t("settings.data.keptDescription")}
+      control={
+        <Button size="small" onClick={keptWorkspace.show}>
+          {t("keptWorkspace.show")}
+        </Button>
+      }
+    />
+  );
+}
+
 interface CopySaid {
   readonly setTrouble: (trouble: Trouble | undefined) => void;
   readonly setCopied: (copied: boolean) => void;
@@ -137,6 +158,7 @@ export function DataSettings({ actions, state }: DataSettingsProps) {
         }
       />
       <RestoreRow actions={actions} />
+      <KeptWorkspaceRow />
       <SettingsRow
         heading="h3"
         title={t("settings.data.diagnosticsTitle")}

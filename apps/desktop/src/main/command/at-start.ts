@@ -2,11 +2,12 @@
 // come from the moment the start holds the app's lock, and is taken once the start worked.
 import type { GoesOn } from "@applycalm/core/resume";
 import type { Resumed } from "../job-resume.ts";
-import { refuseNewer, workspaceFolder } from "../workspace-restore.ts";
+import { refuseLost, refuseNewer, workspaceFolder } from "../workspace-restore.ts";
 import { handovers } from "./handover.ts";
 
 /**
- * The workspace's folder in `data`, as `workspaceFolder` gives it, unless a newer build wrote it. A
+ * The workspace's folder in `data`, as `workspaceFolder` gives it, unless a newer build wrote it or its
+ * database is gone. A
  * start that puts another workspace in place drops the messages, as the number each names may be
  * another job there.
  */
@@ -16,6 +17,7 @@ export async function folderAtStart(
   messages: Pick<typeof handovers, "keepNone"> = handovers,
 ): Promise<string> {
   const folder = await workspaceFolder(data, undone, messages.keepNone);
+  refuseLost(folder);
   refuseNewer(folder);
   return folder;
 }

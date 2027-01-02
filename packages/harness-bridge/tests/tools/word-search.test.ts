@@ -23,10 +23,11 @@ void test("a query of spaces alone gives every item", () => {
 });
 
 void test("a computer set to Turkish finds the same as any other", () => {
-  const { stdout, stderr } = spawnSync(
+  const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [join(import.meta.dirname, "turkish-search.ts")],
     { encoding: "utf8", env: { ...process.env, LC_ALL: "tr_TR.UTF-8" } },
   );
-  equal(stdout, "API – تصميم\n", stderr);
+  equal(status, 0, stderr);
+  equal(stdout, "API – تصميم\n");
 });

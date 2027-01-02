@@ -371,6 +371,6 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
       return { kind: "exported", folder: await exportMarked(services, destination) };
     }),
   );
-  serveBackup(window, services.data, exporting);
+  serveBackup(window, services, exporting);
   return quit;
 }

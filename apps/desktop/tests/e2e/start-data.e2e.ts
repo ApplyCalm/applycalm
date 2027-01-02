@@ -207,12 +207,44 @@ for (const language of ["en", "ar"] as const)
       assert.deepEqual(readFileSync(join(userData, aside, DATABASE_FILE)), damaged);
       assert.deepEqual(namesIn(join(userData, aside)), before);
       assert.deepEqual(await links(folder), []);
+      // A start that fails for another reason before its notice still leaves the place in the log.
+      const logged = readFileSync(join(userData, "expected.log"), "utf8");
+      assert.ok(logged.includes(`The damaged workspace is kept in ${join(userData, aside)}`));
       await readsWhereItIs(userData, language, join(userData, aside));
       assert.deepEqual(damagedIn(userData), [aside]);
     },
   );
 
-/** The notice stays over a restart, shows the folder, and goes for good once the person hides it. */
+/** Opens Your data by the notice's own button, where the notice stays, without that button. */
+async function readsInYourData(page: Page, language: "en" | "ar", kept: string): Promise<void> {
+  const say = messagesOf(language);
+  const notice = page.locator("[data-part=kept-workspace]");
+  const openData = { name: say("errors.openData") };
+  await notice.getByRole("link", openData).click();
+  const settings = page.getByRole("dialog", { name: say("frame.settings"), exact: true });
+  const there = settings.locator("[data-part=kept-workspace]");
+  await shown(there.getByText(say("keptWorkspace.title")));
+  assert.equal(await there.locator("[dir=ltr] > span").textContent(), kept);
+  assert.equal(await there.getByRole("link", openData).count(), 0);
+  await shown(settings.getByRole("button", { name: say("settings.data.restore") }));
+  await bothLooks(page, `${language}-data`);
+  await there.getByRole("button", { name: say("errors.dismiss") }).click();
+  await shownWhen(page, () => document.querySelector("[data-part=kept-workspace]") === null);
+  // The folder is still found there, now and at each later start.
+  await shown(settings.locator("[data-part=kept-workspace-row]"));
+  await bothLooks(page, `${language}-row`);
+}
+
+/** Pictures of the page in both looks, with a made-up place in the notice while it shows. */
+async function bothLooks(page: Page, name: string): Promise<void> {
+  for (const appearance of ["light", "dark"] as const) {
+    await appearIn(page, appearance);
+    await shown(page.locator("[data-part=sidebar]"));
+    await pictured(page, `${name}-${appearance}.png`);
+  }
+}
+
+/** The notice stays over a restart until the person hides it, and Your data shows the folder on. */
 async function readsWhereItIs(userData: string, language: "en" | "ar", kept: string) {
   const say = messagesOf(language);
   const app = await startApp(userData, { language, appearance: "light" });
@@ -221,25 +253,26 @@ async function readsWhereItIs(userData: string, language: "en" | "ar", kept: str
     const notice = page.locator("[data-part=kept-workspace]");
     await shown(notice.getByText(say("keptWorkspace.title")), { timeout: STEP_MS });
     assert.equal(await notice.locator("[dir=ltr] > span").textContent(), kept);
-    for (const appearance of ["light", "dark"] as const) {
-      await appearIn(page, appearance);
-      await shown(notice);
-      await pictured(page, `${language}-${appearance}.png`);
-    }
+    await bothLooks(page, language);
     await notice.getByRole("button", { name: say("keptWorkspace.show") }).click();
     assert.equal(await until("folder shown", () => heldIn(userData, "shown-files")), `${kept}\n`);
-    await notice.getByRole("link", { name: say("errors.openData") }).click();
-    await shown(page.getByRole("button", { name: say("settings.data.restore") }));
-    await page.getByRole("button", { name: say("settings.close") }).click();
-    await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-    await shownWhen(page, () => document.querySelector("[data-part=kept-workspace]") === null);
-    await until("notice put away", () => heldIn(userData, "workspace-damaged-seen"));
+    await readsInYourData(page, language, kept);
   } finally {
     await app.close();
   }
   const again = await startApp(userData, { language, appearance: "light" });
   try {
-    assert.equal(await again.page.evaluate(() => window.applycalm.getKeptWorkspace()), undefined);
+    const { page } = again;
+    await page.evaluate(() => {
+      location.hash = "settings/data";
+    });
+    const row = page.locator("[data-part=kept-workspace-row]");
+    await shown(row.getByText(say("settings.data.keptDescription")), { timeout: STEP_MS });
+    assert.equal(await page.locator("[data-part=kept-workspace]").count(), 0);
+    await row.getByRole("button", { name: say("keptWorkspace.show") }).click();
+    await until("folder shown again", () =>
+      heldIn(userData, "shown-files") === `${kept}\n${kept}\n` ? true : undefined,
+    );
   } finally {
     await again.close();
   }

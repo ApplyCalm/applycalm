@@ -44,7 +44,7 @@ The folder holds:
 - the phones and computers you allowed to connect, by the name each gave, its public key and when it last connected, and the key that they know this computer by
 - once you open [another computer's applications](#when-another-computer-of-yours-connects) here, the key this computer has for that one, the other computer's key, name and addresses, and the keys by which the two find each other at ApplyCalm's server if you turned on **Away from home** there
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
-- the whole damaged workspace, if ApplyCalm could not read it and you started with an empty one, in a folder whose name starts with `workspace-damaged`. Your settings and the sign-ins of the built-in browser stay in use
+- the whole damaged workspace, if ApplyCalm could not read it and you started with an empty one, in a folder whose name starts with `workspace-damaged`. `kept-workspace.json` holds the name of that folder. Your settings and the sign-ins of the built-in browser stay in use
 - a log of errors, which can hold some of your data
 
 Settings can also show the email and plan of your ChatGPT account. ApplyCalm asks Codex for them only after you press “Show email and plan” on that account's page, and asks you again after you sign out or sign in there. Hiding them, or signing out or in, counts for every account in ApplyCalm that uses the same sign-in. It holds them in memory while the app is open and writes them to no file.

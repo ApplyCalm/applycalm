@@ -6,13 +6,14 @@ import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { endSideQuestions } from "@applycalm/core/side-chat";
 import { recoverApprovals } from "./cv-recover.ts";
+import { putDamagedAway } from "./empty-start.ts";
 import { clearDownloading, downloadingIn, keepWhole } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
 import type { HeldJournal } from "./held-journal.ts";
 import { markDrafts } from "./job-stash.ts";
 import { watchSettling } from "./settle-watch.ts";
 import type { Telling } from "./telling.ts";
-import { keepRestored } from "./workspace-restore.ts";
+import { isRestoreTried, keepRestored } from "./workspace-restore.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Settings } from "../shared/settings.ts";
 
@@ -67,8 +68,11 @@ export async function settleLastQuit({
   // It may have closed too between a CV's removal and its own file's.
   await workspace(sweepOriginals(folder)).catch(failed);
   const going = await workspace(goesOn);
-  // A workspace just restored works, as every step above ran on it.
-  keepRestored(dirname(folder));
+  // A workspace just restored works, as every step above ran on it. Work is back, so the person has
+  // no more to hear of one they left for an empty one, which Your data still shows.
+  const data = dirname(folder);
+  if (isRestoreTried(data)) await putDamagedAway(data).catch(failed);
+  keepRestored(data);
   return going;
 }
 

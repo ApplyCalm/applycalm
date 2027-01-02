@@ -17,8 +17,10 @@ const closers = new Map<string, () => Promise<void>>();
  * fails from here on.
  */
 export async function closeWorkspace(folder: string): Promise<void> {
-  await closers.get(folder)?.();
+  const close = closers.get(folder);
+  // Out first, so one that fails is not tried again for ever.
   closers.delete(folder);
+  await close?.();
 }
 
 /**

@@ -2,14 +2,20 @@ import { Button, FilePath, Icon } from "@applycalm/ui";
 import { FolderArchive } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SettingsLink } from "../workspace/RunFixes.tsx";
-import type { KeptWorkspace } from "./frame-data.ts";
+import type { ShownKeptWorkspace } from "./frame-data.ts";
+
+interface KeptNoticeProps extends ShownKeptWorkspace {
+  /** It stands on the page of Settings that its button opens. */
+  readonly onData?: boolean;
+}
 
 /**
  * Says where the damaged workspace is that an empty one took the place of, from the start after it
  * until the person puts the notice away (ARCHITECTURE §9).
  */
-export function KeptWorkspaceNotice({ folder, show, dismiss }: KeptWorkspace) {
+export function KeptWorkspaceNotice({ folder, seen, show, dismiss, onData }: KeptNoticeProps) {
   const { t } = useTranslation();
+  if (seen) return null;
   return (
     <div
       role="status"
@@ -30,7 +36,7 @@ export function KeptWorkspaceNotice({ folder, show, dismiss }: KeptWorkspace) {
       </div>
       <div className="ms-auto flex flex-wrap justify-end gap-2">
         <Button onClick={show}>{t("keptWorkspace.show")}</Button>
-        <SettingsLink size="usual" page="/data" words={t("errors.openData")} />
+        {onData ? null : <SettingsLink size="usual" page="/data" words={t("errors.openData")} />}
         <Button onClick={dismiss}>{t("errors.dismiss")}</Button>
       </div>
     </div>

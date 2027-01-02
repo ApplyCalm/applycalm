@@ -1,9 +1,10 @@
 // What a failed start finds wrong with its workspace, on real folders and SQLite (ARCHITECTURE §9).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DATABASE_FILE } from "@applycalm/core/storage";
+import { folderAtStart } from "../../src/main/command/at-start.ts";
 import {
   BackupRefused,
   refuseNewer,
@@ -59,6 +60,43 @@ void test("a migration this build does not know is refused wherever its number s
     inDatabase(folder, change);
     assert.throws(() => refuseNewer(folder), { reason: "otherVersion" }, change);
   }
+});
+
+void test("a file SQLite reads is not called damaged, whatever this build can't use in it", async () => {
+  for (const change of [
+    // A row of another kind than this build writes, and a migration that fails on good rows.
+    "UPDATE applications SET source_url = x'00ff'",
+    "DELETE FROM effect_sql_migrations WHERE migration_id = (SELECT MAX(migration_id) FROM effect_sql_migrations)",
+    "DROP TABLE agent_runs",
+  ]) {
+    const { data, folder } = await closed();
+    inDatabase(folder, change);
+    assert.equal(await workspaceTrouble(data), "misread", change);
+  }
+});
+
+void test("a start refused for a newer build stays refused for it, whatever a second look finds", async () => {
+  const { data, folder } = await closed();
+  writeFileSync(join(folder, DATABASE_FILE), Buffer.alloc(8192, "damaged "));
+  assert.equal(await workspaceTrouble(data, new BackupRefused("otherVersion")), "newer");
+  assert.equal(await workspaceTrouble(data, new BackupRefused("damaged")), "damaged");
+});
+
+void test("a workspace whose database is gone is refused, and no new one is made among its files", async () => {
+  const { data, folder } = await closed();
+  rmSync(join(folder, DATABASE_FILE));
+  for (const end of ["-wal", "-shm"]) rmSync(join(folder, DATABASE_FILE + end), { force: true });
+  const before = readdirSync(folder, { recursive: true });
+  const refused = { reason: "damaged" };
+  const start = () => folderAtStart(data, assert.fail, { keepNone: assert.fail });
+  await assert.rejects(start, refused);
+  assert.equal(await workspaceTrouble(data), "damaged");
+  // An empty file in its place is no database either.
+  writeFileSync(join(folder, DATABASE_FILE), "");
+  await assert.rejects(start, refused);
+  assert.equal(await workspaceTrouble(data), "damaged");
+  rmSync(join(folder, DATABASE_FILE));
+  assert.deepEqual(readdirSync(folder, { recursive: true }), before);
 });
 
 void test("a workspace that is whole, new or missing is not why a start failed", async () => {

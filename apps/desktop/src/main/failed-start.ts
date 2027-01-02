@@ -8,6 +8,7 @@ import { firstSupportedLanguage, type Language } from "../shared/settings.ts";
 import { damagedAside, moveDamagedAside } from "./empty-start.ts";
 import { described, type errorLog } from "./error-log.ts";
 import { startMainI18n } from "./main-i18n.ts";
+import { startAgain } from "./start-again.ts";
 import {
   emptyStartWords,
   notMovedWords,
@@ -113,14 +114,17 @@ async function emptied(data: string, text: i18n, { errors }: FailedStart): Promi
   const { message, detail } = emptyStartWords(text, aside);
   // It is a big step, so Return goes back.
   if ((await ask(message, detail, [text.t("errors.startEmpty"), back], 1)) !== 0) return false;
+  const logs = (error: unknown) => errors.write(error, "start", new Date());
   try {
-    await moveDamagedAside(data, aside);
-    return true;
+    await moveDamagedAside(data, aside, logs);
   } catch (error) {
-    const notMoved = notMovedWords(text, errors.write(error, "start", new Date()));
+    const notMoved = notMovedWords(text, logs(error));
     await ask(notMoved.message, notMoved.detail, [back]);
     return false;
   }
+  // The next start can fail for another reason, before its notice says where the workspace is.
+  logs(`The damaged workspace is kept in ${aside}`);
+  return true;
 }
 
 /** Asks what to do about the workspace until the person restores a copy, starts empty or quits. */
@@ -142,7 +146,8 @@ async function offerWays(
   const data = app.getPath("userData");
   try {
     const goesOn = way === "empty" ? emptied(data, text, start) : restoredCopy(data, text);
-    if (await goesOn) return app.relaunch();
+    // No page has had the link of a job this start came with.
+    if (await goesOn) return startAgain(app, "keepsLink");
   } catch (error) {
     await tellRefused(error, text, start);
   }
@@ -171,7 +176,8 @@ export async function failedToStart(cause: unknown, start: FailedStart): Promise
   const language = start.language ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
   const text = await startMainI18n(language);
   // The start after this one goes back from a restored workspace by itself.
-  const trouble = restored || stoppedBefore(cause) ? undefined : await workspaceTrouble(data);
+  const trouble =
+    restored || stoppedBefore(cause) ? undefined : await workspaceTrouble(data, cause);
   if (trouble !== undefined)
     return offerWays(workspaceTroubleWords(trouble, text, log), text, start);
   if (start.hidden) return;
