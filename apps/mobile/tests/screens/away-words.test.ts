@@ -71,10 +71,10 @@ for (const [language, choice] of [
     assert.ok(computer?.words.includes(desktopGuide(language).open) === true, computer?.words);
   });
 
-  void test(`in ${language}, a person gets Tailscale before they are told to sign in to it`, () => {
-    const phone = tailscaleSteps(t).find(({ step }) => step === "phone");
-    assert.equal(phone?.words, t("help.tailscale.phone"));
-    assert.equal(phone.afterButton, t("help.tailscale.signIn"));
+  void test(`in ${language}, the last step names a place that each page with the steps has, and its word`, () => {
+    const words = tailscaleSteps(t).find(({ step }) => step === "try")?.words ?? "";
+    for (const named of [t("settings.title"), t("settings.open")])
+      assert.ok(words.includes(named), `${named}: ${words}`);
   });
 
   void test(`in ${language}, the computer names the button that forgets it as this app has it`, () => {
