@@ -74,6 +74,7 @@ export type HostRun =
   | "more"
   | "more-turns"
   | "send-keys"
+  | "menu-keys"
   | "settles"
   | "find"
   | "point"
@@ -224,6 +225,10 @@ export const moreTurnsInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's forms the person sends with a key, on `address`, and gives how each ended. */
 export const sendKeysInHost = (folder: string, address: string) =>
   runHost(folder, address, "send-keys");
+
+/** Runs tab-host.ts's keys of the menu in the page at `address`, and gives what each let its form do. */
+export const menuKeysInHost = (folder: string, address: string) =>
+  runHost(folder, address, "menu-keys");
 
 /** Runs tab-host.ts's reads of a page that takes no press for a moment, on `address`. */
 export const settlesInHost = (folder: string, address: string) =>

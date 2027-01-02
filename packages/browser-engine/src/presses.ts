@@ -1,7 +1,7 @@
 // When the person last pressed in each tab's page, and whether an act of the agent's runs, so a
 // form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner chose
 // on 2026-12-03. A change here is the owner's to read line by line (rule 28).
-import type { WebContents, WebFrameMain } from "electron";
+import type { Input, WebContents, WebFrameMain } from "electron";
 import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
 import { domainsOf, groupOf, holding, noteFrames } from "./reach.ts";
@@ -62,6 +62,12 @@ export interface Seen {
   readonly type: string;
   readonly key?: string;
 }
+
+/**
+ * Whether a key is a shortcut of the app's menu that changes nothing in the page, such as the
+ * zoom's. The page hears it, but the person asked the app for something with it.
+ */
+export type MenuOnly = (key: Input) => boolean;
 
 /** The keys that do nothing alone. */
 export const MODIFIERS: ReadonlySet<string> = new Set([
@@ -231,9 +237,13 @@ export function personTakes(page: WebContents, by: object, press?: object): void
  * Notes, from now on, the time `now` gives for each press of the person's in `page`. A press while
  * an act runs on a page that may reach it is not noted, as that one may send its form. Nor is the
  * press that takes the tab from the agent, which the watch of who drives it may hear first, nor
- * any while the person points at a field.
+ * any while the person points at a field, nor a key that is the menu's alone.
  */
-export function watchPresses(page: WebContents, now: () => number): void {
+export function watchPresses(
+  page: WebContents,
+  now: () => number,
+  menuOnly: MenuOnly = () => false,
+): void {
   const input = (event: Heard, seen: Seen) => {
     const remote = comes(page, seen.type);
     if (!pressesIn(event, seen) || isPointedAt(page)) return;
@@ -247,7 +257,11 @@ export function watchPresses(page: WebContents, now: () => number): void {
     personActs(page);
   };
   page.on("before-mouse-event", input);
-  page.on("before-input-event", input);
+  page.on("before-input-event", (event, key) => {
+    // One the phone sent is on its way no more, as Electron told of it.
+    if (menuOnly(key)) comes(page, key.type);
+    else input(event, key);
+  });
   // What the agent did to a page goes on with it to the domain it moves to.
   page.on("did-frame-navigate", () => reachChanged(page));
 }

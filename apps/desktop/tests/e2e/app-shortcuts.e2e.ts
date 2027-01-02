@@ -67,17 +67,20 @@ const pressIn = (tab: Page) => (keys: string) =>
 /** The app's main process, which also presses the keys `pressIn` asks for. */
 const MAIN = { main: join(import.meta.dirname, "page-keys-main.ts") };
 
-/** Opens the made-up employer's page in the browser of the app. */
-async function onEmployer(app: Awaited<ReturnType<typeof startApp>>) {
+/** Opens the made-up page at `address`, named `title`, in the browser of the app. */
+async function onPage(app: Awaited<ReturnType<typeof startApp>>, address: string, title: string) {
   const { page } = app;
   await page.goto("applycalm://app/index.html#workspace/new");
   await shown(browserBar(page));
-  assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), FORM));
-  await shown(page.getByRole("button", { name: "Careers at Orchard Lane" }), { timeout: STEP_MS });
-  const tab = tabPage(app, FORM);
+  assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), address));
+  await shown(page.getByRole("button", { name: title }), { timeout: STEP_MS });
+  const tab = tabPage(app, address);
   await drawn(tab);
   return { page, tab, press: pressIn(tab) };
 }
+
+const onEmployer = (app: Awaited<ReturnType<typeof startApp>>) =>
+  onPage(app, FORM, "Careers at Orchard Lane");
 
 const goesTo = (page: Page, address: string) =>
   shownWhen(page, ({ hash }) => location.hash === hash, { hash: address });
@@ -244,6 +247,36 @@ for (const language of ["en", "ar"] as const)
       }
     },
   );
+
+void test(
+  "a form its page sends at a key waits after the menu's copy, and goes at the letter alone",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("shortcuts-form");
+    const app = await startApp(folder, { language: "en", appearance: "light" }, MAIN);
+    try {
+      const at = forms.pageUrl("choice-posts-here");
+      const { tab, press } = await onPage(app, at, "Orchard Lane start date");
+      await tab.evaluate(() => {
+        window.addEventListener("keydown", ({ code }) => {
+          if (code === "KeyC") document.querySelector("form")?.requestSubmit();
+        });
+      });
+      const submits = () => forms.requests.filter(({ submit }) => submit).length;
+      const stopped = tab.waitForEvent("requestfailed", { timeout: STEP_MS });
+      await press("C mod");
+      assert.equal((await stopped).method(), "POST");
+      assert.equal(submits(), 0);
+      const answered = tab.waitForEvent("load", { timeout: STEP_MS });
+      await press("C");
+      await answered;
+      assert.equal(await tab.title(), "Application received");
+      assert.equal(submits(), 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("F6 reaches the browser's bar when the button it left there is off", LIMIT, async () => {
   const say = messagesOf("en");

@@ -160,12 +160,14 @@ export const openApart = (tab: Tab, address: string) => openFrom(tab.page, addre
 
 /**
  * Runs `body` on the run's page in a tab of its own, and writes what it saw. `more` says who hears
- * how each form the person sends ended, which keys the app takes, and what the pane is told.
+ * how each form the person sends ended, which keys the app takes, which are its menu's alone, and what
+ * the pane is told.
  */
 export async function pressesOf(
   run: Run,
   body: (tab: Tab) => Promise<unknown>,
-  more: Pick<TabOptions, "sends" | "takesKey"> & Partial<Pick<TabOptions, "onState">> = {},
+  more: Pick<TabOptions, "sends" | "takesKey" | "menuOnly"> &
+    Partial<Pick<TabOptions, "onState">> = {},
 ): Promise<void> {
   const window = new BrowserWindow({
     show: false,

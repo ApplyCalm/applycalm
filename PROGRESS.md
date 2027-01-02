@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Copy, select all, the zoom and the menu's other shortcuts that change nothing in a page count no more as a press there, so a form the page sends by itself after one stays with the person. Before, it could leave for five seconds. A paste, a cut, undo, redo and every other key count as they did (Next 480).
 - 2027-01-02 A turn whose AI tool closed without a result ends two seconds later and says that the tool closed, also while a program the tool left behind holds its output. Before, it waited until the person pressed Stop (Next 786).
 - 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold inside a sentence of a long text over tick boxes are no longer a question. A bold question between two texts still is, and so is any over radio buttons (CodeRabbit and the security review of #777).
 - 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The linter refuses `rmSync` in the code the app ships, as it empties the folder a Windows junction leads to.
 - 2027-01-02 The privacy page names the copy of the installer that Windows keeps, and Next lists what the trial on a Windows PC left open.
 - 2027-01-02 The test build and the end-to-end tests run on Windows. The made-up AI tools are programs there, no test looks into the person's own folders or runs a vendor's install script, and a hidden run takes no key press.
-- 2027-01-02 The runners of the unit and the end-to-end tests work on Windows, and what the tests leave in the temporary folder goes there too.
