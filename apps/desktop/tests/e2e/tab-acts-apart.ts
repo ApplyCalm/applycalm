@@ -3,13 +3,14 @@
 import { once } from "node:events";
 import { agentPressed, personActs } from "@applycalm/browser-engine/agent-press";
 import { elementsOf } from "@applycalm/browser-engine/elements";
+import { COUNTRY_ENDS } from "@applycalm/browser-engine/guard/domain";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { agentMoves, PRESS_COUNTS_MS, pressOnOk } from "@applycalm/browser-engine/presses";
 import { openPages } from "@applycalm/browser-engine/reach";
 import { actsForMore } from "@applycalm/browser-engine/show-more";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import type { WebContents } from "electron";
+import { session, type WebContents } from "electron";
 import {
   actOn,
   inPage,
@@ -219,6 +220,40 @@ async function afterFramed(tab: Tab) {
   return { afterAround, afterInside, afterMore, afterWithin, ...moved };
 }
 
+/**
+ * The form is on a company's site whose host ends as others of its country do. The agent acts on
+ * another company's page there, and then on a page of the form's own company.
+ */
+async function afterCountry(tab: Tab) {
+  const at = (host: string) => tab.run.page.replace("127.0.0.1", host);
+  allowLocalSites([new URL(at("one.co.uk")).origin]);
+  await tab.page.loadURL(at("one.co.uk"));
+  // The page came anew, so it takes no input before it was read.
+  const reader = pageReaderFor(tab.page);
+  await reader.snapshot();
+  const other = await openApart(tab, at("two.co.uk"));
+  const afterCompany = await after(tab, () => actsOn(other));
+  await other.loadURL(at("jobs.one.co.uk"));
+  const afterSister = await after(tab, () => actsOn(other));
+  await reader.close();
+  other.close();
+  return { afterCompany, afterSister };
+}
+
+/** Of `ends`, those under which Chromium lets one site leave a cookie for another. */
+async function sharing(ends: Iterable<string>): Promise<string[]> {
+  const { cookies } = session.fromPartition("country-ends");
+  const shared: string[] = [];
+  for (const domain of ends)
+    try {
+      await cookies.set({ url: `https://one.${domain}/`, name: "left", value: "here", domain });
+      shared.push(domain);
+    } catch (refused) {
+      if (!String(refused).includes("EXCLUDE_INVALID_DOMAIN")) throw refused;
+    }
+  return shared;
+}
+
 async function actsIn(tab: Tab) {
   // A page that was never read draws nothing in a hidden window, and so takes no input.
   await tab.reader.snapshot();
@@ -269,7 +304,10 @@ async function actsIn(tab: Tab) {
   const framed = await afterFramed(tab);
   const [afterOrphan, afterEmpty] = [await afterOrphaned(tab), await afterBlank(tab)];
   const byWorker = { workerAfterNone, workerAfterNear, workerAfterApart, workerAfterOk };
-  return { ...seen, afterAsked, afterLeft, ...byWorker, ...framed, afterOrphan, afterEmpty };
+  const ends = { shared: await sharing([...COUNTRY_ENDS, "co.fr", "example.com"]) };
+  const country = { ...(await afterCountry(tab)), ...ends };
+  const lone = { afterAsked, afterLeft, afterOrphan, afterEmpty };
+  return { ...seen, ...lone, ...byWorker, ...framed, ...country };
 }
 
 export const actsApartOfTab = (run: Run): Promise<void> => pressesOf(run, actsIn);

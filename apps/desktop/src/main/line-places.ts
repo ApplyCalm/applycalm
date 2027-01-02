@@ -1,12 +1,8 @@
 // How many applications the agent works on side by side, and the website each is on. Two agents on
 // one website share its sign-in and its cookies, so one waits for the other (T3_FEATURES §2).
-import { siteOf } from "@applycalm/browser-engine/guard/site";
+import { domainAt } from "@applycalm/browser-engine/guard/domain";
 import { workPages } from "@applycalm/core/work-pages";
 import type { Workspace } from "./workspace.ts";
-
-/** The end of the host of the page at `address`, as `domainsOf` of reach.ts has it for a tab. */
-export const domainAt = (address: string): string | undefined =>
-  siteOf(address)?.split(/[/:]+/)[1]?.split(".").slice(-2).join(".");
 
 export interface PlaceOptions {
   readonly workspace: Workspace;

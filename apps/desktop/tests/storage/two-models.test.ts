@@ -2,6 +2,7 @@
 // starts both, and the two versions the person then compares. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { domainAt } from "@applycalm/browser-engine/guard/domain";
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { bringBack } from "@applycalm/core/bring-back";
 import { dueTurn } from "@applycalm/core/fit";
@@ -13,7 +14,6 @@ import { SqlClient } from "effect/sql";
 import { cvPair } from "../../src/main/cv-versions.ts";
 import { familyView } from "../../src/main/family-view.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
-import { domainAt } from "../../src/main/line-places.ts";
 import { FamilySchema } from "../../src/shared/forks.ts";
 import type { Agent } from "../../src/shared/job.ts";
 import { parseCvPair } from "../../src/shared/two-models.ts";

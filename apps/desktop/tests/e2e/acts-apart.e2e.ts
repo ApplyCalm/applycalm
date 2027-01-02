@@ -37,11 +37,15 @@ void test(
       afterCrash: "sent",
       afterOrphan: "held",
       afterEmpty: "held",
+      afterCompany: "sent",
+      afterSister: "held",
+      // No end of the guard's own list. These two are names of one company.
+      shared: ["co.fr", "example.com"],
     });
     const sent = forms.requests.filter(({ method }) => method === "POST");
     assert.deepEqual(
       sent.map(({ path }) => path),
-      Array.from({ length: 7 }, () => "/applications"),
+      Array.from({ length: 8 }, () => "/applications"),
     );
   },
 );

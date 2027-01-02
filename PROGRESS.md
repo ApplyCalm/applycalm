@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Two companies under one end of a country, as one.co.uk and two.co.uk, count as two websites. The person's Submit on one no longer waits beside an agent on the other, and both can be worked on at once (Next 1307).
 - 2027-01-02 The owner's six answers of the evening are written down: drafts stay on disk, the computer's CV review shows everything, the letter "ə", a short list for co.uk and com.sa, when the ten real applications come, and only a guide for the AI tool that needs Node.
 - 2027-01-02 The phone sends a new CV's text only where it said, also after a wait for the run before it. What the person typed for an AI in Settings counts, and the phone then names no company. Remove reaches no file that is still opening, and a file turned away leaves why the last run brought nothing (council on 1160, round 2).
 - 2027-01-02 On the phone, a PDF that holds only pictures of text keeps Choose a file as its first button, with My profile under it. The pictures of a new CV's pages are new, in light English and dark Arabic.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 When a page's own new tab finds no room, the row under the browser's bar asks the person to look at the page before they press again, as its form may have gone out already. It says so once for each press, stays with the tabs it is about, and takes no question's place.
 - 2027-01-02 With ten tabs open, a press in a page that needs a new tab says under the browser's bar that no more fit. Before, it seemed to do nothing (Next 1496).
 - 2027-01-02 A quit waits until the app has saved how each form on its way ended, and asks about the form of a button that only moves on too, as its last step may send the application (Next 1517, last round of the council).
-- 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
