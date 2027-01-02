@@ -28,6 +28,8 @@ export type Screens = SettingsScreens & {
   readonly cvLanguage: { readonly id: string };
   readonly cvEntries: { readonly id: string };
   readonly cvSkills: { readonly id: string };
+  /** A new CV from a file on this phone. */
+  readonly newCv: undefined;
   /** The searches for jobs, one of them, and the one yes to the jobs ticked in it. */
   readonly searches: undefined;
   readonly foundJobs: { readonly search: string };

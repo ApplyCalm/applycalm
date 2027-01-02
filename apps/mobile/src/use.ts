@@ -11,6 +11,7 @@ import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import type { JobShown, OpenJob } from "@applycalm/core/phone-side/open-job";
 import type { ListShown } from "@applycalm/core/phone-side/application-list";
 import type { CvsShown } from "./jobs/cv-list.ts";
+import type { NewCv, NewCvShown } from "./jobs/new-cv.ts";
 import type { CvShown, OpenCv } from "./jobs/open-cv.ts";
 import type { FormOf } from "./profile/forms.ts";
 import type { ProfileShown } from "./profile/my-profile.ts";
@@ -30,6 +31,7 @@ import {
   lookDesk,
   lookList,
   myProfile,
+  newCv,
   newNeeds,
   profileDesk,
   settings,
@@ -152,6 +154,13 @@ export function useCv(id: string): CvNow {
   const open = cvDesk.cv(id);
   return { ...useSyncExternalStore(open.listen, open.shown), open };
 }
+
+/** The new CV that the computer makes from a file of this phone, as it was read last. */
+export type NewCvNow = NewCvShown & { readonly open: NewCv };
+export const useNewCv = (): NewCvNow => ({
+  ...useSyncExternalStore(newCv.listen, newCv.shown),
+  open: newCv,
+});
 
 /** The file that goes from the phone to a CV now, whichever that is. */
 export const useFileOnItsWay = () => useSyncExternalStore(cvDesk.way.listen, cvDesk.way.file);

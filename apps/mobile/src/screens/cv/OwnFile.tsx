@@ -1,87 +1,18 @@
 import type { PhoneCv } from "@applycalm/core/phone-link/cvs";
-import CircleAlert from "lucide-react-native/icons/circle-alert";
-import Square from "lucide-react-native/icons/square";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { isolated } from "../../isolated.ts";
-import { canStop, type FileSent } from "../../jobs/cv-file.ts";
-import type { CvTold } from "../../jobs/open-cv.ts";
 import { pickFile } from "../../native/pick-file.ts";
 import { Button } from "../../parts/Button.tsx";
-import { Icon } from "../../parts/Icon.tsx";
-import type { Mark } from "../../parts/Marked.tsx";
-import { Progress } from "../../parts/Progress.tsx";
 import { Question } from "../../parts/Question.tsx";
 import { Said } from "../../parts/Said.tsx";
-import { Spinner } from "../../parts/Spinner.tsx";
-import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words } from "../../parts/Words.tsx";
 import { link } from "../../phone.ts";
-import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { type CvNow, useFileOnItsWay, useLink } from "../../use.ts";
-import { fileCard, filled, howFar, MOST_MB, whyNoFile } from "./file-words.ts";
-
-/** The person's own Stop is no fault. */
-const markOf = (told: CvTold | undefined): Mark =>
-  told === "fileStopped"
-    ? { icon: Square, tone: "inkMuted", full: true }
-    : { icon: CircleAlert, tone: "attention" };
-
-interface WhyNotProps {
-  readonly text: string;
-  readonly told: CvTold | undefined;
-}
-
-/** Why no file was added. The page moves to it, as the phone's own box can leave it out of sight. */
-function WhyNot({ text, told }: WhyNotProps) {
-  const beside = useBeside();
-  const { part, brings } = useOverKeyboard();
-  useEffect(() => {
-    // Whoever pressed Stop has the card before them.
-    if (told !== "fileStopped") brings();
-  }, [told, brings]);
-  return (
-    <View
-      ref={part}
-      collapsable={false}
-      style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}
-    >
-      <Icon {...markOf(told)} before={beside === "row" ? "body" : undefined} />
-      <Said fills={beside === "row"}>{text}</Said>
-    </View>
-  );
-}
-
-interface SendingProps {
-  readonly sent: FileSent;
-  readonly onStop: () => void;
-}
-
-/** The file on its way, how far it is, and the way to stop it. */
-function Sending({ sent, onStop }: SendingProps) {
-  const { t } = useTranslation();
-  const beside = useBeside();
-  const view = useLink();
-  const connected = view.state === "paired" && view.connection === "open";
-  const { step, name } = sent;
-  // Nothing tells how far these are, so a turning mark says that they go on.
-  const turns = step === "reads" || (connected && (step === "last" || step === "looks"));
-  return (
-    <View style={{ gap: SPACE.m }}>
-      <Said weight="strong">{t("cvs.file.sending", { file: isolated(name) })}</Said>
-      {step === "reads" || step === "looks" ? null : <Progress share={filled(sent)} />}
-      <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}>
-        {turns ? <Spinner before="small" /> : null}
-        <Words size="small" tone="inkMuted" fills={beside === "row"}>
-          {howFar(t, sent, connected)}
-        </Words>
-      </View>
-      {canStop(sent) ? <Button label={t("cvs.file.stop")} onPress={onStop} /> : null}
-    </View>
-  );
-}
+import { type CvNow, useFileOnItsWay } from "../../use.ts";
+import { fileCard, MOST_MB, whyNoFile } from "./file-words.ts";
+import { Sending, WhyNot } from "./FileParts.tsx";
 
 /** The phone's own box for picking a file, which opens once however often it is asked for. */
 function usePick({ open }: CvNow, mark: string, onClosed: () => void) {
@@ -159,7 +90,7 @@ export function OwnFile({ cv, now, off: otherwiseOff }: OwnFileProps) {
   const first = file === undefined ? t("cvs.file.add") : t("cvs.file.replace");
   return (
     <View style={{ gap: SPACE.m }}>
-      {why === undefined ? null : <WhyNot text={why} told={now.told} />}
+      {why === undefined ? null : <WhyNot text={why} stopped={now.told === "fileStopped"} />}
       <Before other={other} first={file === undefined && why === undefined} />
       <Button
         label={why === undefined ? first : t("cvs.file.choose")}

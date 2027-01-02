@@ -1,6 +1,6 @@
 // One CV of the person's as they see it on the phone. A press is sent once, with the mark of the CV
 // it is about, and what became of it is read from the CV. Everything is held in memory alone.
-import { CvChange, PhoneCv } from "@applycalm/core/phone-link/cvs";
+import { CvChange, CvFileAnswer, PhoneCv } from "@applycalm/core/phone-link/cvs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
@@ -107,7 +107,8 @@ const NOT_GIVEN = {
   stopped: "fileStopped",
   cut: "fileCut",
 } as const satisfies Record<string, CvTold>;
-const isNotGiven = (came: FileCame): came is Exclude<FileCame, Pressed["came"]> =>
+type Came = FileCame<CvFileAnswer>;
+const isNotGiven = (came: Came): came is Exclude<Came, Pressed["came"]> =>
   Object.hasOwn(NOT_GIVEN, came);
 
 const markOf = (press: Press): string =>
@@ -192,7 +193,7 @@ export class OpenCv {
   /** A press whose outcome the next read tells. */
   #pressed: Pressed | undefined;
   /** The file on its way. */
-  #file: CvFile | undefined;
+  #file: CvFile<CvFileAnswer> | undefined;
   /** The computer the CV is on is no longer this phone's. Another one can have a CV of the same number,
    * and hears nothing of what was begun for this one. */
   #over = false;
@@ -305,10 +306,14 @@ export class OpenCv {
     const { name } = picked;
     if (!this.#way.takes({ cv: this.#id, name })) return;
     this.#show({ sending: "file", told: undefined });
-    const file = new CvFile(this.#link, (sent) => this.#show({ file: sent }));
+    const file = new CvFile(this.#link, (sent) => this.#show({ file: sent }), {
+      call: "addCvOwnFile",
+      about: { id: this.#id, mark },
+      answer: CvFileAnswer,
+    });
     this.#file = file;
     try {
-      const { came, digest } = await file.send({ id: this.#id, mark }, picked);
+      const { came, digest } = await file.send(picked);
       this.#fileCame({ kind: "file", name, mark, digest }, came);
     } catch (error) {
       // Its words can name the file, which stays out of the phone's log.
@@ -322,7 +327,7 @@ export class OpenCv {
     }
   };
 
-  #fileCame(press: FilePress, came: FileCame): void {
+  #fileCame(press: FilePress, came: Came): void {
     if (this.#over) return;
     if (isNotGiven(came)) {
       this.#show({ sending: undefined, told: NOT_GIVEN[came] });

@@ -55,12 +55,16 @@ export async function allowed(
   return guest;
 }
 
-/** The phone comes back after its connection ended, as its `count`th. */
-export async function comesBack(at: Here, count = 2): Promise<Guest> {
+/** The phone comes back after its connection ended, as its `count`th, to a computer that carries out `calls`. */
+export async function comesBack(
+  at: Here,
+  count = 2,
+  calls: readonly string[] = CV_CALLS,
+): Promise<Guest> {
   at.link.back();
   at.link.front();
   const guest = await at.computer.guest(count);
-  await guest.end.allow({ ...at.computer.place, calls: CV_CALLS });
+  await guest.end.allow({ ...at.computer.place, calls });
   await connection(at.link, "open");
   return guest;
 }

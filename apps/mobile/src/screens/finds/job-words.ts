@@ -76,7 +76,7 @@ export function filterWords(t: TFunction, filter: PhoneLook["filters"][number]):
 }
 
 /** The company behind an agent, or undefined where the person's account or settings decide it. */
-function vendorOf({ provider, model }: PhoneAgent): string | undefined {
+export function vendorOf({ provider, model }: PhoneAgent): string | undefined {
   if (provider === "codex") return undefined;
   if (provider === "pi" || provider === "opencode") return model?.split("/")[0];
   return AGENTS.vendors[provider];

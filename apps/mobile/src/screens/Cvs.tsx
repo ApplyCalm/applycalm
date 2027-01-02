@@ -23,9 +23,13 @@ import { useAfterInitial } from "./ApplicationRow.tsx";
 import { TooOld } from "./cv/NoCv.tsx";
 import { addWords } from "./cvs/add-words.ts";
 import { CvRow } from "./cvs/CvRow.tsx";
+import { NewCvRow } from "./cvs/NewCvRow.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
 import { Away, isOutdated, OldList, OutdatedNotice } from "./Unreached.tsx";
+
+/** Whether the computer makes a new CV from a file of this phone. */
+const makesNew = (): boolean => link.carries("addNewCvFile");
 
 /** The way to the facts every CV is written from. */
 function ToProfile() {
@@ -58,7 +62,7 @@ function List({ rows }: { readonly rows: readonly ListedCv[] }) {
       </Card>
       <Outside>
         <Words size="meta" tone="inkMuted">
-          {addWords(t, link.carries("addCvOwnFile"))}
+          {addWords(t, { takes: link.carries("addCvOwnFile"), makes: makesNew() })}
         </Words>
       </Outside>
     </>
@@ -68,8 +72,14 @@ function List({ rows }: { readonly rows: readonly ListedCv[] }) {
 /** Without a connection nobody can look again, and the line over the page offers to connect. */
 function NoneYet({ connection }: Pick<InsideProps, "connection">) {
   const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
+  const makes = makesNew();
+  const help = makes ? t("newCv.noneHelp") : t("cvs.noneHelp");
   return (
-    <Notice icon={FileText} tone="link" title={t("cvs.none")} help={t("cvs.noneHelp")}>
+    <Notice icon={FileText} tone="link" title={t("cvs.none")} help={help}>
+      {makes ? (
+        <Button kind="main" label={t("newCv.open")} onPress={() => navigation.navigate("newCv")} />
+      ) : null}
       {connection === "open" ? <Button label={t("cvs.lookAgain")} onPress={cvList.again} /> : null}
     </Notice>
   );
@@ -119,6 +129,8 @@ export function Cvs() {
   const view = useLink();
   const list = useCvs();
   const connection = view.state === "paired" ? view.connection : "away";
+  // With no CV yet the page has the button itself, until an import is under way.
+  const isOpen = view.state === "paired" && view.cvImport !== undefined;
   if (isOutdated(connection))
     return (
       <Page large={t("cvs.title")}>
@@ -128,6 +140,7 @@ export function Cvs() {
   return (
     <Page large={t("cvs.title")} pinned={<MayBeOld {...{ connection, list }} />}>
       <ToProfile />
+      {makesNew() && (list.rows?.length !== 0 || isOpen) ? <NewCvRow /> : null}
       <Inside {...{ connection, list }} />
     </Page>
   );

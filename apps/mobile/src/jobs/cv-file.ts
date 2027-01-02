@@ -1,6 +1,7 @@
-// A file of the person's on its way from the phone to a CV on the computer. It goes in parts, each
-// after the computer has the one before, and is held in memory alone.
-import { type CvChange, CvFileAnswer, FILE_PART_BYTES } from "@applycalm/core/phone-link/cvs";
+// A file of the person's on its way from the phone to the computer, for a CV there or for a new one. It
+// goes in parts, each after the computer has the one before, and is held in memory alone.
+import { FILE_PART_BYTES } from "@applycalm/core/phone-link/cvs";
+import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
 import { base64Of } from "../base64.ts";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
@@ -29,26 +30,35 @@ export interface FileSent {
 /** Whether the person can still stop it. */
 export const canStop = ({ step }: FileSent): boolean => step !== "last" && step !== "looks";
 
-/** What became of the file. `cut`: the computer never had all of it, so it kept none. */
-export type FileCame =
-  | CvChange
+/** What became of the file, where the computer can answer `Answer` to a part. `cut`: the computer never
+ * had all of it, so it kept none. */
+export type FileCame<Answer extends string> =
+  | Exclude<Answer, "more" | "apart">
   | "refused"
-  /** The answer to the last part was lost, so only the CV tells. */
+  /** The answer to the last part was lost, so only what the computer has tells. */
   | "unknown"
   | "tooBig"
-  | "notCv"
-  | "unopened"
   | "unread"
   | "stopped"
   | "cut";
 
-interface Ended {
-  readonly came: FileCame;
+/** Where a file goes: the call that takes its parts, what each part says besides, and the answers. */
+export interface FileTo<Answer extends string> {
+  readonly call: CallName;
+  readonly about: Readonly<Record<string, string>>;
+  readonly answer: Schema.ConstraintDecoder<Answer>;
+}
+
+/** Whether the computer said what became of the file, and waits for no other part. */
+const isEnd = <Answer extends string>(
+  answer: Answer,
+): answer is Exclude<Answer, "more" | "apart"> => answer !== "more" && answer !== "apart";
+
+interface Ended<Answer extends string> {
+  readonly came: FileCame<Answer>;
   /** What the CV names the file by if it has it, once the computer had all of it. */
   readonly digest?: string;
 }
-
-const readAnswer = Schema.decodeUnknownOption(CvFileAnswer);
 
 /** Which CV gets a file now, and what the file is called. */
 interface OnItsWay {
@@ -86,17 +96,19 @@ export class FileWay {
   }
 }
 
-export class CvFile {
+export class CvFile<Answer extends string> {
   readonly #link: PhoneLink;
   readonly #tells: (sent: FileSent) => void;
+  readonly #to: FileTo<Answer>;
   readonly #stopping: Promise<"stopped">;
   #stop: () => void = () => undefined;
   #stopped = false;
   #last = false;
 
-  constructor(link: PhoneLink, tells: (sent: FileSent) => void) {
+  constructor(link: PhoneLink, tells: (sent: FileSent) => void, to: FileTo<Answer>) {
     this.#link = link;
     this.#tells = tells;
+    this.#to = to;
     this.#stopping = new Promise((resolve) => {
       this.#stop = () => resolve("stopped");
     });
@@ -113,28 +125,20 @@ export class CvFile {
     this.#stop();
   }
 
-  /** Sends `file` for the CV `id` as it had `mark` when the person went to pick one. */
-  async send(
-    cv: { readonly id: string; readonly mark: string },
-    { name, reading }: PickedFile,
-  ): Promise<Ended> {
+  async send({ name, reading }: PickedFile): Promise<Ended<Answer>> {
     this.#tells({ name, step: "reads", share: 0 });
     const bytes = await Promise.race([reading, this.#stopping]);
     if (typeof bytes === "string") return { came: bytes };
     this.#tells({ name, step: "waits", share: 0 });
     const open = await Promise.race([this.#opens(), this.#stopping]);
     if (open !== "open") return { came: open };
-    const [came, digest] = await Promise.all([
-      this.#parts(cv, { name, bytes }),
-      this.#link.digest(bytes),
-    ]);
+    const [came, digest] = await Promise.all([this.#parts(name, bytes), this.#link.digest(bytes)]);
     return { came, digest };
   }
 
-  async #parts(
-    { id, mark }: { readonly id: string; readonly mark: string },
-    { name, bytes }: { readonly name: string; readonly bytes: Uint8Array },
-  ): Promise<FileCame> {
+  async #parts(name: string, bytes: Uint8Array): Promise<FileCame<Answer>> {
+    const { call, about, answer: answers } = this.#to;
+    const readAnswer = Schema.decodeUnknownOption(answers);
     const size = bytes.length;
     let from = 0;
     while (!this.#last) {
@@ -147,8 +151,8 @@ export class CvFile {
         step: this.#last ? "last" : "goes",
         share: size === 0 ? 0 : from / size,
       });
-      const part = { id, mark, name, size, from, bytes: base64Of(bytes.subarray(from, to)) };
-      const end = await Promise.race([this.#link.ask("addCvOwnFile", part), this.#stopping]);
+      const part = { ...about, name, size, from, bytes: base64Of(bytes.subarray(from, to)) };
+      const end = await Promise.race([this.#link.ask(call, part), this.#stopping]);
       if (end === "stopped") return end;
       if (end.state === "unknown") return this.#last ? "unknown" : "cut";
       if (end.state !== "done") return "refused";
@@ -157,7 +161,8 @@ export class CvFile {
         this.#link.outdated();
         return "unknown";
       }
-      if (answer !== "more") return answer === "apart" ? "cut" : answer;
+      if (isEnd(answer)) return answer;
+      if (answer === "apart") return "cut";
       from = to;
     }
     // The computer waits for more than there is, so it has another file than this one.
