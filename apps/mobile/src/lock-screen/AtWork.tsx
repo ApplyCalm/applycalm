@@ -22,10 +22,15 @@ import type { Content } from "@applycalm/core/phone-link/lock-screen";
 export interface Drawn extends Content {
   readonly colours: Record<"needs" | "works", ColorValue>;
   readonly space: Record<"s" | "l", number>;
+  /** Whether the phone's own language is read from right to left, so the system turns the place
+   * beside the camera around. The app can speak another one. */
+  readonly turned: boolean;
 }
 
 /** What ApplyCalm's own server leaves of one as it takes it off, which the system can still draw. */
 type Ended = { readonly [part in keyof Drawn]?: undefined };
+
+type Edge = Parameters<typeof padding>[0];
 
 /**
  * It runs in a part of the app of its own, which gets this one function and nothing around it. So
@@ -36,33 +41,35 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   if (content.rows === undefined) return { banner: <Spacer /> };
   const { heading, count, needs, opens, rows, more, opened, old, fromRight, space } = content;
   const quiet = foregroundStyle({ type: "hierarchical", style: "secondary" });
+  const aged = isStale ? [quiet] : [];
   const tone = (waits: boolean) =>
     isStale ? quiet : foregroundStyle(content.colours[waits ? "needs" : "works"]);
   const small = font({ textStyle: "footnote" });
   const large = font({ textStyle: "headline" });
   // The app's own mark says whose status it is (widget-mark.ts). It takes its size from around it.
   const box = [frame({ width: 20, height: 20 }), accessibilityElement("ignore")];
-  const mark = (says: ReturnType<typeof accessibilityLabel>) => (
-    <HStack modifiers={[...box, says]}>
+  const mark = (...says: readonly ReturnType<typeof accessibilityLabel>[]) => (
+    <HStack modifiers={[...box, ...says]}>
       <Image assetName="Mark" modifiers={[resizable()]} />
     </HStack>
   );
-  const sum = <Text modifiers={[tone(needs), large]}>{count}</Text>;
-  // The mark and the colours alone would leave work and a wait alike to some eyes.
-  const work = <Image systemName="briefcase.fill" modifiers={[small, tone(false)]} />;
+  const sum = <Text modifiers={[tone(needs), needs ? large : small]}>{count}</Text>;
+  // Work and a wait must differ without colour. A briefcase beside the count pushes the phone's
+  // cellular sign away, and one higher over it loses a corner to the round end of its place.
+  const low = padding({ top: 2, bottom: -2 });
+  const bag = [font({ size: 8 }), tone(false), low, accessibilityHidden()];
+  const work = <Image systemName="briefcase.fill" modifiers={bag} />;
+  // A phone that turns the place beside the camera around leaves no margin at its outer ends.
+  const end = content.turned ? space.s : 0;
   const line = (address: string, ...parts: readonly ReactElement[]) => (
     <Link destination={address} modifiers={[buttonStyle("plain")]}>
       <HStack spacing={space.s}>{fromRight ? parts.toReversed() : parts}</HStack>
     </Link>
   );
-  const top = line(
-    opens,
-    mark(accessibilityHidden()),
-    <Text modifiers={[large, lineLimit(1), ...(isStale ? [quiet] : [])]}>{heading}</Text>,
-    <Spacer />,
-  );
+  const title = <Text modifiers={[large, lineLimit(1), ...aged]}>{heading}</Text>;
+  const top = line(opens, mark(accessibilityHidden()), title, <Spacer />);
   const list = rows.map(({ address, name, says, needs: waits }) => {
-    const who = [small, lineLimit(1), layoutPriority(1)];
+    const who = [small, lineLimit(1), layoutPriority(1), ...aged];
     const what = [small, tone(waits), lineLimit(1)];
     return line(
       address,
@@ -78,8 +85,8 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   // An old one says so first, and no longer how many more there are.
   const told = (shown: readonly ReactElement[], left?: string) =>
     isStale ? [...note(old), ...shown] : [...shown, ...note(left)];
-  const stack = (edge: Parameters<typeof padding>[0], lines: readonly ReactElement[]) => (
-    <VStack spacing={space.s} modifiers={[padding(edge)]}>
+  const stack = (edge: Edge, lines: readonly ReactElement[], gap = space.s) => (
+    <VStack spacing={gap} modifiers={[padding(edge)]}>
       {lines}
     </VStack>
   );
@@ -87,8 +94,8 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   const edge = { horizontal: space.s, bottom: space.s };
   return {
     banner: stack({ all: space.l }, [top, ...told(list, more)]),
-    compactLeading: mark(accessibilityLabel(heading)),
-    compactTrailing: needs ? sum : <HStack spacing={space.s}>{[work, sum]}</HStack>,
+    compactLeading: mark(accessibilityLabel(heading), padding({ trailing: end })),
+    compactTrailing: stack({ leading: end }, needs ? [sum] : [work, sum], 0),
     minimal: mark(accessibilityLabel(heading)),
     expandedCenter: stack({ horizontal: space.s }, [top]),
     expandedBottom: stack(edge, told(list.slice(0, opened.rows), opened.more)),

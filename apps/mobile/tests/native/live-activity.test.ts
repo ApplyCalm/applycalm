@@ -11,6 +11,7 @@ void test("an app on Android starts, and has no such status", async () => {
       throw new Error("DynamicColorIOS is not available on this platform.");
     },
   }));
+  await mock.module("expo-localization", () => ({ getLocales: () => [] }));
   const { iPhone } = await import("../../src/native/live-activity.ts");
   equal(iPhone, undefined);
 });
