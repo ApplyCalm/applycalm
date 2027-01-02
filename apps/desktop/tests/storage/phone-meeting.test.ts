@@ -18,7 +18,7 @@ import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { hearsPast, type KnownPhone, scriptedPhone } from "../scripted-phone.ts";
 import { atServer, away, holdClock, isHere, later, near, VERSION } from "./phone-away.ts";
-import { type Desk, HERE, paired, withPhones } from "./phone-desk.ts";
+import { type Desk, deskOn, HERE, paired, withPhones } from "./phone-desk.ts";
 
 const beat = async (phone: KnownPhone, number: number) => {
   assert.deepEqual(await hearsPast("list", phone), { type: "beat", number });
@@ -71,6 +71,9 @@ void test("a phone that is here through the server needs no new code after anoth
     assert.notEqual(port, invite.port);
     const known = await firstPhone(desk);
     assert.deepEqual([known?.here, known?.tailscale], [true, "notYet"]);
+    await desk.access.throughServer(false);
+    // It heard the port and never said that it keeps it, which its safe can refuse.
+    assert.equal((await firstPhone(desk))?.tailscale, "addAgain");
   }));
 
 void test("a phone that can come back through the server needs none either, until that way is off", () =>
@@ -83,6 +86,33 @@ void test("a phone that can come back through the server needs none either, unti
     assert.equal((await firstPhone(desk))?.tailscale, "notYet");
     await desk.access.throughServer(false);
     assert.equal((await firstPhone(desk))?.tailscale, "addAgain");
+  }));
+
+/** What is known of each phone's way over Tailscale, by its name. */
+const overTailscale = async ({ access }: Desk) =>
+  new Map((await access.view()).phones.map(({ name, tailscale }) => [name, tailscale]));
+
+void test("a phone that the server knows needs none while Phone access is off, also after a restart", () =>
+  atServer(async (at) => {
+    const { desk, place } = at;
+    const { phone, invite } = await away(at);
+    await paired(desk, "Omar’s phone");
+    phone.leave();
+    await takesOther(desk, invite.port);
+    // The other phone never said that it keeps a key for the server.
+    const wanted = new Map([
+      ["Rana’s phone", "notYet"],
+      ["Omar’s phone", "addAgain"],
+    ]);
+    assert.deepEqual(await overTailscale(desk), wanted);
+    await desk.access.turn(false);
+    assert.deepEqual(await overTailscale(desk), wanted);
+    const next = await deskOn(desk.data, { address: place.address, version: VERSION });
+    await next.access.start();
+    assert.deepEqual(await overTailscale(next), wanted);
+    await next.access.throughServer(false);
+    assert.equal((await overTailscale(next)).get("Rana’s phone"), "addAgain");
+    assert.deepEqual(next.faults, []);
   }));
 
 void test("a phone hears that it is to keep no key while the way through the server is off", async () => {

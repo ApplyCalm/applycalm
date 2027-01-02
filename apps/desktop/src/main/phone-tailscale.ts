@@ -83,26 +83,28 @@ export class PhoneTailscale {
   keeps(phone: number, { hosts: all, port }: Place): Promise<void> {
     const hosts = all.filter(isTailscaleAddress).toSorted();
     return this.#notes(phone, (before) => {
-      if (hosts.length === 0) return before;
+      // It said the port with them, so it knows no older one.
+      if (hosts.length === 0) return before?.port === port ? before : undefined;
       // Another address is that of another account, which the phone may not be in.
       return { hosts, port, came: before?.came === true && meets(before.hosts, hosts) };
     });
   }
 
-  /** `phone` came to this computer at `host`, or heard only its `port` through the server. */
-  came(phone: number, { host, port }: Partial<CameTo> & Pick<CameTo, "port">): Promise<void> {
+  /** `phone` came to this computer at `host`, so it keeps this `port`, and with it the addresses
+   * it said before. */
+  came(phone: number, { host, port }: CameTo): Promise<void> {
     return this.#notes(phone, (before) => {
-      const known = before?.port === port ? before : undefined;
-      if (host === undefined || !isTailscaleAddress(host)) return known;
+      const known = before === undefined ? undefined : { ...before, port };
+      if (!isTailscaleAddress(host)) return known;
       return { hosts: known?.hosts.includes(host) ? known.hosts : [host], port, came: true };
     });
   }
 
-  /** This computer leaves `port`, where every phone so far looks for it. One that said nothing yet
+  /** This computer left `port`, where every phone so far looks for it. One that said nothing yet
    * is noted too, so it is told apart from one that is added later. */
-  leaves(port: number): Promise<void> {
+  left(port: number): Promise<void> {
     return this.#steps.inTurn(async () => {
-      this.#readAgain();
+      await this.#readAgain();
       for (const { id } of await this.#options.workspace(listPhones)) {
         const publicKey = await this.#publicKey(id);
         if (publicKey !== undefined && !this.#phones.has(publicKey))
@@ -115,6 +117,7 @@ export class PhoneTailscale {
   /** What is known of `phone`, or undefined once the person removed it. While this computer has no
    * address on Tailscale it is what was known last, as the phone keeps the one it had. */
   async of(phone: number, { hosts, port }: Here): Promise<OverTailscale | undefined> {
+    if (this.#unread !== undefined) await this.#steps.inTurn(() => this.#readAgain());
     const publicKey = await this.#publicKey(phone);
     if (publicKey === undefined) return undefined;
     const known = this.#phones.get(publicKey);
@@ -128,12 +131,8 @@ export class PhoneTailscale {
   /** Forgets the phones that the person does not allow any more. */
   sweep(): Promise<void> {
     return this.#steps.inTurn(async () => {
-      this.#readAgain();
-      for (const publicKey of this.#phones.keys()) {
-        const key = Buffer.from(publicKey, "base64url");
-        const phone = await this.#options.workspace(findPhone(key));
-        if (phone?.removed !== false) this.#phones.delete(publicKey);
-      }
+      await this.#readAgain();
+      await this.#leaveOut();
       // A write that broke off can have left a phone beside the file.
       try {
         removeFilesSync([this.#next]);
@@ -147,7 +146,7 @@ export class PhoneTailscale {
   /** Puts what `next` makes of what was known of `phone` in its place. */
   #notes(phone: number, next: (before: Known | undefined) => Known | undefined): Promise<void> {
     return this.#steps.inTurn(async () => {
-      this.#readAgain();
+      await this.#readAgain();
       const publicKey = await this.#publicKey(phone);
       if (publicKey === undefined) return;
       const before = this.#phones.get(publicKey);
@@ -186,9 +185,23 @@ export class PhoneTailscale {
       if (!this.#phones.has(publicKey)) this.#phones.set(publicKey, known);
   }
 
-  /** The log has heard of it once, and hears no more of it. */
-  #readAgain(): void {
-    if (this.#unread !== undefined) this.#read();
+  /** Reads a file that could not be read before. The log has heard of it once, and hears no more
+   * of it. A phone removed meanwhile stands in the file still, and goes now. */
+  async #readAgain(): Promise<void> {
+    if (this.#unread === undefined) return;
+    this.#read();
+    if (this.#unread !== undefined) return;
+    await this.#leaveOut();
+    await this.#save();
+  }
+
+  /** Forgets the phones the person does not allow, without the file. */
+  async #leaveOut(): Promise<void> {
+    for (const publicKey of this.#phones.keys()) {
+      const key = Buffer.from(publicKey, "base64url");
+      const phone = await this.#options.workspace(findPhone(key));
+      if (phone?.removed !== false) this.#phones.delete(publicKey);
+    }
   }
 
   /** A phone that a damaged file loses says what it keeps the next time it connects. */

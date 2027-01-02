@@ -95,7 +95,9 @@ void test("the key of a phone removed since this computer last waited goes too",
     await next.sweep();
     assert.ok(existsSync(file));
     const [row] = (await desk.access.view()).phones;
+    assert.equal(await next.knows(Number(row?.id)), true, "It is known, though nothing waits");
     await workspace(removePhone(Number(row?.id)));
+    assert.equal(await next.knows(Number(row?.id)), undefined);
     await next.sweep();
     assert.equal(existsSync(file), false);
   }));
