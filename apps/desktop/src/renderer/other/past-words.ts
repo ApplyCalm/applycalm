@@ -27,6 +27,8 @@ export function pastWord(t: TFunction, what: string): string | undefined {
     answered: t("other.past.answered"),
     leftBlank: t("other.past.leftBlank"),
     ready: t("other.past.ready"),
+    arrived: t("other.past.arrived"),
+    markedApplied: t("other.past.markedApplied"),
   };
   return new Map(Object.entries(words)).get(what);
 }

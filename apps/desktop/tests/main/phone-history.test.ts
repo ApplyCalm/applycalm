@@ -11,11 +11,12 @@ const FILLED = { kind: "filled", field: "City", from: "profile", at } as const;
 const WHY = "Why do you want to work with books?";
 const QUESTION = { kind: "question", number: 1, question: WHY, draft: "", at } as const;
 
-const pastOf = (...events: readonly FeedEvent[]) => {
+const seenOf = (events: readonly FeedEvent[]) => {
   const run = { id: 1, state: "ended", startedAt: at, endedAt: at, events } as const;
   const cvs = [{ id: "2", name: "Shops", language: "en", title: "Manager" }];
-  return phoneHistory({ runs: [run], cvs });
+  return { runs: [run], cvs };
 };
+const pastOf = (...events: readonly FeedEvent[]) => phoneHistory(seenOf(events));
 
 void test("each step is named with the site, the CV or the question it is about", () => {
   const past = pastOf(
@@ -91,4 +92,26 @@ void test("nothing the person answered, filled in or approved is in it", () => {
     { what: "savedCv", at },
     { what: "ready", at },
   ]);
+});
+
+const namesOf = (marked: string, ...events: readonly FeedEvent[]) =>
+  phoneHistory(seenOf(events), marked).map(({ what }) => what);
+const minute = (count: number) => new Date(Date.parse(at) + count * 60_000).toISOString();
+const READY = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at } as const;
+
+void test("an application whose page said that it arrived ends with that, and names the site", () => {
+  const arrived = { kind: "applied", site: domain, from: "ready", at: minute(1) } as const;
+  assert.deepEqual(pastOf(READY, arrived), [
+    { what: "ready", at },
+    { what: "arrived", about: domain, at: minute(1) },
+  ]);
+});
+
+void test("what the person marked as applied stands where it happened, among the last eight", () => {
+  const later = { kind: "step", step: "readJob", at: minute(2) } as const;
+  assert.deepEqual(namesOf(minute(1), READY), ["ready", "markedApplied"]);
+  assert.deepEqual(namesOf(minute(1), READY, later), ["ready", "markedApplied", "readJob"]);
+  const steps = Array.from({ length: 4 }, () => [READY, { ...FILLED, at }]).flat();
+  assert.equal(namesOf(minute(1), ...steps).length, 8);
+  assert.equal(namesOf(minute(1), ...steps).at(-1), "markedApplied");
 });

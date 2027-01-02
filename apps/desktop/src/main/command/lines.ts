@@ -56,6 +56,8 @@ const stepWords = (t: TFunction): Readonly<Record<PastStep, string>> => ({
   notPortal: t("commandLine.notPortal"),
   framedConfirmed: t("commandLine.framedConfirmed"),
   framedRefused: t("commandLine.framedRefused"),
+  arrived: t("commandLine.arrived"),
+  markedApplied: t("commandLine.markedApplied"),
 });
 
 /** `lines` below `first`, set in as far as its number is long, so Arabic starts each at its side. */
