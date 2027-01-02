@@ -342,7 +342,7 @@ for (const { when, other, tried } of process.platform === "darwin"
       const before = ofWorkspaces();
       assert.equal(await exitCodeOf(userData), 1);
       const log = readFileSync(join(userData, "logs", "errors.log"), "utf8");
-      assert.match(log, /A signed build encrypted the sign-ins/);
+      assert.match(log, /Another build encrypted the sign-ins/);
       assert.deepEqual(ofWorkspaces(), before);
       for (const [name, company] of Object.entries(places))
         assert.deepEqual(await companies(join(userData, name)), [company]);

@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The two end-to-end tests of a start on another build's sign-ins look for the line that the log has since the Windows trial. They failed on main for a few hours.
 - 2027-01-02 The note of a kept damaged workspace takes its place before the folder moves, so nothing can leave that folder unnamed. A start also stops where the database is lost beside held notes or downloads that came whole. The boxes call only an unreadable file damaged, and Your data shows the folder's path.
 - 2027-01-02 An empty start is offered only where the workspace's file itself can't be read. Your data still shows the folder of the damaged workspace after Dismiss, a restore ends the notice, and the boxes name each step and warn against posting the files. A database that is gone while its CVs are there stops the start, where a new one would have removed them.
 - 2027-01-02 A search finds "API" beside Arabic or any other letter outside Latin-1 on a computer set to Turkish or Azerbaijani too. The agent's two searches, the search of the applications and the names of their folders now make lower case in one way everywhere (Next 1445).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A wait in the phone's tests ends after 15 seconds and names what it looked for, so a failing one keeps no run open.
 - 2027-01-01 The privacy page says when a second computer uses ApplyCalm's server, how often it calls and what a copy of its file can do.
 - 2027-01-01 The texts for a lost second computer name the computer that has the switch, and the line over a live page says why it offers the updates.
-- 2027-01-01 A second computer goes back from ApplyCalm's server to the direct way once that answers, and calls one that is gone every five minutes after the first five. Off tells each device that its key is worth nothing before it hangs up.
