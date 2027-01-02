@@ -168,6 +168,16 @@ void test("a database with nothing in it is lost beside work, and new without an
   assert.equal(await workspaceTrouble(data), undefined);
 });
 
+void test("a database that lost only the list of its migrations is refused, and not called damaged", async () => {
+  const { data, folder } = await closed();
+  inDatabase(folder, "DROP TABLE effect_sql_migrations");
+  mkdirSync(join(folder, "cvs"), { recursive: true });
+  const start = () => folderAtStart(data, assert.fail, { keepNone: assert.fail });
+  const refused = await start().catch((error: unknown) => error);
+  assert.ok(refused instanceof BackupRefused);
+  assert.equal(await workspaceTrouble(data, refused), "misread");
+});
+
 void test("a database behind a link is not called damaged when a start fails for another reason", async () => {
   const { data, folder } = await closed();
   const elsewhere = join(data, "elsewhere.sqlite");

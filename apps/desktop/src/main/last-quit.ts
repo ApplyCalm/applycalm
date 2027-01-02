@@ -71,8 +71,9 @@ export async function settleLastQuit({
   // A workspace just restored works, as every step above ran on it. Work is back, so the person has
   // no more to hear of one they left for an empty one, which Your data still shows.
   const data = dirname(folder);
-  if (isRestoreTried(data)) await putDamagedAway(data).catch(failed);
+  const restored = isRestoreTried(data);
   keepRestored(data);
+  if (restored) await putDamagedAway(data).catch(failed);
   return going;
 }
 

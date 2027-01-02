@@ -181,7 +181,8 @@ void test(
     writeFileSync(join(folder, DATABASE_FILE), damaged);
     writeFileSync(join(folder, "held-notes.json"), "[]");
     const before = namesIn(folder);
-    const ended = exitCodeOf(userData);
+    // The app starts again by itself, and Windows ends that one through this port (restarted.ts).
+    const ended = exitCodeOf(userData, {}, DEBUG_PORT);
     try {
       // Return goes back from the question, and nothing has moved.
       await pressInBox(userData, say("errors.startDamaged"), 1);

@@ -8,6 +8,7 @@ import fs, {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -93,6 +94,17 @@ const renaming = (stand: (real: Rename) => Rename, body: () => Promise<void>) =>
     const { rename } = fs.promises;
     fs.promises.rename = stand(rename);
     return () => void (fs.promises.rename = rename);
+  }, body);
+
+/** Runs `body` while the system refuses to delete `file`. */
+const unremoved = (file: string, body: () => Promise<void>) =>
+  patched(() => {
+    const { unlinkSync } = fs;
+    fs.unlinkSync = (path) => {
+      if (path === file) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      unlinkSync(path);
+    };
+    return () => void (fs.unlinkSync = unlinkSync);
   }, body);
 
 void test("a damaged workspace moves aside whole, and an empty one opens in its place", async () => {
@@ -264,7 +276,7 @@ void test("Dismiss waits a moment for a program that holds the note", async () =
   assert.deepEqual(await keptDamaged(data), { folder: aside, seen: true });
 });
 
-void test("only a folder counts as a kept workspace, and no file or link of that name", async () => {
+void test("no file or link is taken for a kept workspace by its name alone", async () => {
   const data = damaged();
   const aside = damagedAside(data, TIME);
   await moveDamagedAside(data, aside, assert.ifError);
@@ -273,11 +285,19 @@ void test("only a folder counts as a kept workspace, and no file or link of that
   symlinkSync(join(data, "Partitions"), later("04"), "junction");
   rmSync(join(data, RECORD));
   assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
-  for (const day of ["03", "04"]) {
-    const folder = `workspace-damaged-202701${day}-090000`;
-    writeFileSync(join(data, RECORD), JSON.stringify({ folder, seen: false }));
-    assert.equal(await keptDamaged(data), undefined, folder);
-  }
+  writeFileSync(join(data, RECORD), JSON.stringify({ folder: basename(later("03")), seen: false }));
+  assert.equal(await keptDamaged(data), undefined);
+});
+
+void test("a workspace the person keeps elsewhere behind a link is named after the move too", async () => {
+  const data = damaged();
+  const elsewhere = join(data, "elsewhere");
+  renameSync(join(data, "workspace"), elsewhere);
+  symlinkSync(elsewhere, join(data, "workspace"), "junction");
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+  assert.equal(readFileSync(join(aside, DATABASE_FILE), "utf8"), DAMAGED);
 });
 
 void test("the record of the kept workspace is replaced, never written through a link", async () => {
@@ -305,11 +325,14 @@ void test("a restore that worked puts the notice away, and one that did not leav
   const { data, folder, copy } = await exported();
   const aside = damagedAside(data, TIME);
   await moveDamagedAside(data, aside, assert.ifError);
-  const settles = async () => {
-    const workspace = openWorkspace(await workspaceFolder(data));
-    const journal = heldJournal(folder);
-    await settleLastQuit({ workspace, folder, journal, failed: assert.ifError });
-  };
+  const settlesIn = (place: string) =>
+    settleLastQuit({
+      workspace: openWorkspace(place),
+      folder,
+      journal: heldJournal(folder),
+      failed: assert.ifError,
+    });
+  const settles = async () => settlesIn(await workspaceFolder(data));
   await settles();
   assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
   await stageBackup(data, copy, TIME);
@@ -318,6 +341,12 @@ void test("a restore that worked puts the notice away, and one that did not leav
   await settles();
   assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
   await stageBackup(data, copy, TIME);
-  await settles();
+  await workspaceFolder(data);
+  // While the restore can still be undone, the notice stays.
+  await unremoved(join(data, "workspace-restore-tried"), () =>
+    assert.rejects(settlesIn(folder), AggregateError),
+  );
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+  await settlesIn(folder);
   assert.deepEqual(await keptDamaged(data), { folder: aside, seen: true });
 });
