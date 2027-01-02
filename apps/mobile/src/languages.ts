@@ -44,6 +44,11 @@ export function languageOf(tags: readonly string[]): Language {
 
 export type Direction = "ltr" | "rtl";
 
+/** Whether a phone with `locales`, its own language first, turns the parts of its system around. */
+export const turnsAround = (
+  locales: readonly { readonly textDirection: Direction | null }[],
+): boolean => locales[0]?.textDirection === "rtl";
+
 /** The first and the last code points of the letters read from right to left: Hebrew to the end of
  * the Arabic blocks, the shapes of both that old texts have, and the two areas that Unicode keeps
  * for other such scripts, as Hanifi Rohingya and Adlam. */

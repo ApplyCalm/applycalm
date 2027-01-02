@@ -10,6 +10,7 @@ import {
   LANGUAGES,
   messageResources,
   faceLanguage,
+  turnsAround,
   writtenFromRight,
 } from "../src/languages.ts";
 
@@ -33,6 +34,14 @@ void test("a page begins at the side its language is written from", () => {
   for (const code of Object.keys(NAMES.en))
     assert.equal(writtenFromRight(code), right.has(code), code);
   assert(writtenFromRight("ar-EG"));
+});
+
+void test("a phone turns its own parts around for its first language alone", () => {
+  const [arabic, english] = [{ textDirection: "rtl" }, { textDirection: "ltr" }] as const;
+  assert.equal(turnsAround([arabic, english]), true);
+  assert.equal(turnsAround([english, arabic]), false);
+  assert.equal(turnsAround([{ textDirection: null }]), false);
+  assert.equal(turnsAround([]), false);
 });
 
 void test("a text is set in the typeface that has its letters", () => {
