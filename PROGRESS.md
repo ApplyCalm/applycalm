@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A look at the import that began before a press on the phone no longer gives Save and the fields back while that press waits for its answer.
 - 2027-01-02 On the phone, a look at the new CV that brings no answer in time can be made again, and a Save the person left shows nothing at the next new CV. A file added at the computer no longer reads as gone (Next 1160, council on `phone-new-cv`).
 - 2027-01-02 A phone's file is read before it takes the place of the one before it, and is turned away once the import became something else meanwhile. A phone's Save that fails leaves the computer's review and its own Save alone. Both are from the council's first round on the new CV from a phone
 - 2027-01-02 A phone's yes to have its CV file read holds for the Codex account and the AI provider it was said for. Another account looked the same to the computer, so the file went there without a word. Now the phone asks again (Next 1160, council on `phone-new-cv`).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The phone shows the button that opens Tailscale in its store before the words on signing in to it, and under the line for a person who set Tailscale up before. Its last step says how the person sees that it works.
 - 2027-01-02 The guide to Tailscale says a press that failed right under its button, names the phones that must be added again after another connection was chosen, and closes with its section. A phone confirms only the address its safe holds, and the computer notes only the one the phone called.
 - 2027-01-02 The phone app tells how Tailscale is set up in the order of the computer's guide, with the store's button under the step that needs it. Where the computer can't be reached, it first says to check that Tailscale is on.
-- 2027-01-02 The guide to Tailscale has three steps, of which the one the person is at stands open and says whom it waits for. A phone now says itself that it keeps the computer's address there, and one phone that came is enough.
