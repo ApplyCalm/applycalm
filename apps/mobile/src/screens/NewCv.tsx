@@ -17,13 +17,14 @@ import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { link } from "../phone.ts";
 import type { Screens } from "../screens.ts";
-import { type NewCvNow, useLink, useNewCv } from "../use.ts";
+import { type NewCvNow, useFileOnItsWay, useLink, useNewCv } from "../use.ts";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { ChooseFile } from "./new-cv/ChooseFile.tsx";
 import { FileThere } from "./new-cv/FileThere.tsx";
 import { NewCvPinned } from "./new-cv/NewCvPinned.tsx";
 import { Reading } from "./new-cv/Reading.tsx";
 import { Review } from "./new-cv/Review.tsx";
+import { usePickNew } from "./new-cv/use-pick-new.ts";
 import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 /** The computer has files of its own in its one import, or builds a CV with the agent. */
@@ -40,14 +41,14 @@ function OtherOpen({ open }: Pick<NewCvNow, "open">) {
 function Ended({ now }: { readonly now: NewCvNow }) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
-  const { end, open } = now;
+  const { end, open, old } = now;
+  const { picking, pick } = usePickNew(open);
+  const way = useFileOnItsWay();
   if (end === undefined) return null;
   const { cv, changed } = end;
   const saved = end.how === "saved";
-  const help = [
-    saved ? t("newCv.savedThereHelp") : t("newCv.goneHelp"),
-    ...(changed ? [t("newCv.notInIt")] : []),
-  ].join(" ");
+  const gone = changed ? t("newCv.goneChangedHelp") : t("newCv.goneHelp");
+  const there = changed ? t("newCv.savedThereChangedHelp") : t("newCv.savedThereHelp");
   const back = () => {
     open.begin();
     navigation.goBack();
@@ -57,10 +58,15 @@ function Ended({ now }: { readonly now: NewCvNow }) {
       icon={saved ? CircleCheck : FileQuestion}
       tone={saved ? "success" : "inkMuted"}
       title={saved ? t("newCv.savedThere") : t("newCv.gone")}
-      help={help}
+      help={saved ? there : gone}
     >
       {cv === null ? (
-        <Button kind="main" label={t("cvs.file.choose")} onPress={open.begin} />
+        <Button
+          kind="main"
+          label={t("cvs.file.choose")}
+          disabled={old || picking || way !== undefined}
+          onPress={() => void pick()}
+        />
       ) : (
         <Button
           kind="main"

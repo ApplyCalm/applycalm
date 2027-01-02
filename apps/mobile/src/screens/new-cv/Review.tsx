@@ -83,12 +83,22 @@ interface ReviewProps {
   readonly draft: NewCvDraft;
 }
 
+/** How often Save was pressed, and the fields it could not take the last time. One that comes after
+ * that is not wrong before the next Save. */
+interface Met {
+  readonly tries: number;
+  readonly names: readonly string[];
+}
+
 /** The fields of the review as they stand, and the press that saves them. */
 function useFields({ now: { open, sending, told }, draft }: ReviewProps) {
-  const [tries, setTries] = useState(0);
+  const [met, setMet] = useState<Met>({ tries: 0, names: [] });
   const values = fieldsIn(draft);
   const read = readDraft(draft);
-  const problems = tries > 0 && "problems" in read ? read.problems : {};
+  const wrong = "problems" in read ? read.problems : {};
+  const problems = Object.fromEntries(
+    Object.entries(wrong).filter(([name]) => met.names.includes(name)),
+  );
   // While nobody knows what became of a Save, a change would not be in it.
   const busy = sending !== undefined || draft.base.saving === true || told === "lost";
   const fields: ReviewFields = {
@@ -96,11 +106,11 @@ function useFields({ now: { open, sending, told }, draft }: ReviewProps) {
     write: open.write,
     off: busy,
     problems,
-    first: { field: Object.keys(problems)[0], tries },
+    first: { field: met.names[0], tries: met.tries },
   };
   const save = () => {
     Keyboard.dismiss();
-    setTries(tries + 1);
+    setMet({ tries: met.tries + 1, names: Object.keys(wrong) });
     void open.save();
   };
   return { fields, save };
