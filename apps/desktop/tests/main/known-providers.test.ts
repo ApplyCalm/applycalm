@@ -56,6 +56,7 @@ void test("a folder saved as a locked value is in no file of the data folder", a
   const { place, file, homes, change } = computer("locked-folder");
   const secrets = toolSecrets(join(place.data, "provider-secrets.json"), {
     available: () => true,
+    there: async () => true,
     encrypt: reversed,
     decrypt: reversed,
   });

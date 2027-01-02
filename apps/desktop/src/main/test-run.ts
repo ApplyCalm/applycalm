@@ -191,6 +191,7 @@ export function encryptionByFile(folder: string): Encryption {
   };
   return {
     available,
+    there: async () => available(),
     encrypt: (text) => (needed(), inKey(Buffer.from(text)).toString("base64")),
     decrypt: (text) => (needed(), inKey(Buffer.from(text, "base64")).toString("utf8")),
   };
