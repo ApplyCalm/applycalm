@@ -3,7 +3,9 @@
 // a group does. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { isAnyPart, lessEnd } from "./answer-words.ts";
 import type { ElementLine } from "./elements.ts";
+import { isBirthDate } from "./guard/birth-date.ts";
 import { mayTakeFile } from "./guard/files.ts";
+import { mayBeADate } from "./guard/first-option.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { mayHead } from "./heads.ts";
 import { depthOf, wordsIn } from "./read-line.ts";
@@ -202,8 +204,10 @@ function nearestTo(read: Read, from: number, first: ElementLine): Nearest {
     const words = line.every((each) => /^\s*- (?:link\b|\/)/.test(each))
       ? ""
       : line.map(wordsIn).join(" ");
-    if (asksNothing(words) || !mayHead(words)) continue;
-    return isQuestion(words) ? { buttons, question: start } : { buttons };
+    if (asksNothing(words)) continue;
+    // A question may be as long as it likes. Any other longer text is one to read.
+    if (isQuestion(words)) return { buttons, question: start };
+    if (mayHead(words)) return { buttons };
   }
   return { buttons };
 }
@@ -225,6 +229,7 @@ function questionsOver(read: Read, { choices, group }: Run): Asked | undefined {
     lines: read.lines.map((line, at) => (at < start ? "" : line)),
   });
   const reads = from(buttonBefore(read, -1, first) + 1);
+  const ofADate = choices.every(({ seen }) => mayBeADate(seen.name));
   const found: Over[] = [];
   let place: Pick<ElementLine, "index" | "depth"> | undefined = first;
   while (place !== undefined) {
@@ -232,9 +237,15 @@ function questionsOver(read: Read, { choices, group }: Run): Asked | undefined {
     const said = saidBefore(reads, before, last);
     // Words out of a group with a name are not its question.
     if (group !== undefined && said.depth <= group.depth) break;
-    // Nothing over a question by itself counts for the choices right after it.
+    // Nothing over a question by itself counts for the choices right after it, but for a birth date
+    // over its months, days or years, as with "Why do we ask?" between.
     const near = found.length === 0 && question > 0;
-    const { words } = near ? saidBefore(from(question), before, last) : said;
+    const words = near
+      ? [
+          ...said.words.filter((each) => ofADate && isBirthDate(each)),
+          ...saidBefore(from(question), before, last).words,
+        ]
+      : said.words;
     // A longer text is one to read, as what the person agrees to.
     const short = words.filter((each) => /[\p{L}\p{N}]/u.test(each) && mayHead(each));
     const asked = [...new Set([short.join(" "), ...short])].filter((each) => each !== "");

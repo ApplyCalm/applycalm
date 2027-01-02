@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A birth date counts over its months also past a question between them, as "Why do we ask?", and a question of more than eight words keeps a notice over it from taking its answers away.
 - 2027-01-02 A tick of a box with no label presses its words also where a star or an error stands beside them. It pressed the block around them, which a page that listens on the words alone did not hear (Next 1204).
 - 2027-01-02 The agent sees and ticks each of several boxes that a page draws in one block, a hidden box and then a part of its own with the words, as the Layui library does. The guard reads the whole block for each of them, so "Date of birth" anywhere in it keeps them the person's. Where the page does not show whose words are whose, none is shown (Next 1203, first half).
 - 2027-01-02 Radio buttons, boxes and switches under a question such as "Date of birth" are the person's also where that question stands over them as plain words or on a button and no group has it as its name. The agent could tick them, and the read said which was on (Next 363, first part).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 On Windows the phone sees the form with the window closed, a browser profile goes without an error notice, the error log goes on past 1 MB, `applycalm-cli start` ends at once, and no clean-up empties a folder the person had linked.
 - 2027-01-02 The draft of one form opens no way out for another form of the page that is whole, as CodeRabbit found. A form whose page saves it for the first time beside a whole one waits for Send it once (Next 1469).
 - 2027-01-02 One press sends one application. A script's copy of a held form goes no more beside it, whether it is JSON, has another order or lacks the pressed button, and the person's own Submit ends such a copy too (Next 419).
-- 2027-01-02 A form that marks nothing as required waits for Send it once every field the person sees has an answer. A look-up of the one answer just typed still goes (Next 414).
