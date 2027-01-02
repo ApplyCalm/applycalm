@@ -6,7 +6,7 @@ import type { ElementHandle, Page } from "playwright-core";
 import { answersInside, type Inside } from "./answers-inside.ts";
 import { onlyTheirs } from "./guard/act.ts";
 import type { Labelled } from "./labelled.ts";
-import { controlOfRef } from "./labelled-control.ts";
+import { controlIn, type Judging } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
 import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
@@ -163,17 +163,18 @@ async function withNames(
  * nothing when its element went while it was read. `shown` is what the guard reads of each element.
  */
 async function isPersons(
-  tab: Page,
+  judging: Judging,
   field: Field,
   found: Found,
   shown: Labelled["seen"],
 ): Promise<boolean | "guard" | undefined> {
   const read = fromRead(field, found.theirs);
+  const { tab } = judging;
   if (typeof read === "boolean") return read;
   const [ref, theirs] = [read.ask, read.theirs ?? false];
   const seen = shown.get(ref) ?? field.seen;
   const lookup = await withElement(tab, ref, async (element) => {
-    const control = await controlOfRef(tab, ref, element, seen);
+    const control = await controlIn(judging, ref, element, seen);
     if (field.asInput === true && !INPUTS.has(control.tag.toUpperCase())) return theirs;
     if (!onlyTheirs(control) && !(await overTheirs(found, element, control))) return theirs;
     await mark(found, { ref, seen, read: control }, element);
@@ -345,11 +346,14 @@ export async function hideValues(
   ];
   const fields = await withNames(tab, { fields: may, inside }, found);
   if (fields === undefined) return undefined;
+  const judging: Judging = { tab, blocks: new Map() };
   const marked: Field[] = [];
   const guarded: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {
     const batch = fields.slice(start, start + BATCH);
-    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found, shown)));
+    const persons = await Promise.all(
+      batch.map((field) => isPersons(judging, field, found, shown)),
+    );
     if (persons.includes(undefined)) return undefined;
     marked.push(
       ...batch.filter((_, index) => persons[index] === true || persons[index] === "guard"),
@@ -369,7 +373,7 @@ export async function hideValues(
     inside.filter(({ list }) => places.has(list)),
   );
   if (answers === undefined) return undefined;
-  const beside = await besideTheirs(tab, tree, (field) => isPersons(tab, field, found, shown));
+  const beside = await besideTheirs(tab, tree, (field) => isPersons(judging, field, found, shown));
   if (beside === undefined) return undefined;
   // A list whose field also holds a value stands among the others already.
   theirs.push(...beside.lists.filter(({ index }) => !places.has(index)));

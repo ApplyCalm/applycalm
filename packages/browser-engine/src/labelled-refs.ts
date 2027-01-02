@@ -19,8 +19,11 @@ export interface Hidden {
   readonly placeholder: string | null;
   /** Whether an attribute of its own says that it is on or off, as a drawn control's does. */
   readonly saysState: boolean;
-  /** Whether a tick presses the words drawn for it, as it has no label. */
-  readonly pressed: boolean;
+  /**
+   * Which block of its frame holds it and the words a tick presses, as it has no label, or null for
+   * one that takes the press itself. Those with the same number share one.
+   */
+  readonly block: number | null;
 }
 
 /** The hidden controls of one frame, as a read found them. */
@@ -139,24 +142,58 @@ export function keepJudged(tab: Page, judged: ReadonlyMap<string, boolean>): voi
 /** The control, the words a tick of it presses, or what holds both. */
 type Part = "input" | "words" | "block";
 
-/** The `part` of the control at `at`, while the page still holds it. */
-function partAt(pairs: Pair[], { at, part: which }: { at: number; part: Part }): unknown {
+/** An element of a control: its `part`, or what stands `up` steps around that in its block. */
+interface Which {
+  readonly part: Part;
+  readonly up: number;
+}
+
+/**
+ * The element `which` names of the control at `at`, while the page still holds it. Around the part
+ * there is none once the block comes, which is a part of its own, nor where the block holds it no
+ * more.
+ */
+function partAt(pairs: Pair[], { at, part: which, up }: Which & { at: number }): unknown {
   const pair = pairs[at];
-  const part = which === "words" ? pair?.by[0] : pair?.[which];
-  const shape: unknown = Reflect.get(globalThis, "Node");
-  const node: unknown = typeof shape === "function" ? Reflect.get(shape, "prototype") : undefined;
-  const connected =
-    typeof node === "object" && node !== null
-      ? Reflect.getOwnPropertyDescriptor(node, "isConnected")?.get
+  const getters = [
+    ["Node", "isConnected"],
+    ["Node", "parentElement"],
+    ["Node", "parentNode"],
+    ["Element", "assignedSlot"],
+    ["Node", "nodeType"],
+    ["ShadowRoot", "host"],
+  ].map(([kind = "", name = ""]) => {
+    const shape: unknown = Reflect.get(globalThis, kind);
+    const node: unknown = typeof shape === "function" ? Reflect.get(shape, "prototype") : undefined;
+    return typeof node === "object" && node !== null
+      ? Reflect.getOwnPropertyDescriptor(node, name)?.get
       : undefined;
-  return connected !== undefined && Reflect.apply(connected, part, []) === true ? part : null;
+  });
+  const [connected, parent, holder, slot, type, host] = getters.map(
+    (getter) => (on: unknown) => (getter === undefined ? undefined : Reflect.apply(getter, on, [])),
+  );
+  const part: unknown = which === "words" ? pair?.by[0] : pair?.[which];
+  const there = (element: unknown) =>
+    element !== undefined && connected?.(element) === true ? element : null;
+  if (up === 0) return there(part);
+  const around: unknown[] = [part];
+  // A click goes up through a slot and out of a shadow root too, which is a fragment with a host.
+  while (around.at(-1) !== pair?.block) {
+    const last = around.at(-1);
+    const root = holder?.(last) ?? null;
+    const out = root !== null && type?.(root) === 11 ? host?.(root) : null;
+    const next = slot?.(last) ?? parent?.(last) ?? out ?? null;
+    if (next === null) return null;
+    around.push(next);
+  }
+  return there(around.slice(0, -1)[up]);
 }
 
 type Use<A> = (element: ElementHandle) => Promise<A>;
 
-async function withPart<A>({ pairs, at }: Own, part: Part, use: Use<A>): Promise<Lookup<A>> {
+async function withPart<A>({ pairs, at }: Own, which: Which, use: Use<A>): Promise<Lookup<A>> {
   // A frame that moved on took its controls with it.
-  const handle = await pairs.evaluateHandle(partAt, { at, part }).catch(() => undefined);
+  const handle = await pairs.evaluateHandle(partAt, { at, ...which }).catch(() => undefined);
   if (handle === undefined) return { gone: true };
   try {
     const element = handle.asElement();
@@ -169,19 +206,25 @@ async function withPart<A>({ pairs, at }: Own, part: Part, use: Use<A>): Promise
 /** Uses the hidden control `ref` names, and lets it go after, as `withElement` does another. */
 export async function withOwn<A>(tab: Page, ref: string, use: Use<A>): Promise<Lookup<A>> {
   const named = ownOf(tab, ref);
-  return named === undefined ? { gone: true } : withPart(named, "input", use);
+  return named === undefined ? { gone: true } : withPart(named, { part: "input", up: 0 }, use);
 }
 
 /**
- * Uses the words a tick of `ref` presses, or the block that holds them and the control, or nothing
- * for a control that takes the press itself.
+ * Uses the words a tick of `ref` presses, what stands `up` steps around them in their block, which is
+ * gone once the block comes, or the block that holds them and the control, or nothing for a control
+ * that takes the press itself.
  */
 export async function withWords<A>(
   tab: Page,
-  { ref, part }: { readonly ref: string; readonly part: "words" | "block" },
+  {
+    ref,
+    part,
+    up = 0,
+  }: { readonly ref: string; readonly part: "words" | "block"; readonly up?: number },
   use: (words: ElementHandle | undefined) => Promise<A>,
 ): Promise<Lookup<A>> {
   const named = ownOf(tab, ref);
-  if (named?.said.pressed !== true) return { gone: false, value: await use(undefined) };
-  return withPart(named, part, use);
+  if ((named?.said.block ?? null) === null || named === undefined)
+    return { gone: false, value: await use(undefined) };
+  return withPart(named, { part, up }, use);
 }

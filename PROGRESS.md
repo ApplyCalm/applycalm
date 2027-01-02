@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The agent sees and ticks each of several boxes that a page draws in one block, a hidden box and then a part of its own with the words, as the Layui library does. The guard reads the whole block for each of them, so "Date of birth" anywhere in it keeps them the person's. Where the page does not show whose words are whose, none is shown (Next 1203, first half).
 - 2027-01-02 Radio buttons, boxes and switches under a question such as "Date of birth" are the person's also where that question stands over them as plain words or on a button and no group has it as its name. The agent could tick them, and the read said which was on (Next 363, first part).
 - 2027-01-02 Next says which points are done or stand in it twice, and the roadmap has the score of the last runs on the saved forms, 259 and 260 of 263.
 - 2027-01-02 Next lists the three points that the trial on Linux left open.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 One press sends one application. A script's copy of a held form goes no more beside it, whether it is JSON, has another order or lacks the pressed button, and the person's own Submit ends such a copy too (Next 419).
 - 2027-01-02 A form that marks nothing as required waits for Send it once every field the person sees has an answer. A look-up of the one answer just typed still goes (Next 414).
 - 2027-01-02 A tab of the person's with something typed in it stays while they are at its application, in any page of the app (Next 1138).
-- 2027-01-02 The agent opens a closed part of a form by the button that is its heading, one part at a time, in place of giving the tab to the person before it filled anything. What a page sends as a part opens waits for the person, as after Next. A toggle, a part that shows "Bank details" and "Give consent" stay the person's (Next 460).

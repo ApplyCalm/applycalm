@@ -90,6 +90,15 @@ async function fileRun(name: string, at: { page: string; result: string }): Prom
   throw new Error(`tab-host has no run ${name}`);
 }
 
+/** The runs on forms that hide their choices and draw them. */
+async function labelledRun(name: string, at: { page: string; result: string }) {
+  if (name === "labelled") return (await import("./tab-labelled.ts")).labelledOfTab(at);
+  if (name === "drawn-boxes") return (await import("./tab-drawn-boxes.ts")).drawnBoxesOfTab(at);
+  if (name === "labelled-cases")
+    return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab(at);
+  throw new Error(`tab-host has no run ${name}`);
+}
+
 /** The runs that press the buttons of a form's steps, and those of its closed parts. */
 async function pressRun(name: "steps" | "closed-parts", at: { page: string; result: string }) {
   if (name === "steps") return (await import("./tab-steps.ts")).stepsOfTab(at);
@@ -173,12 +182,10 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-settles.ts")).settlesOfTab({ page, result });
       if (run === "find") return (await import("./tab-find.ts")).findOnTab({ page, result });
       if (run === "point") return (await import("./tab-point.ts")).pointOnTab({ page, result });
-      if (run === "labelled")
-        return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
+      if (run === "labelled" || run === "labelled-cases" || run === "drawn-boxes")
+        return labelledRun(run, { page, result });
       if (run === "left-frames")
         return (await import("./tab-left-frames.ts")).leftFramesOfTab({ page, result });
-      if (run === "labelled-cases")
-        return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
       if (run === "profiles" || run === "recorded") return keptRun(run, { page, result });
       if (run?.startsWith("phone-")) return phoneRun(run, { page, result });
       if (run === "covered")

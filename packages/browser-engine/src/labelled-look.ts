@@ -46,7 +46,10 @@ export interface Look extends Elements {
   readonly takesPress: (element: unknown) => boolean;
 }
 
-/** The words a person sees in `from`, up to the element `until` when it is given. */
+/**
+ * The words a person sees in `from`, up to the element `until` when it is given. All the words of an
+ * element are read once.
+ */
 export type Words = (from: unknown, until?: unknown) => string;
 
 export function elementsOnPage(kit: Kit): Elements {
@@ -193,16 +196,25 @@ export function wordsOnPage({ kit, look }: { kit: Kit; look: Look }): Words {
     const gap = look.style(node, "display") === "inline" ? "" : " ";
     return [gap, ...inside(node), gap];
   };
-  return (from, until) => {
+  const known = new Map<unknown, string>();
+  const read: Words = (from, until) => {
     const said: string[] = [];
     const stack: unknown[] = [from];
     while (stack.length > 0 && !state.unread) {
       const node = stack.pop();
       if (until !== undefined && node === until) break;
-      charge(typeof node === "string" ? node.length : 1);
-      if (typeof node === "string") said.push(node);
-      else stack.push(...partsOf(node).toReversed());
+      // The blanks a page is laid out with are no words, and take no time.
+      const part = typeof node === "string" ? node.replaceAll(/\s+/g, " ") : undefined;
+      charge(part?.length ?? 1);
+      if (part === undefined) stack.push(...partsOf(node).toReversed());
+      else said.push(part);
     }
     return said.join("").replaceAll(/\s+/g, " ").trim();
+  };
+  return (from, until) => {
+    if (until !== undefined) return read(from, until);
+    const words = known.get(from) ?? read(from);
+    known.set(from, words);
+    return words;
   };
 }

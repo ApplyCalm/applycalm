@@ -79,6 +79,7 @@ export type HostRun =
   | "point"
   | "labelled"
   | "labelled-cases"
+  | "drawn-boxes"
   | "left-frames"
   | "covered"
   | "closed-parts"
@@ -261,6 +262,10 @@ export const labelledInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's reads of the small pages of labelled-cases.html, on `address`. */
 export const labelledCasesInHost = (folder: string, address: string) =>
   runHost(folder, address, "labelled-cases");
+
+/** Runs tab-host.ts's ticks of the boxes a page draws beside their words, on `address`. */
+export const drawnBoxesInHost = (folder: string, address: string) =>
+  runHost(folder, address, "drawn-boxes");
 
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
