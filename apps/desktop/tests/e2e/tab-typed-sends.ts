@@ -354,3 +354,19 @@ export const typedLoadsOfTab = (run: Run) =>
     sameFramed: await types(tab, "Shift hours", "40"),
     otherFramed: await types(tab, "Shift code", "40"),
   }));
+
+/** Types dates in boxes whose page sends a form with the typing, or as a key goes up after it. */
+export const typedDatesOfTab = (run: Run) =>
+  pressesOf(run, async (tab) => {
+    const dates = {
+      // The page fills the last answer this form requires, so it was not whole before the typing.
+      filled: await types(tab, "End date", "02/09/2027"),
+      // A field typed in before is let go of while the page waits for the load it sent.
+      sent: await types(tab, "Joining date", "02/09/2027"),
+      loads: await types(tab, "Proof date", "02/09/2027"),
+      posts: await types(tab, "Tasting date", "02/09/2027"),
+    };
+    const first = await types(tab, "Tray name", "Mira Haddad");
+    const beside = await types(tab, "Leaving date", "02/09/2027");
+    return { ...dates, first, beside, ups: await inPage(tab.page, "window.ups()") };
+  });

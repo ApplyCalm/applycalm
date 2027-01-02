@@ -195,10 +195,7 @@ async function pressKey(
   return ACTED;
 }
 
-/**
- * The act the guard allowed. Text is filled with no key, so no key can press a button. Only Escape
- * follows a date whose calendar opened (typed-date.ts).
- */
+/** The act the guard allowed. Text is filled with no key, so no key can press a button. */
 async function perform(
   element: ElementHandle,
   control: Control,

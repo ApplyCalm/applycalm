@@ -6,6 +6,7 @@ import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import {
   agentPressed,
+  fileHeld,
   keepsTyped,
   MOST_MS,
   type PressedForm,
@@ -410,7 +411,7 @@ export async function typedChange<A>(
 /**
  * Runs `move`, which gives `field` the focus or takes it with no text typed, as `typedChange` runs the
  * typing of `text` there: a page may send its form for either once it has all it requires, as it
- * stands or with that text.
+ * stands or with that text. What waited for the step before this one waits on.
  */
 export async function focusChange<A>(
   field: ElementHandle,
@@ -419,7 +420,9 @@ export async function focusChange<A>(
   move: () => Promise<A>,
 ): Promise<A> {
   const { page } = working;
-  const file = either(wholeOf(await formRead(field, null)), wholeOf(await formRead(field, text)));
+  const before = fileHeld(page, Date.now());
+  const own = either(wholeOf(await formRead(field, null)), wholeOf(await formRead(field, text)));
+  const file = either(before, own);
   if (file !== undefined) return heldChange(field, working, move, async () => wholeOn(page, file));
   working.stillAtWork();
   return asAgent(page, move);

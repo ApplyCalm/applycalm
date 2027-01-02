@@ -95,7 +95,6 @@ const reader: Reader = {
   around: () => null,
   is: (one, what) => what === "select" && read(one, ({ kind }) => kind === "HTMLSelectElement"),
   sees: (one) => read(one, ({ shows }) => shows),
-  styleOf: () => "",
   textIn: (one) => read(one, ({ text }) => text),
   valueIn: (one) => read(one, ({ value, words }) => (words === "" ? value : words)),
   stateOf: (one) => read(one, ({ html }) => html),

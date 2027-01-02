@@ -74,6 +74,7 @@ async function typedRun(name: string, at: { page: string; result: string }): Pro
   if (name === "typed-sends") return typed.typedSendsOfTab(at);
   if (name === "typed-leaves") return typed.typedLeavesOfTab(at);
   if (name === "typed-loads") return typed.typedLoadsOfTab(at);
+  if (name === "typed-dates") return typed.typedDatesOfTab(at);
   if (name === "typed-besides") return typed.typedBesidesOfTab(at);
   if (name === "typed-unmarked") return typed.typedUnmarkedOfTab(at);
   if (name === "typed-shut") return (await import("./tab-read-only.ts")).readOnlyOfTab(at);
