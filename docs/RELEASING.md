@@ -126,4 +126,4 @@ The first signed Mac release keeps the sign-ins people already have. The same te
 
 ## Build on your own computer
 
-`bun run desktop:build --mac` makes the Mac installers in `apps/desktop/dist/pack-mac`. Use `--win` for Windows and `--linux` for Linux. The secrets work as environment variables here too. Sign Windows builds on Windows, as Microsoft's signing tool runs there.
+`bun run desktop:build --mac` makes the Mac installers in `apps/desktop/dist/pack-mac`. Use `--win` for Windows and `--linux` for Linux. On Linux the `.deb` also needs `ar`, from the package `binutils`. The secrets work as environment variables here too. Sign Windows builds on Windows, as Microsoft's signing tool runs there.
