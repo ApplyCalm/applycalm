@@ -15,7 +15,7 @@ import type { PhoneLive } from "./phone-live.ts";
 import type { PhoneMeeting } from "./phone-meeting.ts";
 import { offServer } from "./phone-off-server.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
-import type { Caller as Visitor, Visit } from "./phone-socket.ts";
+import type { Caller as Visitor, CameTo, Visit } from "./phone-socket.ts";
 import type { Pairing } from "./phone-pairing.ts";
 import { shortened } from "./phone-tab.ts";
 import { welcomeOf } from "./phone-welcome.ts";
@@ -28,8 +28,9 @@ export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   readonly meeting: Pick<PhoneMeeting, "keyFor" | "kept"> | undefined;
   readonly live: PhoneLive;
   readonly changed: () => void;
-  /** Hears that `phone` came over Tailscale to this computer at `place`. */
-  readonly cameOverTailscale: (phone: number, place: Computer) => Promise<void>;
+  /** Hears where `phone` came to this computer, or of its port alone where a phone that came
+   * through the server was told it. */
+  readonly cameTo: (phone: number, at: Partial<CameTo> & Pick<CameTo, "port">) => Promise<void>;
   /** Takes back what a phone the person removed still waits for. */
   readonly removed: (phone: number) => Promise<void>;
   readonly failed: (error: unknown) => void;
@@ -340,7 +341,6 @@ export class PhoneGuests {
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
     await this.#welcome(guest);
-    this.#notesWay(guest, id);
     if (!isGone(guest)) guest.beats?.start();
     this.#needs.forget();
     this.#tabLocked = this.#options.live.locked() === "ownSetup";
@@ -360,12 +360,9 @@ export class PhoneGuests {
     await guest.end.allow(welcome);
     guest.welcome = welcome;
     this.#sits(guest);
-  }
-
-  /** Only Settings shows it, so the phone does not wait for it and goes on without it. */
-  #notesWay({ overTailscale }: Guest, id: number): void {
-    const { cameOverTailscale, failed, place } = this.#options;
-    if (overTailscale) void cameOverTailscale(id, place()).catch(failed);
+    const at = guest.at ?? (here.hosts.length > 0 ? { port: here.port } : undefined);
+    // Only Settings shows it, so the phone does not wait for it and goes on without it.
+    if (at !== undefined) void this.#options.cameTo(guest.phone, at).catch(this.#options.failed);
   }
 
   /** The phone hangs up right after it asks for this, so its connection is not waited for. */

@@ -1,4 +1,3 @@
-import { Button } from "@applycalm/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { PhonesView } from "../../../shared/phones.ts";
@@ -13,13 +12,14 @@ export function AccessNote({
   access,
   served,
   connected,
-  onOtherPort,
+  otherPort,
 }: {
   readonly access: PhonesView["access"];
   readonly served: boolean;
   /** A phone is here, so the firewall lets them in. */
   readonly connected: boolean;
-  readonly onOtherPort: () => void;
+  /** The button that takes another port, after the words on what that costs. */
+  readonly otherPort: ReactNode;
 }): ReactNode {
   const { t } = useTranslation();
   const taken = access.state === "portTaken" || "taken" in access;
@@ -44,10 +44,8 @@ export function AccessNote({
       </p>
       {taken ? (
         <>
-          <Button size="small" onClick={onOtherPort}>
-            {t("settings.phones.otherPort")}
-          </Button>
           <p className="text-small text-ink-muted">{t("settings.phones.portTakenHelp")}</p>
+          {otherPort}
         </>
       ) : null}
     </div>

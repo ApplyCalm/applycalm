@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
@@ -17,11 +18,19 @@ import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { hearsPast, type KnownPhone, scriptedPhone } from "../scripted-phone.ts";
 import { atServer, away, holdClock, isHere, later, near, VERSION } from "./phone-away.ts";
-import { paired, withPhones } from "./phone-desk.ts";
+import { type Desk, HERE, paired, withPhones } from "./phone-desk.ts";
 
 const beat = async (phone: KnownPhone, number: number) => {
   assert.deepEqual(await hearsPast("list", phone), { type: "beat", number });
 };
+
+/** What the phone is told once the computer's port is another one than `before`. */
+async function heardPort(phone: KnownPhone, before: number) {
+  for (;;) {
+    const said = await welcomed(phone);
+    if (said.port !== before) return said;
+  }
+}
 
 void test("a phone away from home is let in through the server, and the next call finds one too", () =>
   atServer(async (at) => {
@@ -37,6 +46,43 @@ void test("a phone away from home is let in through the server, and the next cal
     await welcomed(again);
     await endsFor(phone);
     assert.equal(await isHere(desk), true);
+  }));
+
+/** Another program holds `port` on one network, and the person takes another one. */
+async function takesOther(desk: Desk, port: number): Promise<void> {
+  const other = createServer().unref();
+  other.listen(port, "::1");
+  await once(other, "listening");
+  desk.addresses = [HERE, "::1"];
+  // Settings looks at the addresses, and the page reads again once that is done.
+  await desk.until(({ access }) => ("taken" in access ? true : undefined));
+  await desk.access.otherPort();
+  other.close();
+}
+
+const firstPhone = async ({ access }: Desk) => (await access.view()).phones[0];
+
+void test("a phone that is here through the server needs no new code after another connection", () =>
+  atServer(async (at) => {
+    const { desk } = at;
+    const { phone, invite } = await away(at);
+    await takesOther(desk, invite.port);
+    const { port } = await heardPort(phone, invite.port);
+    assert.notEqual(port, invite.port);
+    const known = await firstPhone(desk);
+    assert.deepEqual([known?.here, known?.tailscale], [true, "notYet"]);
+  }));
+
+void test("a phone that can come back through the server needs none either, until that way is off", () =>
+  atServer(async (at) => {
+    const { desk } = at;
+    const { phone, invite } = await away(at);
+    phone.leave();
+    await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
+    await takesOther(desk, invite.port);
+    assert.equal((await firstPhone(desk))?.tailscale, "notYet");
+    await desk.access.throughServer(false);
+    assert.equal((await firstPhone(desk))?.tailscale, "addAgain");
   }));
 
 void test("a phone hears that it is to keep no key while the way through the server is off", async () => {

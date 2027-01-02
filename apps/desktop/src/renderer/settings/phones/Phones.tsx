@@ -18,6 +18,8 @@ import { TailscaleGuide } from "./TailscaleGuide.tsx";
 export type PhoneActions = Omit<PhonesBridge, "getPhones" | "onPhonesChanged">;
 
 interface PhonesProps {
+  /** The section is the one on show. Settings keeps it alive while another one is. */
+  readonly visible: boolean;
   readonly view: PhonesView;
   /** The code on show is too old to use. */
   readonly codeEnded: boolean;
@@ -76,7 +78,11 @@ function AccessRow({
         access={access}
         served={isServed(away)}
         connected={connected}
-        onOtherPort={() => run(actions.otherPhonePort())}
+        otherPort={
+          <Button size="small" onClick={() => run(actions.otherPhonePort())}>
+            {t("settings.phones.otherPort")}
+          </Button>
+        }
       />
       <p className="text-small text-ink-muted">{awakeWords(t, systemHere())}</p>
     </SettingsRow>
@@ -144,6 +150,9 @@ function PhoneRow({
         </Button>
       }
     >
+      {phone.tailscale === "addAgain" ? (
+        <p className="text-small text-ink-muted">{t("settings.phones.addAgain")}</p>
+      ) : null}
       <PhoneAway away={off || !served ? null : phone.away} />
       <PhoneNotices notices={phone.notices} off={off} />
     </SettingsRow>
@@ -282,13 +291,14 @@ function AccessSection({
 }
 
 /** Settings' Phones: Phone access, adding a phone and the phones allowed (ARCHITECTURE §8). */
-export function Phones({ view, codeEnded, actions, look }: PhonesProps) {
+export function Phones({ visible, view, codeEnded, actions, look }: PhonesProps) {
   const { t } = useTranslation();
   const { access, away, phones, pairing } = view;
   const [failed, setFailed] = useState<Failed | undefined>(undefined);
   const add = useRef<HTMLButtonElement>(null);
   const guide = useRef<HTMLButtonElement>(null);
   const [guided, setGuided] = useState(false);
+  if (guided && !visible) setGuided(false);
   const run: Run = (action, what = "other") => {
     setFailed(undefined);
     action.catch(() => setFailed(what));
@@ -319,13 +329,9 @@ export function Phones({ view, codeEnded, actions, look }: PhonesProps) {
       {/* A phone added from the guide brings the person back to it. */}
       {guided && pairing === null ? (
         <TailscaleGuide
-          {...{ view, look, actions, run }}
-          failed={failed !== undefined}
+          {...{ view, look, actions }}
           focusAfter={guide}
-          onClose={() => {
-            setFailed(undefined);
-            setGuided(false);
-          }}
+          onClose={() => setGuided(false)}
         />
       ) : null}
       {pairing === null ? null : (

@@ -4,13 +4,14 @@ import type { Computer } from "@applycalm/core/phone-link/messages";
 import type { Beats } from "./phone-beat.ts";
 import { FileParts } from "./phone-file.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
+import type { CameTo } from "./phone-socket.ts";
 
 export interface Guest {
   /** Its place among all who called, so the newer of two connections is known. */
   readonly call: number;
   readonly end: ComputerEnd;
   readonly known: () => void;
-  readonly overTailscale: boolean;
+  readonly at: CameTo | undefined;
   /** Tells how old its words are, for a phone that came through ApplyCalm's own server. */
   readonly beats: Beats | undefined;
   /** The key it holds, once the connection is open. */
@@ -31,7 +32,7 @@ export interface Guest {
 
 /** A caller that said nothing yet. */
 export const newGuest = (
-  caller: Pick<Guest, "call" | "end" | "known" | "overTailscale" | "beats">,
+  caller: Pick<Guest, "call" | "end" | "known" | "at" | "beats">,
 ): Guest => ({
   ...caller,
   key: undefined,

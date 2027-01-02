@@ -5,8 +5,8 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { type AddressInfo, isIPv6, type Socket } from "node:net";
 import { type WebSocket, WebSocketServer } from "@effect/platform-node/NodeWS";
 import type { Place } from "@applycalm/core/phone-link/messages";
-import { isNearby, isTailscaleAddress } from "./phone-addresses.ts";
-import { type Caller, readsPhone, type Visit, wireOf } from "./phone-socket.ts";
+import { isNearby } from "./phone-addresses.ts";
+import { type Caller, type CameTo, readsPhone, type Visit, wireOf } from "./phone-socket.ts";
 
 /** The longest message of the encrypted connection, one part of it (channel.ts). */
 export const FRAME_MAX = 65_535;
@@ -173,14 +173,16 @@ export class PhoneListener {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    this.#upgrades.handleUpgrade(request, socket, head, (phone) => this.#welcome(phone, socket));
+    this.#upgrades.handleUpgrade(request, socket, head, (phone) =>
+      this.#welcome(phone, socket, { host: at.address, port: at.port }),
+    );
   }
 
-  #welcome(phone: WebSocket, socket: Socket): void {
+  #welcome(phone: WebSocket, socket: Socket, at: CameTo): void {
     const visit = this.#options.meet({
       wire: wireOf(phone),
       known: () => this.#known(socket),
-      overTailscale: isTailscaleAddress(this.#sockets.get(socket) ?? ""),
+      at,
     });
     this.#visits.set(socket, visit);
     const busy = readsPhone(phone, visit, this.#options.failed);

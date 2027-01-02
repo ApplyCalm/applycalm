@@ -460,13 +460,14 @@ export class PhoneLink {
   async #moved(computer: Computer): Promise<void> {
     const saved = saysKept(this, this.#call, computer);
     const at = this.#there ? undefined : this.#host;
-    if (await this.#keeps((kept) => keptAfter(kept, computer, at))) saved(this.#kept);
+    saved(await this.#keeps((kept) => keptAfter(kept, computer, at)));
   }
 
-  /** Keeps what `next` makes of the computer, and answers whether the safe holds it. */
-  async #keeps(next: (kept: Kept) => Kept): Promise<boolean> {
+  /** Keeps what `next` makes of the computer, and answers what the safe holds of it then. By that
+   * time the phone can have heard of another place, which the safe may still refuse. */
+  async #keeps(next: (kept: Kept) => Kept): Promise<Kept | undefined> {
     const before = this.#kept;
-    if (before === undefined) return false;
+    if (before === undefined) return undefined;
     const after = next(before);
     if (!sameKept(before, after)) this.#kept = after;
     const held = await this.#keep.write(after);
@@ -476,7 +477,7 @@ export class PhoneLink {
       this.#kept = keptRefused(before, after);
       this.#showPaired({});
     }
-    return held;
+    return held ? after : undefined;
   }
 
   /** Hands the safe what it refused before, such as that a key is gone, as the app would call the

@@ -92,7 +92,7 @@ export class PhoneAccess {
     this.#guests = new PhoneGuests({
       ...options,
       meeting: this.#meeting,
-      cameOverTailscale: (phone, place) => this.#tailscale.heard(phone, place, true),
+      cameTo: (phone, at) => this.#tailscale.came(phone, at),
       removed: async (phone) => {
         await Promise.all([removed(phone), this.#meeting?.sweep(), this.#tailscale.sweep()]);
       },
@@ -230,6 +230,8 @@ export class PhoneAccess {
     return this.#turns.inTurn(async () => {
       const listening = this.#listening;
       if (listening.state !== "portTaken" && !("taken" in listening)) return;
+      const before = this.#saved()?.port;
+      if (before !== undefined) await this.#tailscale.leaves(before);
       const next = this.#newListener();
       try {
         const opened = await this.#firstPort(next, this.#options.addresses());
@@ -243,6 +245,8 @@ export class PhoneAccess {
       this.#listener.close();
       this.#listener = next;
       this.#options.changed();
+      // One that is here through the server hears the new port, and need not be added again.
+      await this.#guests.moved();
     });
   }
 
@@ -278,7 +282,7 @@ export class PhoneAccess {
   async confirmPlace(place: Place, asker: Asker): Promise<void> {
     checkStill(asker);
     if (asker.phone === undefined) throw new Refused("Only a phone says what it keeps.");
-    await this.#tailscale.heard(asker.phone, place, false);
+    await this.#tailscale.keeps(asker.phone, place);
   }
 
   /**
@@ -330,13 +334,16 @@ export class PhoneAccess {
   ): Promise<Phone | undefined> {
     const tailscale = await this.#tailscale.of(phone.id, { hosts, port: this.#saved()?.port });
     if (tailscale === undefined) return undefined;
+    const away = (await this.#meeting?.knows(phone.id)) ?? null;
+    // It hears this computer's new port through the server, and needs no new code.
+    const served = away === true && this.#saved()?.throughServer === true;
     return {
       ...phone,
       id: String(phone.id),
       here: this.#guests.isHere(phone.id),
       notices: notices.get(phone.id) ?? null,
-      away: (await this.#meeting?.knows(phone.id)) ?? null,
-      tailscale,
+      away,
+      tailscale: tailscale === "addAgain" && served ? "notYet" : tailscale,
     };
   }
 

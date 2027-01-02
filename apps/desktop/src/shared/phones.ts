@@ -8,8 +8,9 @@ const PhoneNoticesSchema = Schema.Literals(["on", "failing", "outdated"]);
 export type PhoneNoticesGo = typeof PhoneNoticesSchema.Type;
 
 /** What is known of a phone's way over Tailscale: it has come that way, it said that it keeps this
- * computer's address there, or neither. Whether Tailscale is on at the phone nobody can see here. */
-const OverTailscaleSchema = Schema.Literals(["came", "kept", "notYet"]);
+ * computer's address there, or neither. One that knows this computer at another port finds it no way
+ * at all, and has to be added again. Whether Tailscale is on at the phone nobody can see here. */
+const OverTailscaleSchema = Schema.Literals(["came", "kept", "notYet", "addAgain"]);
 export type OverTailscale = typeof OverTailscaleSchema.Type;
 
 const PhoneSchema = Schema.Struct({

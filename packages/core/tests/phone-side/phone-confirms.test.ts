@@ -19,7 +19,8 @@ import {
 import { TestClock } from "./test-clock.ts";
 import { HERE, until } from "./test-computer.ts";
 
-const THERE = "100.64.0.9";
+/** An address of Tailscale's that no computer has, and the one of another account. */
+const [THERE, ELSEWHERE] = ["100.64.0.9", "100.64.0.77"] as const;
 const calls = [...FIRST_CALLS, "confirmPlace"];
 /** What a computer with Tailscale on says of itself. */
 const withTailscale = ({ computer }: Here) => ({
@@ -61,6 +62,29 @@ void test("a phone says what it keeps once its safe has it, and on each connecti
       hosts: [HERE, THERE],
       port: computer.place.port,
     });
+  }),
+);
+
+void test("a phone says the place that its safe has, and not one it heard of since", LIMIT, () =>
+  here(async (at) => {
+    const { link, computer, box } = at;
+    await paired(at);
+    link.back();
+    link.front();
+    const guest = await computer.guest(2);
+    const [first, second] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    box.slow = first.promise;
+    await guest.end.allow(withTailscale(at));
+    await connection(link, "open");
+    await guest.end.allow({ ...withTailscale(at), hosts: [HERE, ELSEWHERE] });
+    await asked(at, guest);
+    box.slow = second.promise;
+    first.resolve();
+    const { port } = computer.place;
+    assert.deepEqual((await callTo(guest, "confirmPlace")).input, { hosts: [HERE, THERE], port });
+    second.resolve();
+    const { input } = await callTo(guest, "confirmPlace", 2);
+    assert.deepEqual(input, { hosts: [HERE, ELSEWHERE], port });
   }),
 );
 

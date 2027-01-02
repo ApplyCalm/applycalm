@@ -61,6 +61,7 @@ export function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
     came: t("settings.phones.overCame"),
     kept: t("settings.phones.overKept"),
     notYet: t("settings.phones.overNotYet"),
+    addAgain: t("settings.phones.overAddAgain"),
   };
   if (phones.length === 0) return null;
   return (
@@ -109,7 +110,7 @@ export function TailscaleRow({ view, opener, onGuide }: TailscaleRowProps) {
             {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
           </span>
           <Button ref={opener} size="small" onClick={onGuide}>
-            {tailscale ? t("settings.phones.guide.show") : t("settings.phones.guide.open")}
+            {t("settings.phones.guide.open")}
           </Button>
         </>
       }

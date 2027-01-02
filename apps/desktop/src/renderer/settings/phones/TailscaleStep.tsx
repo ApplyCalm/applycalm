@@ -1,6 +1,6 @@
-// The frame of a step in the guide to Tailscale, and what it waits for.
+// The frame of a step in the guide to Tailscale, its button and what it waits for.
 import { Collapsible } from "@base-ui/react/collapsible";
-import { FOCUS, Icon } from "@applycalm/ui";
+import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { Check, ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,31 +12,75 @@ import { GUIDE_STEPS, type GuideNow, type GuideStep } from "./tailscale-steps.ts
 /** Long enough to get Tailscale and sign in, or to fetch the phone. */
 const LATE_MS = 60_000;
 
+/** Whether a minute went by since `waits` was first true. A phone that drops and comes back does not
+ * start it again. */
+function useLate(waits: boolean): boolean {
+  const [began, setBegan] = useState(waits);
+  const [isLate, setLate] = useState(false);
+  if (waits && !began) setBegan(true);
+  useEffect(() => {
+    if (!began) return undefined;
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [began]);
+  return waits && isLate;
+}
+
 interface WaitsProps {
-  /** Whom the guide waits for. */
-  readonly children: string;
+  /** What the guide waits for, a line each, or none when nothing can come. */
+  readonly lines: readonly string[];
   /** What to look at when nothing came for a minute. */
   readonly late?: string;
 }
 
-/** Says that the guide still looks, and for whom. */
-export function Waits({ children, late }: WaitsProps) {
-  const [isLate, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), LATE_MS);
-    return () => clearTimeout(timer);
-  }, []);
+/** Says that the guide still looks, and for what. */
+export function Waits({ lines, late }: WaitsProps) {
+  const isLate = useLate(lines.length > 0);
   return (
     <>
-      <div className="flex items-start gap-2 text-ink">
-        <span className="mt-0.5 flex">
-          <Turning />
-        </span>
-        <p className="wrap-anywhere">{children}</p>
-      </div>
+      {lines.map((line) => (
+        <div key={line} className="flex items-start gap-2 text-ink">
+          <span className="mt-0.5 flex">
+            <Turning />
+          </span>
+          <p className="wrap-anywhere">{line}</p>
+        </div>
+      ))}
       <p role="status" className="empty:hidden">
         {isLate ? late : null}
       </p>
+    </>
+  );
+}
+
+/** How a step's button looks: filled in the step the person is at, unless another one is there. */
+export const buttonLook = (main: boolean) =>
+  main ? ({ kind: "main", size: "usual" } as const) : ({ kind: "quiet", size: "small" } as const);
+
+interface StepButtonProps {
+  readonly main: boolean;
+  readonly action: () => Promise<void>;
+  readonly children: string;
+}
+
+/** A button of a step, with the word under it when its press did not work. */
+export function StepButton({ main, action, children }: StepButtonProps) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const press = () => {
+    setFailed(false);
+    action().catch(() => setFailed(true));
+  };
+  return (
+    <>
+      <Button {...buttonLook(main)} onClick={press}>
+        {children}
+      </Button>
+      {failed ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.phones.failed")}
+        </p>
+      ) : null}
     </>
   );
 }

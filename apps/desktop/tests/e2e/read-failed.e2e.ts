@@ -6,11 +6,10 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { DatabaseSync } from "node:sqlite";
-import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Locator } from "playwright-core";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
+import { without } from "./table-away.ts";
 
 const neverInFront = watchFront();
 const shots = fileURLToPath(new URL("../../dist/e2e/read-failed", import.meta.url));
@@ -26,21 +25,6 @@ const PAGES: readonly (readonly [route: string, table: string, words: string, re
   ["settings/browser", "confirmed_sites", "settings.sites.loadFailed", "settings.sites.none"],
   ["settings/usage", "usage_counts", "usage.readFailed", "usage.empty"],
 ];
-
-/** Takes `table` away from the app on `userData`, and gives what puts it back. */
-function without(userData: string, table: string): () => void {
-  const change = (from: string, to: string) => {
-    const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-    try {
-      db.exec(`PRAGMA busy_timeout = 5000; PRAGMA legacy_alter_table = ON;`);
-      db.exec(`ALTER TABLE "${from}" RENAME TO "${to}"`);
-    } finally {
-      db.close();
-    }
-  };
-  change(table, `${table}_away`);
-  return () => change(`${table}_away`, table);
-}
 
 /** Waits for the read that the next press on `button` starts to end, with the table still away. */
 const readsOnce = (button: Locator) =>

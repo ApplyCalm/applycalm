@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  atHome,
+  cameNames,
+  canTry,
   guideNow,
   stopsNow,
-  waitsFor,
 } from "../../../../src/renderer/settings/phones/tailscale-steps.ts";
 import type { OverTailscale, Phone, PhonesView } from "../../../../src/shared/phones.ts";
 
@@ -47,6 +49,12 @@ void test("one phone that keeps the address is enough for the step at home", () 
   assert.deepEqual(now({ phones: [phone("notYet", "Old phone"), phone("kept")] }), last);
 });
 
+void test("a phone that has to be added again ticks nothing, and the step at home is next", () => {
+  const phones = [phone("addAgain")];
+  assert.deepEqual(now({ phones }), { done: ["computer"], current: "home" });
+  assert.deepEqual(now({ tailscale: false, phones }), { done: [], current: "computer" });
+});
+
 void test("one phone that came finishes the guide, whatever another one still needs", () => {
   const finished = { done: ["computer", "home", "phone"], current: undefined };
   assert.deepEqual(now({ phones: [phone("came")] }), finished);
@@ -75,8 +83,36 @@ void test("what keeps the phones from this computer is known, a port held on som
   assert.equal(stops({ tailscale: false, access: { state: "off" } }), "accessOff");
 });
 
-void test("a step waits for the phones that can do it now", () => {
-  const phones = [phone("notYet", "Old phone"), phone("kept", "New phone")];
-  assert.deepEqual(waitsFor("home", phones), ["Old phone", "New phone"]);
-  assert.deepEqual(waitsFor("phone", phones), ["New phone"]);
+void test("at home, each phone is waited for by what it still has to do", () => {
+  const phones = [
+    { ...phone("notYet", "Old app"), here: true },
+    phone("notYet", "In a drawer"),
+    phone("addAgain", "Cut off"),
+    { ...phone("kept", "Ready"), here: true },
+  ];
+  assert.deepEqual(atHome(phones), {
+    saving: ["Old app"],
+    awaited: ["In a drawer"],
+    addAgain: ["Cut off"],
+  });
+});
+
+void test("the old entry of a phone that was added again is asked for no more", () => {
+  for (const since of ["notYet", "kept", "came"] as const)
+    assert.deepEqual(atHome([phone("addAgain"), phone(since)]).addAgain, []);
+  // Two entries of before with one name are named once.
+  assert.deepEqual(atHome([phone("addAgain"), phone("addAgain")]).addAgain, ["Maya's iPhone"]);
+});
+
+void test("a phone is waited for over Tailscale only while this computer can hear it", () => {
+  const phones = [phone("notYet", "Old phone"), phone("kept", "New phone"), phone("addAgain", "B")];
+  assert.deepEqual(canTry(view({ phones })), ["New phone"]);
+  assert.deepEqual(canTry(view({ phones, access: { state: "on", taken: true } })), ["New phone"]);
+  for (const state of ["off", "offNotSaved", "noAddress", "portTaken", "failed"] as const)
+    assert.deepEqual(canTry(view({ phones, access: { state } })), []);
+});
+
+void test("the end names the phones that came, and no other", () => {
+  const phones = [phone("came", "A"), phone("kept", "B"), phone("addAgain", "C")];
+  assert.deepEqual(cameNames(phones), ["A"]);
 });
