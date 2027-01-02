@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The privacy page names the copy of the installer that Windows keeps, and Next lists what the trial on a Windows PC left open.
 - 2027-01-02 The test build and the end-to-end tests run on Windows. The made-up AI tools are programs there, no test looks into the person's own folders or runs a vendor's install script, and a hidden run takes no key press.
 - 2027-01-02 The runners of the unit and the end-to-end tests work on Windows, and what the tests leave in the temporary folder goes there too.
 - 2027-01-02 On Windows the phone sees the form with the window closed, a browser profile goes without an error notice, the error log goes on past 1 MB, `applycalm-cli start` ends at once, and no clean-up empties a folder the person had linked.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The council's second round on the sidebar and the kept tabs found four more points, now fixed. A phone that lets a page go tells the waiting line too, and two end-to-end tests find Working on again.
 - 2027-01-01 The council found seven gaps in the sidebar and the kept tabs, now fixed. An application refused tabs during the minute of an Undo starts once the minute is over, and after a restart the Continue button of the waiting line stays in sight beside a long Settled list. Two rare cases of the page limit are Next 1452.
 - 2027-01-01 Fourteen end-to-end tests check what the app does since the changes of 2026-12-27 to 2026-12-30, from the tabs each turn has of its own to the agent picked last. Each failed once its behaviour was broken on purpose.
-- 2027-01-01 Tabs that stay open for a minute so that Undo can bring their application back no longer count as free for every application in the line. On a full computer each one that asked in that minute got tabs of its own, past the limit of open pages.

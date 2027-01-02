@@ -307,7 +307,7 @@ Nothing goes to Cloudflare or our server before you turn on one of the three swi
 4. Delete the folder above. This removes your applications, your settings and the browser's sign-ins, and cannot be undone.
 5. Remove the app. On a Mac, move it to the Trash. On Windows, uninstall it in Settings. On Linux, run `sudo apt remove applycalm` or delete the AppImage.
 
-An update you downloaded can also wait in a folder named `applycalm-updater`, which you can delete. It is in `~/Library/Caches` on a Mac, in `%LOCALAPPDATA%` on Windows and in `~/.cache` on Linux.
+An update you downloaded can also wait in a folder named `applycalm-updater`, which you can delete. It is in `~/Library/Caches` on a Mac, in `%LOCALAPPDATA%` on Windows and in `~/.cache` on Linux. On Windows, this folder holds a copy of the installer from the first installation on, about 110 MB, and uninstalling ApplyCalm leaves it there.
 
 Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, as does any Mac build that kept a locked variable. You can delete it. On Windows, a registry entry stays that names ApplyCalm as the program for its bookmark. It is the key `applycalm-job` under `HKEY_CURRENT_USER\Software\Classes`, and you can delete it.
 
