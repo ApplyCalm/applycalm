@@ -216,6 +216,27 @@ void test(
   },
 );
 
+void test("the code for a phone can be closed while the phones can't be read", LIMIT, () => {
+  const say = messagesOf("en");
+  return onPhones("en", ON, async ({ page, folder }) => {
+    await press(page, say("settings.phones.showCode"));
+    const code = page.getByRole("dialog", { name: say("settings.phones.add"), exact: true });
+    await shown(code);
+    const back = without(folder, "paired_devices");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    assert.equal(await reads(page), false);
+    const old = page.getByText(say("settings.phones.old"), { exact: true });
+    await shown(old, { state: "attached" });
+    assert.equal(await code.count(), 1);
+    await press(page, say("settings.phones.close"));
+    await shown(code, { state: "detached" });
+    await shown(old);
+    back();
+    await shown(old, { state: "detached" });
+    assert.equal(await code.count(), 0);
+  });
+});
+
 /** What the settings on the disk say of Phone access. */
 const savedAccess = (folder: string) =>
   parseSettings(JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"))).phones?.on;

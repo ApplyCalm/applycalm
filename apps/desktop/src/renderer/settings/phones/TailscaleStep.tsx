@@ -42,14 +42,16 @@ export function Waits({ lines, late }: WaitsProps) {
   const isLate = useLate(lines);
   return (
     <>
-      {lines.map((line) => (
-        <div key={line} className="flex items-start gap-2 text-ink">
-          <span className="mt-0.5 flex">
-            <Turning />
-          </span>
-          <p className="wrap-anywhere">{line}</p>
-        </div>
-      ))}
+      <div role="status" className="flex flex-col gap-2 empty:hidden">
+        {lines.map((line) => (
+          <div key={line} className="flex items-start gap-2 text-ink">
+            <span className="mt-0.5 flex">
+              <Turning />
+            </span>
+            <p className="wrap-anywhere">{line}</p>
+          </div>
+        ))}
+      </div>
       <p role="status" className="empty:hidden">
         {isLate ? late : null}
       </p>

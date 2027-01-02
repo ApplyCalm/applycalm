@@ -322,21 +322,27 @@ void test("nothing is left of the last phone that goes, also of a write that bro
 void test("a removed phone goes from the file also as another one is noted", async () => {
   const desk = await deskOn();
   const { begin, one, other, keys, inFile } = await record(desk);
-  let held = Promise.resolve();
+  const [waits, goesOn] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  let [holdsNext, looks] = [false, 0];
   const known = begin(async (effect) => {
-    await held;
+    looks += 1;
+    if (holdsNext) {
+      holdsNext = false;
+      waits.resolve();
+      await goesOn.promise;
+    }
     return desk.workspace(effect);
   });
   await known.keeps(one, PLACE);
   await desk.workspace(removePhone(one));
-  const { promise, resolve } = Promise.withResolvers<void>();
-  held = promise;
+  holdsNext = true;
   const swept = known.sweep();
-  held = Promise.resolve();
+  await waits.promise;
+  const before = looks;
   const noted = known.keeps(other, PLACE);
-  // The same look in the store, begun later, has ended by then.
-  await Promise.race([noted, desk.workspace(keyOfPhone(other)).then(() => setImmediate())]);
-  resolve();
+  await setImmediate();
+  assert.equal(looks, before, "The other phone is noted in the middle of the sweep");
+  goesOn.resolve();
   await Promise.all([swept, noted]);
   assert.ok(inFile().includes(keys.other));
   assert.ok(!inFile().includes(keys.one), "The removed phone is still in the file");

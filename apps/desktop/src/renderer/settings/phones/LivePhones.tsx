@@ -26,6 +26,12 @@ function after({ view }: Known, next: PhonesView | "failed"): Known {
   return { view, old: view !== "failed" };
 }
 
+/** The person closed the code or the question, so it goes also while no read can tell of that. */
+const closed = ({ view, old }: Known): Known => ({
+  view: view === undefined || view === "failed" ? view : { ...view, pairing: null },
+  old,
+});
+
 /** Whether the code that lasts until `until` is too old, which it becomes while it shows. */
 function useEnded(until: number | undefined): boolean {
   const [ended, setEnded] = useState<number | undefined>(undefined);
@@ -92,6 +98,7 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
         />
       </SettingsSection>
     );
-  const actions = window.applycalm;
+  const stopPairing = () => window.applycalm.stopPairing().then(() => setKnown(closed));
+  const actions = { ...window.applycalm, stopPairing };
   return <Phones {...{ visible, view, old, actions, look }} codeEnded={ended} />;
 }
