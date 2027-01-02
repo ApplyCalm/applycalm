@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The phone's page of a computer out of reach says what to check, and a press on Connect again shows Connecting for at least 0.8 seconds.
 - 2027-01-02 The phone's history says how an application was sent: that the site said it arrived, with the site's name, or that the person marked it as applied.
 - 2027-01-02 The council read the fixes of the iPhone trial. The phone reads its safe again by itself once it is back in front, an application that was sent says so also where the agent stopped before, and a briefcase beside the count on the iPhone says that the agent works.
 - 2027-01-02 The iPhone's lock screen and the place beside the camera show the ApplyCalm mark in place of a yellow exclamation mark, as the owner asked. The phone app ran on a real iPhone for the first time: the scan of the code, a whole application with Submit, a notification on the locked phone, VoiceOver, and the way from a mobile network through ApplyCalm's server and through Tailscale.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 Copy, select all, the zoom and the menu's other shortcuts that change nothing in a page count no more as a press there, so a form the page sends by itself after one stays with the person. Before, it could leave for five seconds. A paste, a cut, undo, redo and every other key count as they did (Next 480).
 - 2027-01-02 A turn whose AI tool closed without a result ends two seconds later and says that the tool closed, also while a program the tool left behind holds its output. Before, it waited until the person pressed Stop (Next 786).
 - 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold inside a sentence of a long text over tick boxes are no longer a question. A bold question between two texts still is, and so is any over radio buttons (CodeRabbit and the security review of #777).
-- 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.

@@ -35,13 +35,35 @@ export const OldList = ({ away }: { readonly away: boolean }) => (
   <OldBanner away={away} text={useAwayWords().short} />
 );
 
+interface AwayButtonsProps {
+  /** A call is under way already. */
+  readonly off?: boolean;
+  /** Hears a press on Connect again. */
+  readonly onAgain?: () => void;
+}
+
+/** What the person can do about a computer that the phone doesn't reach: call it at once, and open the
+ * phone's settings, which the words beside it name. */
+export function AwayButtons({ off = false, onAgain }: AwayButtonsProps) {
+  const { t } = useTranslation();
+  const again = () => {
+    onAgain?.();
+    link.front();
+  };
+  return (
+    <>
+      <Button kind="main" label={t("action.connectAgain")} disabled={off} onPress={again} />
+      <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
+    </>
+  );
+}
+
 export function Away() {
   const { t } = useTranslation();
   const { help } = useAwayWords();
   return (
     <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help}>
-      <Button kind="main" label={t("action.connectAgain")} onPress={() => link.front()} />
-      <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
+      <AwayButtons />
     </Notice>
   );
 }

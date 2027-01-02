@@ -1,20 +1,44 @@
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../parts/Button.tsx";
+import { View } from "react-native";
 import { Card } from "../../parts/Card.tsx";
 import { Fact } from "../../parts/Fact.tsx";
 import { Marked } from "../../parts/Marked.tsx";
+import { Outside } from "../../parts/Outside.tsx";
 import { Page } from "../../parts/Page.tsx";
 import { Words } from "../../parts/Words.tsx";
-import { link } from "../../phone.ts";
-import { useLink } from "../../use.ts";
+import { SPACE } from "../../theme/tokens.ts";
+import { QUIET_MS, useLink, useOffline, usePressed } from "../../use.ts";
+import { AwayButtons, isOutdated, useAwayWords } from "../Unreached.tsx";
 import { connectionWords } from "./connection-words.ts";
+import { shownConnection } from "./shown-connection.ts";
+
+/** What to check while the computer cannot be reached, and the ways to go on. */
+function CannotReach({ off, onAgain }: Required<ComponentProps<typeof AwayButtons>>) {
+  const { help } = useAwayWords();
+  return (
+    <>
+      <Outside>
+        <Words size="small" tone="inkMuted">
+          {help}
+        </Words>
+      </Outside>
+      <View style={{ gap: SPACE.m }}>
+        <AwayButtons {...{ off, onAgain }} />
+      </View>
+    </>
+  );
+}
 
 /** The computer this phone is connected to: its name, how the connection stands and its address. */
 export function ComputerPage() {
   const { t } = useTranslation();
   const view = useLink();
+  const offline = useOffline();
+  const [pressed, press] = usePressed(QUIET_MS);
   if (view.state !== "paired") return <Page>{null}</Page>;
   const { name, host, connection, throughServer = false } = view;
+  const stands = shownConnection(connection, pressed);
   return (
     <Page>
       <Card note={t("settings.keepsShort")}>
@@ -24,7 +48,7 @@ export function ComputerPage() {
           </Fact>
         )}
         <Fact name={t("settings.connection")}>
-          <Marked {...connectionWords(t)[connection]} size="body" state />
+          <Marked {...connectionWords(t)[stands]} size="body" state />
         </Fact>
         <Fact name={throughServer ? t("settings.through") : t("settings.address")}>
           {throughServer ? (
@@ -36,8 +60,8 @@ export function ComputerPage() {
           )}
         </Fact>
       </Card>
-      {connection === "away" ? (
-        <Button label={t("action.connectAgain")} onPress={() => link.front()} />
+      {(offline || connection === "away") && !isOutdated(connection) ? (
+        <CannotReach off={stands === "calling"} onAgain={press} />
       ) : null}
     </Page>
   );
