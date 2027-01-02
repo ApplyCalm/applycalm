@@ -126,6 +126,29 @@ void test("words of two lines and a long question count, and a text to read does
   assert.deepEqual(theirsIn(...born, ...months()), BOTH);
 });
 
+void test("words in bold between two texts are a question, unless a sentence runs on through them", () => {
+  const long = "We need this to pay you, so take care that it is the same as on your card.";
+  for (const asked of ["Bank name", "Passport number"])
+    for (const before of ["Please read this first.", "Please read this first"]) {
+      const over = [`- text: ${before}`, `- strong ${ref()}: ${asked}`, `- text: ${long}`];
+      for (const role of ["radio", "checkbox"])
+        assert.deepEqual(
+          theirsIn(...over, ...choice("First", role), ...choice("Second", role)),
+          ["First", "Second"],
+          `${before} ${asked} ${role}`,
+        );
+    }
+  // No one agrees to a text with a radio button, so there a part in a sentence counts as well.
+  const within = [
+    "- text: Tell us your",
+    `- strong ${ref()}: bank name`,
+    "- text: as it is on the",
+  ];
+  const more = [`- strong ${ref()}: card`, "- text: that you want us to pay your salary to"];
+  const two = [...choice("First"), ...choice("Second")];
+  assert.deepEqual(theirsIn(...within, ...more, ...two), ["First", "Second"]);
+});
+
 void test("a question that is not private, or is another control's, leaves the choices to the agent", () => {
   const heard = `- paragraph ${ref()}: How did you hear about us?`;
   assert.deepEqual(
