@@ -10,7 +10,7 @@ import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
 import { type Dated, type DayPicked, holdsDay, withCalendar, type Working } from "./calendar.ts";
 import type { YearAndMonth } from "./calendar-title.ts";
-import { blur, focusChange, untilLeft } from "./held-step.ts";
+import { allHeard, blur, focusChange, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
 import { agentActsOn } from "./presses.ts";
 import { pressOver } from "./step.ts";
@@ -94,7 +94,12 @@ export async function openBox<R>(
     if (sent()) return "answer_not_kept";
     if (!shut) return "ready";
     if (focus === "taken") return "focus_taken";
+    // What the page still asks goes on in no hold of another kind, so it ends in its own: what the
+    // focus led to before the first press, and what the presses led to before the box is left.
+    await allHeard(page, at);
+    if (sent()) return "answer_not_kept";
     const day = await pick({ ...at, sent });
+    if (!sent()) await allHeard(page, at);
     // Once the page sent something, its form waits and nothing more moves.
     const stopped = typeof day === "object" && "stopped" in day;
     if (sent()) return day === "picked" || stopped ? day : "answer_not_kept";

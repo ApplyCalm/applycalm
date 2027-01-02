@@ -51,13 +51,23 @@ interface Arrow {
 
 const wordsOn = ({ text, names }: Piece): string => `${text} ${names}`;
 
-// How many letters the parts of a calendar may have, each counted once for every part around it, and
-// how many of its parts may say a way. A calendar past either is no one's that a person uses.
-const MOST_LETTERS = 500_000;
+// How many letters the words on one part of a calendar may have, its name and what its page wrote on
+// it, which is mostly styles. How many all its parts may have, each counted once for every part around
+// it, and how many of them may say a way. A calendar past any of these is the person's, and none of
+// its words is read.
+const MOST_NAMED = 200;
+const MOST_MARKED = 2000;
+const MOST_LETTERS = 150_000;
 const MOST_ARROWS = 16;
+
+const isShort = ({ text, names, marks }: Piece): boolean =>
+  text.trim().length <= MOST_NAMED &&
+  names.trim().length <= MOST_NAMED &&
+  marks.length <= MOST_MARKED;
 
 /** The tree of `pieces`, unless that is too much to read. */
 function treeOf(pieces: readonly Piece[]): Tree | undefined {
+  if (!pieces.every(isShort)) return undefined;
   const ends = pieces.map((_, at) => at + 1);
   const sizes = pieces.map((piece) => wordsOn(piece).length + piece.marks.length);
   for (let at = pieces.length - 1; at > 0; at -= 1) {
@@ -129,7 +139,7 @@ const besideArrow = (words: string): Says | undefined => arrowWords(saysTitle(wo
 function saysItToo(tree: Tree, arrows: readonly Arrow[], outer: number, arrow: Arrow): boolean {
   const { pieces, ends } = tree;
   const part = pieces[outer];
-  if (part === undefined) return false;
+  if (part === undefined || part.stood) return false;
   const own = bothSay(besideArrow(part.text), marksSay(part.marks));
   // A calendar may have a name of its own, as "Choose date".
   if (part.holder) return own !== undefined && !part.presses && !doesMore(part.names);

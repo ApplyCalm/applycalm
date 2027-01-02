@@ -70,6 +70,25 @@ void test("a day is picked in the calendar a read-only box opens", LIMIT, async 
   });
 });
 
+void test(
+  "what a page sends once slow answers to a day came waits for the person",
+  LIMIT,
+  async () => {
+    const from = forms.requests.length;
+    const { answers, kept } = await actsInHost(
+      freshFolder("calendar-slow-day"),
+      forms.pageUrl("calendar-days"),
+      [type("Return date", "2027-02-01")],
+    );
+    assert.deepEqual(answers, [{ handoff: "button_needs_human", pagePosted: true }]);
+    assert.partialDeepStrictEqual(kept, { slowly: "2027-02-01" });
+    assert.deepEqual(
+      forms.requests.slice(from).filter(({ submit }) => submit),
+      [],
+    );
+  },
+);
+
 void test("no other answer, day or month is taken for the one asked for", LIMIT, async () => {
   const day = "2027-03-09";
   const { answers, kept } = await actsInHost(

@@ -256,6 +256,14 @@
         writes: dashes,
         picked: () => form.requestSubmit(),
       });
+      // One that asks its site for two slow things as a day is chosen, and then sends the form.
+      box("slowly", "Return date", { year: 2026, month: 11 }, numbered, {
+        writes: dashes,
+        picked: () =>
+          void fetch("/late")
+            .then(() => fetch("/late"))
+            .then(() => form.requestSubmit()),
+      });
       window.kept = () =>
         Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, value()]));
     </script>

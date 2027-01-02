@@ -7,6 +7,7 @@ import type { ElementHandle } from "playwright-core";
 import {
   agentPressed,
   keepsTyped,
+  MOST_MS,
   type PressedForm,
   type PressKind,
   pressSettled,
@@ -108,9 +109,16 @@ export async function untilLeft<A, B>(
   return picking;
 }
 
-/** Waits for what the page sends right after a held step, as the agent's next act ends the hold. */
-export async function stepHeard(page: WebContents, state: Working): Promise<void> {
-  const deadline = Date.now() + MOST_HEARD_MS;
+/**
+ * Waits for what the page sends right after a held step, as the agent's next act ends the hold, and for
+ * `most` at the longest.
+ */
+export async function stepHeard(
+  page: WebContents,
+  state: Working,
+  most = MOST_HEARD_MS,
+): Promise<void> {
+  const deadline = Date.now() + most;
   while (Date.now() < deadline && !pressSettled(page, Date.now(), HEARD_MS)) {
     if (personsNow(state)) break;
     await waitNodeSlice(POLL_MS, state.ended);
@@ -137,13 +145,21 @@ export async function heldChange<A>(
   }
 }
 
+/**
+ * Waits until the page has all it asked for since the agent's last steps, as its answer may make it
+ * send, and for as long as a hold lasts at most. The next step may hold less than these did.
+ */
+export const allHeard = (page: WebContents, state: Working): Promise<void> =>
+  stepHeard(page, state, MOST_MS);
+
 /** Whether `page`, or one its scripts reach, can say anything over a socket, which nothing holds. */
 const unheld = (page: WebContents): boolean => [page, ...reachedFrom(page)].some(talksBySocket);
 
 /**
  * Runs `press` on a part of the calendar of `field`, and holds what the page sends as for a button
- * that answers nothing (agent-press.ts): a send to an address of its saves waits too. Gives whether it
- * was pressed. `press` calls `stamp` right before the press, as what it reads before may last longer
+ * that answers nothing (agent-press.ts): a send to an address of its saves waits too. What the page
+ * still asks for an earlier press counts for this one as well, as in a pick. Gives whether it was
+ * pressed. `press` calls `stamp` right before the press, as what it reads before may last longer
  * than a hold does. That is false on a page that nothing holds, where nothing is pressed.
  */
 export async function heldPress(
@@ -153,7 +169,7 @@ export async function heldPress(
 ): Promise<boolean> {
   if (unheld(page)) return false;
   // Reading the form runs in the page, which can send as it is read, so the hold starts before.
-  agentPressed(page, Date.now(), { form: null }, reachedFrom(page));
+  agentPressed(page, Date.now(), { picks: true, form: null }, reachedFrom(page));
   const last = await lastForm(page, field);
   const own = await formOf(field, false);
   state.stillAtWork();
@@ -161,7 +177,7 @@ export async function heldPress(
   const form = own === null || last === null ? null : { ...own, names };
   const stamp = () => {
     if (unheld(page)) return false;
-    agentPressed(page, Date.now(), { form }, reachedFrom(page));
+    agentPressed(page, Date.now(), { picks: true, form }, reachedFrom(page));
     return true;
   };
   try {

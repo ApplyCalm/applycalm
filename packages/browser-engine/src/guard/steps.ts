@@ -80,17 +80,22 @@ export function namesStep(name: string): boolean {
   return isOne(first, STEPS);
 }
 
-/** Whether the word at `at` of `words` is what a press does, and not a thing in a heading. */
-function commands(word: string, at: number, words: readonly string[]): boolean {
-  // "إلغاء", which cancels, begins with the letters of "the" and has none before it.
-  if (AGAIN.has(`${word} ${words[at + 1] ?? ""}`) || DROPS.has(word)) return true;
-  const before = words.slice(0, at).findLast((one) => !isOne(one, OWNING));
-  const isAsked = isOne(before ?? "", ASKING);
-  // After another word Arabic names a thing by "the", as "طريقة الدفع" is the way to pay.
-  if (at > 0 && !isAsked && word.startsWith("ال")) return false;
-  if (isOne(word, LEADS)) return isAsked || at === startOf(words);
-  if (isOne(word, DROPS) || isOne(word, KEEPS)) return true;
-  return isOne(word, PERSONS) && !isOne(word, THINGS);
+/** Whether one of `words` is what a press does, and not a thing in a heading. Each is looked at once. */
+function command(words: readonly string[]): boolean {
+  const start = startOf(words);
+  // The last word before that is none of `OWNING`.
+  let before = "";
+  return words.some((word, at) => {
+    const isAsked = isOne(before, ASKING);
+    if (!isOne(word, OWNING)) before = word;
+    // "إلغاء", which cancels, begins with the letters of "the" and has none before it.
+    if (AGAIN.has(`${word} ${words[at + 1] ?? ""}`) || DROPS.has(word)) return true;
+    // After another word Arabic names a thing by "the", as "طريقة الدفع" is the way to pay.
+    if (at > 0 && !isAsked && word.startsWith("ال")) return false;
+    if (isOne(word, LEADS)) return isAsked || at === start;
+    if (isOne(word, DROPS) || isOne(word, KEEPS)) return true;
+    return isOne(word, PERSONS) && !isOne(word, THINGS);
+  });
 }
 
 /**
@@ -103,5 +108,5 @@ export const doesMore = (words: string): boolean =>
     if (namesSending(way, "button") || mayTakeFile(way)) return true;
     if (!hasOnlyEnglish(way) && commandsTheirs(way)) return true;
     const each = wordsOf(way);
-    return isOne(each[startOf(each)] ?? "", STEPS) || each.some(commands);
+    return isOne(each[startOf(each)] ?? "", STEPS) || command(each);
   });

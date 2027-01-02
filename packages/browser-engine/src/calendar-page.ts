@@ -29,15 +29,8 @@ export function numbersOnPage(
   { kit, before }: { kit: Kit; before?: Numbers | undefined },
 ): Numbers {
   const { call, charge, listOf, state } = kit;
-  const none = {
-    box,
-    cells: [],
-    words: [],
-    fields: [],
-    years: [],
-    buttons: [],
-    unread: true,
-  } as const;
+  const empty = { cells: [], words: [], fields: [], years: [], buttons: [] };
+  const none = { box, ...empty, unread: true } as const;
   if (before?.unread === true) return none;
   const stood = new Set(before && [...before.cells, ...before.fields, ...before.years]);
   const [cells, words, years]: [unknown[], string[], unknown[]] = [[], [], []];
@@ -69,8 +62,24 @@ export function numbersOnPage(
   }
   const pressed = new Set(before?.buttons);
   const presses = 'a, button, summary, [role~="button" i], [role~="link" i]';
+  const styleOf = (part: unknown, name: string) => {
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    const style: unknown =
+      typeof computed === "function" ? Reflect.apply(computed, globalThis, [part]) : undefined;
+    return call("CSSStyleDeclaration", "getPropertyValue", style, name);
+  };
+  // One with `display: contents` has no box of its own, and is drawn where the part around it is.
+  const isDrawn = (part: unknown): boolean =>
+    call("Element", "checkVisibility", part) === true ||
+    (part !== null &&
+      part !== undefined &&
+      styleOf(part, "display") === "contents" &&
+      isDrawn(call("Node", "parentElement", part)));
+  const shows = (part: unknown) => styleOf(part, "visibility") === "visible" && isDrawn(part);
   const buttons = listOf(call(kind, "querySelectorAll", root, presses)).filter(
-    (one) => !pressed.has(one) && sees(one),
+    (one) =>
+      !pressed.has(one) &&
+      [one, ...listOf(call("Element", "querySelectorAll", one, "*"))].some(shows),
   );
   return state.unread ? none : { box, cells, words, fields, years, buttons };
 }

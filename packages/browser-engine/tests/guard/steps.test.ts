@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { namesStep } from "../../src/guard/steps.ts";
+import { doesMore, namesStep } from "../../src/guard/steps.ts";
+
+void test("a long text takes no longer than its length, whatever its words are", () => {
+  // Twenty thousand words took minutes, as each of them was compared with all before it.
+  const many = 20_000;
+  for (const word of ["the", "your", "and", "رجاء", "glorp"])
+    assert.equal(doesMore(`${word} `.repeat(many)), false, word);
+  const both = `${"and ".repeat(many)}${"consent ".repeat(many)}`;
+  assert.equal(doesMore(both), true);
+  // What a word asks for is the next one that is no "your" or "the", however many of those there are.
+  assert.equal(doesMore(`give ${"your ".repeat(many)}consent`), true);
+  assert.equal(doesMore(`privacy ${"your ".repeat(many)}consent`), false);
+});
 
 void test("a button that goes to the next step or adds a part of the form is a step", () => {
   for (const name of [
