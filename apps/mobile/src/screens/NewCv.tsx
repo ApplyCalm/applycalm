@@ -1,6 +1,6 @@
 // A new CV from a file on this phone, from the choice of the file to the Save (ARCHITECTURE §8). The
 // computer has the import, so the screen shows how far that is, also after the app was closed.
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
 import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
+import { cvDesk } from "../phone.ts";
 import type { Screens } from "../screens.ts";
 import { type NewCvNow, useFileOnItsWay, useLink, useNewCv } from "../use.ts";
 import { makesNew } from "./cvs/makes-new.ts";
@@ -25,6 +26,7 @@ import { NewCvPinned } from "./new-cv/NewCvPinned.tsx";
 import { Reading } from "./new-cv/Reading.tsx";
 import { Review } from "./new-cv/Review.tsx";
 import { usePickNew } from "./new-cv/use-pick-new.ts";
+import { toTab } from "./to-list.ts";
 import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 /** The computer has files of its own in its one import, or builds a CV with the agent. */
@@ -41,6 +43,10 @@ function OtherOpen({ open }: Pick<NewCvNow, "open">) {
 function Ended({ now }: { readonly now: NewCvNow }) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
+  const toCvs = toTab(
+    useNavigationState((state) => state),
+    "cvsTab",
+  );
   const { end, open, old } = now;
   const { picking, pick } = usePickNew(open);
   const way = useFileOnItsWay();
@@ -51,7 +57,8 @@ function Ended({ now }: { readonly now: NewCvNow }) {
   const there = changed ? t("newCv.savedThereChangedHelp") : t("newCv.savedThereHelp");
   const back = () => {
     open.begin();
-    navigation.goBack();
+    if (toCvs === undefined) navigation.goBack();
+    else navigation.dispatch(toCvs);
   };
   return (
     <Notice
@@ -134,6 +141,7 @@ export function NewCv({ navigation }: NativeStackScreenProps<Screens, "newCv">) 
   useEffect(() => {
     if (saved === null) return;
     open.begin();
+    cvDesk.cv(saved).made();
     navigation.replace("cv", { id: saved });
   }, [saved, open, navigation]);
   if (view.state === "paired" && isOutdated(view.connection))

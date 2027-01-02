@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 On the phone, an application that stopped for want of a CV leads on with Try again once a CV is there, and a saved CV says where its facts are.
 - 2027-01-02 On the phone, a file that waits for a new CV has its row in Needs you and counts on the tab, and its row reads the same there and over the CVs.
 - 2027-01-02 The check of a new CV on the phone says what Edit changes, what comes after Save and which file employers get, and its question about an end before its start names both dates.
 - 2027-01-02 When the phone and the computer changed the same place in the check of a new CV, the phone shows both and asks. Before, it saved its own without a word.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.
 - 2027-01-02 Settings says when the phones on show may be out of date, and Phone access can still be turned off then. The guide to Tailscale offers Add a phone beside one that was added before, and an old entry says that a newer one has its name (council on the guide, round 1).
 - 2027-01-02 On the phone, the last step of setting up Tailscale names Settings, where the computer stands as Connected, as Help and the computer's page have no applications to look at. The text of a long notice lines up with its button on a tablet too (council on the guide, round 1).
-- 2027-01-02 What the computer notes of a phone's way over Tailscale changes only by the phone's own word or as it comes here. A file that could not be read is read again as Settings looks, and another port is taken also where the note of it fails (council on the guide, round 1).

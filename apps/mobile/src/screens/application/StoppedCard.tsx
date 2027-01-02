@@ -1,6 +1,6 @@
 import CirclePause from "lucide-react-native/icons/circle-pause";
 import Square from "lucide-react-native/icons/square";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -11,13 +11,13 @@ import { Sheet } from "../../parts/Sheet.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { useComputerNow, useDayNow } from "../../use.ts";
+import { useComputerNow, useCvs, useDayNow } from "../../use.ts";
 import { AddCv } from "../cvs/AddCv.tsx";
 import { makesNew } from "../cvs/makes-new.ts";
 import { needMark } from "../need-words.ts";
 import { StartForm } from "../start/StartForm.tsx";
 import type { CardOf } from "./card.ts";
-import { limitWords, stepsAfter } from "./next-step.ts";
+import { limitWords, needsCv, stepsAfter } from "./next-step.ts";
 import { sendsAgain } from "@applycalm/core/phone-side/waits";
 import { whyWords } from "./why-words.ts";
 
@@ -61,15 +61,36 @@ function FromLink({ main }: { readonly main: boolean }) {
   );
 }
 
+/** What a run that found no CV needs first, over Try again, which is the way on once there is one. */
+function AfterNoCv({ tryAgain }: { readonly tryAgain: (main: boolean) => ReactNode }) {
+  const needs = needsCv(useCvs().rows);
+  return (
+    <>
+      {needs ? <AddCv /> : null}
+      {tryAgain(!(needs && makesNew()))}
+    </>
+  );
+}
+
 /** The agent stopped, or its next step has not begun: why, what it said, what to do about it,
  * and Try again. */
 export function StoppedCard({ job, open, off }: CardOf) {
   const { t } = useTranslation();
   const { application, ended, retry } = job;
   const { link, cv, signIn, limit } = stepsAfter(ended?.reason ?? null);
-  const comesFirst = link === "main" || (cv === true && makesNew());
-  const again = (searchModel: string | null) =>
-    void open.press({ name: "tryJobAgain", input: { application, searchModel } });
+  const hasPress = link !== undefined || cv === true || retry !== null;
+  const tryAgain = (main: boolean) =>
+    retry === null ? null : (
+      <Button
+        kind={main ? "main" : "plain"}
+        label={ended === null ? t("run.continue") : t("run.tryAgain")}
+        disabled={off}
+        onPress={() => {
+          const { searchModel } = retry;
+          void open.press({ name: "tryJobAgain", input: { application, searchModel } });
+        }}
+      />
+    );
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
@@ -91,17 +112,13 @@ export function StoppedCard({ job, open, off }: CardOf) {
             {ended === null ? t("cv.unansweredGoOn") : t("cv.unansweredTryAgain")}
           </Words>
         ) : null}
-        {link === "main" ? <FromLink main /> : null}
-        {cv ? <AddCv /> : null}
-        {retry === null ? null : (
-          <Button
-            kind={comesFirst ? "plain" : "main"}
-            label={ended === null ? t("run.continue") : t("run.tryAgain")}
-            disabled={off}
-            onPress={() => again(retry.searchModel)}
-          />
-        )}
-        {link === "second" ? <FromLink main={retry === null} /> : null}
+        {hasPress ? (
+          <View style={{ gap: SPACE.m }}>
+            {link === "main" ? <FromLink main /> : null}
+            {cv ? <AfterNoCv tryAgain={tryAgain} /> : tryAgain(link !== "main")}
+            {link === "second" ? <FromLink main={retry === null} /> : null}
+          </View>
+        ) : null}
       </View>
     </Card>
   );
