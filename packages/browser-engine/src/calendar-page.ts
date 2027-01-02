@@ -2,6 +2,7 @@
 // year. Each function runs inside Chromium, for calendar.ts, and reads the page through the browser's
 // own prototypes. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { CalendarField } from "./calendar-date.ts";
+import type { Reader } from "./calendar-parts.ts";
 import type { Kit } from "./written.ts";
 
 /** The parts of a page that show a number of one or two digits, and those numbers, in order. */
@@ -26,9 +27,9 @@ export interface Numbers {
  */
 export function numbersOnPage(
   box: unknown,
-  { kit, before }: { kit: Kit; before?: Numbers | undefined },
+  { reader, before }: { reader: Reader; before?: Numbers | undefined },
 ): Numbers {
-  const { call, charge, listOf, state } = kit;
+  const { call, charge, listOf, state } = reader.kit;
   const empty = { cells: [], words: [], fields: [], years: [], buttons: [] };
   const none = { box, ...empty, unread: true } as const;
   if (before?.unread === true) return none;
@@ -62,24 +63,11 @@ export function numbersOnPage(
   }
   const pressed = new Set(before?.buttons);
   const presses = 'a, button, summary, [role~="button" i], [role~="link" i]';
-  const styleOf = (part: unknown, name: string) => {
-    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
-    const style: unknown =
-      typeof computed === "function" ? Reflect.apply(computed, globalThis, [part]) : undefined;
-    return call("CSSStyleDeclaration", "getPropertyValue", style, name);
-  };
-  // One with `display: contents` has no box of its own, and is drawn where the part around it is.
-  const isDrawn = (part: unknown): boolean =>
-    call("Element", "checkVisibility", part) === true ||
-    (part !== null &&
-      part !== undefined &&
-      styleOf(part, "display") === "contents" &&
-      isDrawn(call("Node", "parentElement", part)));
-  const shows = (part: unknown) => styleOf(part, "visibility") === "visible" && isDrawn(part);
+  // What is in a hidden one may show all the same.
   const buttons = listOf(call(kind, "querySelectorAll", root, presses)).filter(
     (one) =>
       !pressed.has(one) &&
-      [one, ...listOf(call("Element", "querySelectorAll", one, "*"))].some(shows),
+      [one, ...listOf(call("Element", "querySelectorAll", one, "*"))].some(reader.sees),
   );
   return state.unread ? none : { box, cells, words, fields, years, buttons };
 }

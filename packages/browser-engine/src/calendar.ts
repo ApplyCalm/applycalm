@@ -11,6 +11,7 @@ import {
   askedDay,
   type AskedDay,
   type CalendarField,
+  heldIn,
   holdsNumber,
   monthIn,
   monthValue,
@@ -91,6 +92,10 @@ async function withHandles<A>(use: (keep: Keep) => Promise<A>): Promise<A> {
   }
 }
 
+/** What the functions that read a calendar share in the page of `on` (calendar-parts.ts). */
+const readerOf = async (on: ElementHandle, keep: Keep) =>
+  keep(await on.evaluateHandle(readerOnPage, keep(await on.evaluateHandle(kitOnPage))));
+
 /** The calendar the page shows, when it shows one alone. */
 async function calendarNow(
   box: ElementHandle,
@@ -98,7 +103,8 @@ async function calendarNow(
   keep: Keep,
 ): Promise<Calendar | undefined> {
   const kit = keep(await box.evaluateHandle(kitOnPage));
-  const numbers = keep(await box.evaluateHandle(numbersOnPage, { kit, before }));
+  const reader = keep(await box.evaluateHandle(readerOnPage, kit));
+  const numbers = keep(await box.evaluateHandle(numbersOnPage, { reader, before }));
   const month = monthIn(await numbers.evaluate(({ words }) => [...words]));
   if (month === undefined) return undefined;
   const { at, days } = month;
@@ -117,7 +123,6 @@ async function calendarNow(
   };
   const places = yearAndMonth(read);
   if (places === undefined) {
-    const reader = keep(await box.evaluateHandle(readerOnPage, kit));
     const on = { reader, numbers, at, days };
     const turning = await turningOf({ box, on, fields, before }, keep);
     return turning && { ...turning, cell };
@@ -178,7 +183,7 @@ interface Proven {
   readonly proof: {
     readonly near?: JSHandle<Near>;
     readonly day?: string;
-    readonly lists?: readonly { readonly on: ElementHandle; readonly value: string }[];
+    readonly lists?: readonly { on: ElementHandle; value: string; words: string }[];
   };
 }
 
@@ -190,8 +195,7 @@ const pressed = (
   stamp: () => boolean = () => true,
 ): Promise<boolean> =>
   withHandles(async (keep) => {
-    const kit = keep(await on.evaluateHandle(kitOnPage));
-    const reader = keep(await on.evaluateHandle(readerOnPage, kit));
+    const reader = await readerOf(on, keep);
     return withNoDialog(on, async () => {
       working.stillAtWork();
       if (!stamp() || !(await on.evaluate(pressPart, { reader, button, proof }))) return false;
@@ -334,7 +338,7 @@ async function pressListed(
       if (shows === undefined || turns(shows) || !opensAt(shows, day)) return false;
       const cell = await shows.cell(day.day);
       if (cell === null) return false;
-      const lists = [shows.year, shows.month].map(({ on, read }) => ({ on, value: read.value }));
+      const lists = [shows.year, shows.month].map(({ on, read }) => ({ on, ...heldIn(read) }));
       return pressed({ on: cell.on, proof: { day: cell.word, lists } }, false, working);
     });
   if (!(await heldChange(box, working, press))) return undefined;
@@ -449,10 +453,7 @@ export const withCalendar = <A, R>(
     const day = askedDay(text);
     const own = await openedBefore(box, page, keep);
     const shown = async (before: JSHandle<Numbers> | undefined) =>
-      box.evaluateHandle(numbersOnPage, {
-        kit: keep(await box.evaluateHandle(kitOnPage)),
-        before,
-      });
+      box.evaluateHandle(numbersOnPage, { reader: await readerOf(box, keep), before });
     const before = keep(await shown(own));
     return use(async (working) => {
       const read = () => calendarNow(box, before, keep);

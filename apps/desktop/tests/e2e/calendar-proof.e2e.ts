@@ -65,19 +65,24 @@ void test(
       [
         type("Shift date", day),
         type("Final date", day),
+        type("Closing date", day),
         type("Next date", day),
         type("Other day", day),
         type("Good day", "2026-12-09"),
       ],
     );
-    assert.deepEqual(answers, [left(2026), left(2026), left(2026), left(2026), left(2026)]);
+    assert.deepEqual(
+      answers,
+      Array.from({ length: 6 }, () => left(2026)),
+    );
     assert.partialDeepStrictEqual(kept, {
       stood: "",
       unboxed: "",
+      hollow: "",
       wrapped: "",
       among: "",
       inner: "",
-      presses: { before: 0, boxless: 0, wrapped: 0, among: 0 },
+      presses: { before: 0, boxless: 0, hollow: 0, wrapped: 0, among: 0 },
     });
     const sent = forms.requests.slice(from).filter(({ submit }) => submit);
     assert.deepEqual(sent, []);
