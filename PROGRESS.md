@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 On Windows, Ctrl+Q in a page counts as a use of that page, as the menu has no such key there and the page alone gets it. One rule says so for the press and for the page now (Next 480, council on `small-waits`).
 - 2027-01-02 A turn keeps 8 MB of its AI tool's output at most while the app is busy, and past that the tool waits, as it did before this branch. A program that writes without a pause could fill the app's memory until then. A broken pipe is told apart from a tool that closed again (Next 786, council on `small-waits`).
 - 2027-01-02 A zoom key counts as the menu's only where the menu of that system takes it. Ctrl+Q on Windows, and on Windows and Linux Ctrl with = alone or with a key of the number pad, count as a press in the page again, as the page alone gets them (Next 480, council on `small-waits`).
 - 2027-01-02 With ten or eleven tabs open, the row under the browser's bar says that no more tabs fit and to close some. Before, it said that ten were open and that closing one made room, which was untrue beside an eleventh tab that held a form (Next 1052, council on `small-waits`).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A search finds "API" beside Arabic or any other letter outside Latin-1 on a computer set to Turkish or Azerbaijani too. The agent's two searches, the search of the applications and the names of their folders now make lower case in one way everywhere (Next 1445).
 - 2027-01-02 A person whose workspace is damaged and who has no copy can start with an empty one. The damaged one moves whole to a folder with the date in its name, and a notice in the app says where it is until they dismiss it (Next 450).
 - 2027-01-02 A CV's Word copy is opened first and then checked to be the file of that name and no link, as CodeQL asked.
-- 2027-01-02 The test of an app that starts without PowerShell passes on Linux, where Bun opens no script with a backslash in its name.

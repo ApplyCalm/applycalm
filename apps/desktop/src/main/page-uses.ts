@@ -24,7 +24,7 @@ export function watchUses(used: (application: number) => void): void {
     };
     page.on("before-mouse-event", input);
     page.on("before-input-event", (event, key) => {
-      if (!quitsApp(key, process.platform === "darwin")) input(event, key);
+      if (!quitsApp(key, process.platform)) input(event, key);
     });
   });
 }
