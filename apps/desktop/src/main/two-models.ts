@@ -1,6 +1,7 @@
 // "Tailor with two models" (docs/T3_FEATURES.md, row 36): keeps the press, starts the two turns one
 // after the other through the waiting line. The two versions are compared in cv-versions.ts.
 import { isDeepStrictEqual } from "node:util";
+import { domainAt } from "@applycalm/browser-engine/guard/domain";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { CvNotFound } from "@applycalm/core/cvs";
 import { NoFitProposed } from "@applycalm/core/fit";
@@ -18,7 +19,6 @@ import { type HelperModel, recipientOf } from "./helper-targets.ts";
 import { agentNamed, isTypedModel, type PickServices } from "./job-agent.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { Current } from "./job-run.ts";
-import { domainAt } from "./line-places.ts";
 import { choiceOf, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
 

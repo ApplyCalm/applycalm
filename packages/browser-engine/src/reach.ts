@@ -3,6 +3,7 @@
 import type { WebContents, WebFrameMain } from "electron";
 import type { Acted } from "./act-marks.ts";
 import { framesOf } from "./frames.ts";
+import { domainAt } from "./guard/domain.ts";
 import { siteOf } from "./guard/site.ts";
 
 // The page of each tab, from when it is made until it is gone.
@@ -41,8 +42,7 @@ function openedBy(page: WebContents, opener: WebContents): boolean {
 /** The site of a frame, also of an empty one, which has that of the page that opened it. */
 const siteIn = ({ origin, url }: WebFrameMain): string | undefined => siteOf(origin) ?? siteOf(url);
 
-const domainAt = (site: string | undefined): string | undefined =>
-  site?.split(/[/:]+/)[1]?.split(".").slice(-2).join(".");
+const domainIn = (frame: WebFrameMain): string | undefined => domainAt(siteIn(frame) ?? "");
 
 // The frames of each page the agent acted in, by the id each keeps wherever it goes, so what the
 // agent did in one goes on with it to the domain it moves to.
@@ -69,7 +69,7 @@ export function noteFrames(page: WebContents, addresses: readonly string[]): rea
   for (const { url, frameTreeNodeId } of framesOf(page))
     if (sites.has(siteOf(url))) noted.add(frameTreeNodeId);
   actedIn.set(page, noted);
-  return [...sites].map(domainAt).filter((each) => each !== undefined);
+  return [...sites].flatMap((site) => domainAt(site ?? "") ?? []);
 }
 
 /**
@@ -80,10 +80,10 @@ export function noteFrames(page: WebContents, addresses: readonly string[]): rea
  */
 export function domainsOf(page: WebContents, acted?: Acted): readonly string[] {
   const [main, ...inside] = framesOf(page);
-  const own = main && domainAt(siteIn(main));
+  const own = main && domainIn(main);
   const noted = actedIn.get(page);
   const framed = (acted === undefined ? [] : inside).flatMap((frame) => {
-    const domain = inCaptcha(frame) ? undefined : domainAt(siteIn(frame));
+    const domain = inCaptcha(frame) ? undefined : domainIn(frame);
     if (domain === undefined) return [];
     return noted?.has(frame.frameTreeNodeId) || acted?.(domain) ? [domain] : [];
   });

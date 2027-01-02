@@ -8,12 +8,12 @@ import { inTwoScripts, waysOf } from "./readings.ts";
 import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
-const SENDS = setOf("submit apply send ارسال ارسل تقديم قدم تقدم");
-const MOVES = setOf(
+export const SENDS = setOf("submit apply send ارسال ارسل تقديم قدم تقدم");
+export const MOVES = setOf(
   "next continue proceed finish finalise finalize done register التالي التاليه متابعه تابع استمرار استمر انهاء اتمام اكمال اكمل تسجيل",
 );
 // Words that end a step when a button says no more, as "Save" and "Confirm" do.
-const ENDS = setOf("save review confirm حفظ مراجعه تاكيد");
+export const ENDS = setOf("save review confirm حفظ مراجعه تاكيد");
 // Words before the others, as in "Quick apply" and "Save and continue".
 const BEFORE = setOf(
   "quick easy instant save review confirm agree accept sign and please click tap to حفظ مراجعه تاكيد موافقه",
@@ -25,7 +25,7 @@ const AFTER = setOf(
 // Arabic writes "next" after its noun, so "الأسبوع التالي" is next week and "الخطوة التالية" moves on.
 const LATER = setOf("التالي التاليه");
 // Words that are answers alone, as "Complete" is of a degree, and move on in "Complete application".
-const STATES = setOf("complete سجل");
+export const STATES = setOf("complete سجل");
 // Words that say whose it is, as in "Complete your application".
 const WHOSE = setOf("your my our the this");
 // "Does not apply" and "Doesn't apply" are answers, and "Send me news" agrees to messages.

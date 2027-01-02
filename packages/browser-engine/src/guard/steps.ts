@@ -16,7 +16,7 @@ const BEFORE = setOf("save and go to the click please حفظ الي خطوه ص�
 const TO = setOf("to الي");
 // Words that make the press the person's: it sends, ends, signs in, agrees, pays, opens a file, or
 // drops what the form holds.
-const PERSONS = setOf(
+export const PERSONS = setOf(
   [
     "submit apply send finish finalise finalize complete done confirm register",
     "submitting applying sending finishing finalising finalizing completing confirming registering",
@@ -44,12 +44,12 @@ const THINGS = new Set([
 // Words of a press that saves what the form holds, sends it again, withdraws it, or makes, leaves or
 // joins an account. Arabic says "drag" with its word for "withdraw", so a control that takes a file
 // may hold that one.
-const KEEPS = new Set([
+export const KEEPS = new Set([
   ...setOf("save resubmit create logout connect"),
   ...setOf("حفظ احفظ احفظي سحب اسحب اسحبي انشاء انشئ انشئي"),
 ]);
 // Two words that empty a form, each of which alone is a word of a heading.
-const AGAIN = new Set(["start over", "من جديد", "اعاده تعيين", "اعاده ضبط"]);
+export const AGAIN = new Set(["start over", "من جديد", "اعاده تعيين", "اعاده ضبط"]);
 // Words after which the next one is what a press does, as "please" in Arabic and "I" in English.
 const ASKING = new Set([
   ...setOf("i we give grant provide"),
@@ -71,6 +71,8 @@ export function namesStep(name: string): boolean {
   // An English word may be another language's word for sending, as "them" is Vietnamese for "add".
   if (!hasOnlyEnglish(name) && isRefused(name)) return false;
   if (stepsOn(name)) return true;
+  // Only Azerbaijani writes an "ə", so beside an English step, as in "Continue and pəy", it hides one.
+  if (/[əƏ]/.test(name)) return false;
   const at = startOf(words);
   const first = words[at];
   if (first === undefined) return false;

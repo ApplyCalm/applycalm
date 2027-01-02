@@ -8,7 +8,7 @@
 export const TOPICS = [
   "country, country of birth, birth country, country of residence, country of citizenship, nationality, nationality at birth, citizenship, gender, sex, marital status, civil status, city, city of birth, place of birth, birthplace, town, region, state, province",
   "الدوله, دوله, البلد, بلد, بلد الميلاد, دوله الميلاد, بلد الاقامه, دوله الاقامه, الجنسيه, جنسيه, الجنس, النوع, الحاله الاجتماعيه, المدينه, مدينه, مدينه الميلاد, مكان الميلاد, المنطقه, المحافظه, بلدك, دولتك, بلد ميلادك, دوله ميلادك, بلد اقامتك, دوله اقامتك, جنسيتك, جنسك, نوعك, حالتك الاجتماعيه, مدينتك, مدينه ميلادك, مكان ميلادك, منطقتك, محافظتك, بلدكم, دولتكم, جنسيتكم, جنسكم, مدينتكم, منطقتكم, محافظتكم",
-  "cins, cinsi, region, cinsiniz, cinsinizi, regionunuz, regionunuzu",
+  "cins, cinsi, region, cinsiniz, cinsinizi, regionunuz, regionunuzu, ölkə, ölkəni, ölkəniz, ölkənizi, doğulduğunuz ölkə, doğulduğunuz ölkəni, vətəndaşlıq, vətəndaşlığı, vətəndaşlığınız, vətəndaşlığınızı, ailə vəziyyəti, ailə vəziyyətini, ailə vəziyyətiniz, ailə vəziyyətinizi, şəhər, şəhəri, şəhəriniz, şəhərinizi, doğulduğunuz şəhər, doğulduğunuz şəhəri, doğulduğunuz yer, doğulduğunuz yeri",
   "দেশ, জন্মের দেশ, জন্মস্থান, জাতীয়তা, নাগরিকত্ব, লিঙ্গ, বৈবাহিক অবস্থা, শহর, জেলা, বিভাগ",
   "държава, държава на раждане, страна, националност, гражданство, пол, семейно положение, град, място на раждане, област, регион",
   "država, državu, država rođenja, državu rođenja, zemlja, zemlju, zemlja rođenja, zemlju rođenja, državljanstvo, nacionalnost, spol, pol, bračni status, bračno stanje, grad, mjesto rođenja, mesto rođenja, županija, županiju, regija, regiju",

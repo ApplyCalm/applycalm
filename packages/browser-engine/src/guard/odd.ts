@@ -3,13 +3,14 @@
 // to a person and another to the guard. A word of two scripts, a phonetic letter and an odd mark
 // on an Arabic letter are odd too, as the owner chose for Questions 95 to 97. Latin letters beside
 // Japanese, Chinese, Korean or Hindi ones, and a joiner inside a Persian or Hindi word, are not, as
-// the owner chose on 2026-12-23.
+// the owner chose on 2026-12-23. Nor is Azerbaijani's "ə" (schwa.ts).
 
 import { withCyrillicI } from "./cyrillic-i.ts";
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
 import { asksAName, nameAsOn } from "./name-as-on.ts";
 import { mayName } from "./private-words.ts";
 import { JOINED, MOST_JOINERS } from "./readings.ts";
+import { hidesAWord } from "./schwa.ts";
 import { type FieldWords, isSensitive, isShortName, namesADocument } from "./sensitive.ts";
 
 // A combining mark, or one of the two characters NFKC turns wholly into one.
@@ -42,8 +43,9 @@ const INSIDE_LATIN = new RegExp(
 );
 const LATIN = /\p{sc=Latin}/u;
 // A letter or spacing modifier of the IPA, phonetic, and Latin Extended-D and -E blocks, as the
-// small capital P, IPA's alpha or U+02BB, which a person reads as a plain letter or an apostrophe.
-const PHONETIC = /[\u0250-\u02FF\u1D00-\u1DBF\uA720-\uA7FF\uAB30-\uAB6F]/u;
+// small capital P, IPA's alpha or U+02BB, which a person reads as a plain letter or an apostrophe,
+// and the turned E of Pan-Nigerian, which draws as an "ə" does. U+0259 is a letter of Azerbaijani's.
+const PHONETIC = /[\u018E\u01DD\u0250-\u0258\u025A-\u02FF\u1D00-\u1DBF\uA720-\uA7FF\uAB30-\uAB6F]/u;
 // Arabic's vowels, shadda, hamza and madda, the marks its words carry.
 const VOWELS = String.raw`[\u064B-\u065F\u0670]`;
 // A mark Arabic writes past those, as the Quran's, anywhere, or another script's mark on an Arabic
@@ -100,7 +102,8 @@ const MANY_JOINED = new RegExp(
 
 /**
  * Whether `text` holds a pile of marks, an unseen character, an Arabic mark, digit or sign beside a
- * Latin letter, a sign Arabic writes inside a Latin word, a phonetic letter, an odd mark of Arabic's
+ * Latin letter, a sign Arabic writes inside a Latin word, a phonetic letter, an "ə" that hides a
+ * private word, an odd mark of Arabic's
  * or a word of two scripts, but no joiner a script writes inside words, nor a word of Latin letters
  * and Japanese, Chinese, Korean or Hindi ones.
  */
@@ -111,6 +114,7 @@ const oddIn = (text: string): boolean =>
   BESIDE_LATIN.test(text) ||
   INSIDE_LATIN.test(text) ||
   PHONETIC.test(text) ||
+  hidesAWord(text) ||
   ARABIC_MARK.test(text) ||
   mixesScripts(text, mixesPlainly);
 

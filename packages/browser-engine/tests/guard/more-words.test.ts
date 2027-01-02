@@ -18,6 +18,13 @@ const LIST = { inPager: false, afterList: true };
 const SHOWN: Record<string, readonly [string, string, string, string, string]> = {
   English: ["Show 20 more jobs", "LOAD MORE…", "Page 2 of 8", "Pagination", "Apply now"],
   Arabic: ["عرض المزيد من الوظائف", "عرض المزيد", "الصفحة 2 من 8", "ترقيم الصفحات", "تقديم الآن"],
+  Azerbaijani: [
+    "Daha çox vakansiya göstər",
+    "Daha çox göstər",
+    "Səhifə 2",
+    "Səhifələr",
+    "Müraciət et",
+  ],
   Bengali: ["আরও চাকরি দেখুন", "আরও দেখুন", "পৃষ্ঠা ২", "পেজিনেশন", "আবেদন করুন"],
   Bulgarian: ["Покажи още обяви", "Зареди още", "Страница 2", "Пагинация", "Кандидатствай"],
   Chinese: ["查看更多职位", "加载更多", "第2页", "分页", "立即申请"],
@@ -115,11 +122,8 @@ void test("each verb that shows more counts anywhere once it says of jobs", () =
   );
 });
 
-void test("English, Arabic and every language of the guard's lists but one has its words", () => {
-  const listed = LANGUAGES.map(({ language }) => language);
-  // The guard takes its "ə" for a phonetic letter, which it refuses on every button.
-  assert.equal(oddOnAButton("növbəti səhifə"), true);
-  const all = ["English", "Arabic", ...listed.filter((language) => language !== "Azerbaijani")];
+void test("English, Arabic and every language of the guard's lists has its words", () => {
+  const all = ["English", "Arabic", ...LANGUAGES.map(({ language }) => language)];
   assert.deepEqual(MORE_WORDS.map(({ language }) => language).toSorted(), all.toSorted());
   assert.deepEqual(Object.keys(SHOWN).toSorted(), all.toSorted());
 });
