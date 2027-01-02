@@ -145,26 +145,28 @@ interface Limit extends Pick<PhoneLook, "resetsAt"> {
 }
 
 /** What is wrong with the AI, by the computer's own word for it (its shared/import.ts). */
-const AI_TROUBLE: ReadonlyMap<string, "signedOut" | "missing" | "setup" | "failed" | "noAnswer"> =
-  new Map([
-    ["signedOut", "signedOut"],
-    ["cliSignedOut", "signedOut"],
-    ["codexMissing", "missing"],
-    ["cliMissing", "missing"],
-    ["signInLocked", "setup"],
-    ["serverName", "setup"],
-    ["homeChanged", "setup"],
-    ["folderUnusable", "setup"],
-    ["accountFolderChanged", "setup"],
-    ["openCodeEffort", "setup"],
-    ["piEffort", "setup"],
-    ["cliEffort", "setup"],
-    ["openCodeCleanup", "failed"],
-    ["openCodeFailed", "failed"],
-    ["piFailed", "failed"],
-    ["cliFailed", "failed"],
-    ["noAnswer", "noAnswer"],
-  ]);
+export const AI_TROUBLE: ReadonlyMap<
+  string,
+  "signedOut" | "missing" | "setup" | "failed" | "noAnswer"
+> = new Map([
+  ["signedOut", "signedOut"],
+  ["cliSignedOut", "signedOut"],
+  ["codexMissing", "missing"],
+  ["cliMissing", "missing"],
+  ["signInLocked", "setup"],
+  ["serverName", "setup"],
+  ["homeChanged", "setup"],
+  ["folderUnusable", "setup"],
+  ["accountFolderChanged", "setup"],
+  ["openCodeEffort", "setup"],
+  ["piEffort", "setup"],
+  ["cliEffort", "setup"],
+  ["openCodeCleanup", "failed"],
+  ["openCodeFailed", "failed"],
+  ["piFailed", "failed"],
+  ["cliFailed", "failed"],
+  ["noAnswer", "noAnswer"],
+]);
 
 /** Why the AI did not do its work. A later computer can send a word this phone does not know. */
 function aiWords(t: TFunction, problem: string, next: Next): Ended {

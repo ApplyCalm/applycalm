@@ -10,6 +10,7 @@ import { CvDesk } from "./jobs/cv-desk.ts";
 import { CvList } from "./jobs/cv-list.ts";
 import { JobDesk } from "@applycalm/core/phone-side/desk";
 import { LinePresses } from "./jobs/line-presses.ts";
+import { NewCv } from "./jobs/new-cv.ts";
 import { NewNeeds } from "./jobs/new-needs.ts";
 import type { Clock } from "@applycalm/core/phone-side/clock";
 import { PhoneLink } from "@applycalm/core/phone-side/phone-link";
@@ -59,6 +60,8 @@ export const desk = new JobDesk(link);
 export const applicationList = new ApplicationList(link, clock);
 export const cvList = new CvList(link);
 export const cvDesk = new CvDesk(link);
+/** The CV that the computer makes from a file of this phone. Its file shares the one way there. */
+export const newCv = new NewCv(link, cvDesk.way);
 export const cvCovers = new CvCovers(link.ask);
 export const myProfile = new MyProfile(link);
 export const profileDesk = new ProfileDesk(link, myProfile.tells);
