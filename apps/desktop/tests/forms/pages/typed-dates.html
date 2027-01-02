@@ -20,6 +20,7 @@
       <form id="trials"></form>
       <form id="trays"></form>
       <form id="roasts"></form>
+      <form id="stalls"></form>
     </main>
     <script>
       // Date boxes a person types in, whose calendar opens with the focus and takes the typed date only
@@ -164,7 +165,16 @@
         sends: () => posts(trays),
       });
 
-      const DATED = ["trial", "sent", "proof", "taste", "roast"];
+      // Asks its site about the date first, which takes longer than the typing waits.
+      sender({
+        id: "stall",
+        label: "Opening date",
+        host: "stalls",
+        on: "input",
+        sends: (form) => void fetch("/late").then(() => posts(form)),
+      });
+
+      const DATED = ["trial", "sent", "proof", "taste", "roast", "stall"];
       window.ups = () => Object.fromEntries(DATED.map((id) => [id, heard[id].ups]));
       window.kept = () => ({
         ...Object.fromEntries(

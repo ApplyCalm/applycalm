@@ -91,6 +91,19 @@ void test("the agent's next act waits for what an answer made its page ask, and 
   assert.equal(weighSent(quiet, saying(FORM), 1310), "pass");
 });
 
+void test("the key after a typed date still counts what the typing made its page ask", () => {
+  const page = {};
+  const typing = { answers: true, form: { names: ANSWERS.names }, file: ANSWERS, typed: true };
+  agentPressed(page, 0, typing);
+  assert.equal(weighSent(page, sent({ id: 92, method: "GET" }), 10), "pass");
+  agentPressed(page, 3000, typing);
+  // The agent goes on, and the site answers late.
+  answerOver(page, 4000);
+  assert.equal(pressSettled(page, 4000), false);
+  requestOver(92, 6000);
+  assert.equal(weighSent(page, saying(FORM), 6010), "hold");
+});
+
 void test("a page that asks for nothing is held after its file until the agent acts or time is up", () => {
   const idle = gave(ANSWERS);
   answerOver(idle, 1000);

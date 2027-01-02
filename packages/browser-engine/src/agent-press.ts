@@ -241,10 +241,14 @@ export function stands(page: object): boolean {
 /** Whether something the agent's last press in `page` led to was stopped, and nothing before it. */
 export const triedIn = (page: object): boolean => countOf.get(page)?.tried === true;
 
-/** What the step of a pick before this one still asks in `page`, whose answer can make it send. */
-function stillRunning(page: object, { picks }: PressKind): Set<number> {
+/**
+ * What the step of a pick or of a typing before this one still asks in `page`, whose answer can make
+ * it send.
+ */
+function stillRunning(page: object, { picks, typed }: PressKind): Set<number> {
   const before = countOf.get(page)?.press;
-  return new Set(picks === true && before?.picks === true ? before.running : []);
+  const goesOn = (picks && before?.picks) === true || (typed && before?.typed) === true;
+  return new Set(goesOn ? before?.running : []);
 }
 
 /** A press of `kind` starts to count in `page` and in the pages `reached` at `at`. */

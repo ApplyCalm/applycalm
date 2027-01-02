@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A form that a page sends for a typed date also waits for the person when the page checks that date with its site first, longer than the typing waits (council on the typed dates).
 - 2027-01-02 A date typed in a box whose calendar opens stays once the box is left. Bootstrap's date picker emptied the box and daterangepicker wrote today's date, as both hear of typed text only when a key goes up. ApplyCalm now tells them so, and a form the page sends for it waits for the person.
 - 2027-01-02 A date typed in a box whose calendar opens stays once the box is left. Bootstrap's date picker emptied the box and daterangepicker wrote today's date, as both hear of typed text only when a key goes up. ApplyCalm now tells them so, in the same hold as the typing, and closes the calendar with Escape.
 - 2027-01-02 When a page's own new tab finds no room, the row under the browser's bar asks the person to look at the page before they press again, as its form may have gone out already. It says so once for each press, stays with the tabs it is about, and takes no question's place.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 Beside an iPhone's camera a small briefcase stands over the count of what the agent works on, so the phone's cellular sign stays. An iPhone set to Arabic keeps a margin at both ends of that place.
 - 2027-01-02 After Submit the live page says at once that the person applied, without half a blank second, and the notice has the icon that Applied has in the list.
 - 2027-01-02 The phone's page of a computer out of reach says what to check, and a press on Connect again shows Connecting for at least 0.8 seconds.
-- 2027-01-02 The phone's history says how an application was sent: that the site said it arrived, with the site's name, or that the person marked it as applied.
