@@ -197,7 +197,11 @@ export type PastStep =
   | "attachedCv"
   | "answered"
   | "leftBlank"
-  | "ready";
+  | "ready"
+  /** The application's page said that it arrived. */
+  | "arrived"
+  /** The person said that they sent it. */
+  | "markedApplied";
 
 /** One thing that happened. A phone passes over a `what` it does not know. */
 const Past = Schema.Struct({

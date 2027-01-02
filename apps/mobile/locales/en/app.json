@@ -321,7 +321,9 @@
       "boardRefused": "You chose to apply yourself",
       "notPortal": "You said this is not a government portal",
       "framedConfirmed": "You let the agent fill the form",
-      "framedRefused": "You chose to fill the form yourself"
+      "framedRefused": "You chose to fill the form yourself",
+      "arrived": "The site said your application arrived",
+      "markedApplied": "You marked it as applied"
     },
     "why": {
       "usageLimit": "The agent’s AI account reached its usage limit. What it saved is kept.",

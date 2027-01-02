@@ -46,8 +46,12 @@ class History {
     for (const event of view.runs.flatMap(({ events }) => events)) this.#add(event);
   }
 
-  get last(): Past[] {
-    return this.#past.slice(-MOST);
+  /** The steps, with that the person marked the application as applied at `marked`, in its place. */
+  last(marked: string | undefined): Past[] {
+    if (marked === undefined) return this.#past.slice(-MOST);
+    const later = this.#past.findIndex(({ at }) => at > marked);
+    const place = later === -1 ? this.#past.length : later;
+    return this.#past.toSpliced(place, 0, { what: "markedApplied", at: marked }).slice(-MOST);
   }
 
   #add(event: Event): void {
@@ -67,6 +71,7 @@ class History {
     if (event.kind === "cvChoice") return { what: "choseCv", ...this.#cv(event.cv) };
     if (event.kind === "answer")
       return { what: "blank" in event ? "leftBlank" : "answered", ...this.#question(event.number) };
+    if (event.kind === "applied") return { what: "arrived", about: event.site };
     if (event.kind === "handoff" && event.reason !== "ready_to_submit") return undefined;
     const what = PLAIN.get(event.kind);
     return what === undefined ? undefined : { what };
@@ -83,4 +88,5 @@ class History {
   }
 }
 
-export const phoneHistory = (view: Seen): Past[] => new History(view).last;
+/** The last steps of `view`, which the person marked as applied at `marked`, if they did. */
+export const phoneHistory = (view: Seen, marked?: string): Past[] => new History(view).last(marked);
