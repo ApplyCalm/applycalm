@@ -3005,7 +3005,7 @@
     "closeFailed": "The page could not be closed.",
     "closedRefill": "To have the agent open the form and fill it in, press “Hand back”.",
     "closedYourself": "To open the form and fill it in yourself, press “Open the form’s page”.",
-    "tabsFull": "{{most}} tabs are open, and no more fit. Close one, then open a new tab.",
+    "tabsFull": "No more tabs fit. Close some, then open a new one.",
     "newTabFailed": "A new tab could not be opened.",
     "openJob": "Open the job’s page",
     "jobNotPublic": "ApplyCalm did not open this link, as it leads to your computer or your private network. Type the job's public address above, or start a new application with the job's public link.",
