@@ -12,7 +12,7 @@ import { saveProfile } from "@applycalm/core/profile";
 import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Schema } from "effect";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
-import { readAttachment } from "../../src/main/document-reader.ts";
+import { readAttachment, readCvText } from "../../src/main/document-reader.ts";
 import { CHECK_MS, FileChecks, FileParts, inTime } from "../../src/main/phone-file.ts";
 import { CALL_MS } from "@applycalm/core/phone-side/calls";
 import { scriptedPhone } from "../scripted-phone.ts";
@@ -348,6 +348,26 @@ void test("a read that was given up is not made once its turn comes", async () =
     mock.timers.reset();
   }
   assert.ok("text" in (await readAttachment("pdf", PDF)));
+});
+
+/** Reads with `reads`, whose time is over once its turn came. */
+const readLate = async <T>(reads: () => Promise<T>) => {
+  const read = reads();
+  await new Promise((turn) => setImmediate(turn));
+  mock.timers.tick(15_000);
+  return read;
+};
+void test("a CV's file that takes too long is refused, as only a damaged one is told so", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    await assert.rejects(
+      readLate(() => readCvText("pdf", PDF)),
+      Refused,
+    );
+    assert.deepEqual(await readLate(() => readAttachment("pdf", PDF)), { reason: "unreadable" });
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 void test("what is said late of a first part drops that file alone", () =>

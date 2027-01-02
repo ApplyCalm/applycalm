@@ -33,3 +33,15 @@ void test("no other CV stands in for one that was removed", () => {
   assert.equal(addedOn(CVS, "9", { cvs: [9, 7], leftOut: ["scan.pdf"] }), undefined);
   assert.equal(addedOn(CVS, "9", undefined), undefined);
 });
+
+void test("the note says of a phone's Save that a phone made it, and of no other", () => {
+  assert.deepEqual(addedOn(CVS, "8", { cvs: [8], leftOut: [], phone: true }), {
+    names: ["Library"],
+    leftOut: [],
+    phone: true,
+  });
+  assert.deepEqual(addedOn(CVS, "3", { cvs: [8], leftOut: [], phone: true }), {
+    names: ["Older"],
+    leftOut: [],
+  });
+});

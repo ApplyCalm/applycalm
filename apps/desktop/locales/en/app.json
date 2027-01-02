@@ -3637,6 +3637,7 @@
     "added": "What you kept is saved",
     "addedNext": "The entries you kept are in My profile. Your next application can use them.",
     "addedCvs": "New on this page: {{names}}.",
+    "addedPhone": "Your phone saved it as it was shown there. If you changed something here at that moment, check that it is in the CV.",
     "addedApply": "New application",
     "addedProfile": "Check My profile",
     "clash": {
