@@ -10,7 +10,7 @@ import type { Reader } from "./calendar-parts.ts";
 import type { Keep } from "./calendar-turning.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { loadHeld } from "./held.ts";
-import { focusChange, typedChange, untilLeft } from "./held-step.ts";
+import { focusChange, movesOver, typedChange, untilLeft } from "./held-step.ts";
 import { sentSince } from "./open-box.ts";
 
 type Working = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
@@ -86,10 +86,13 @@ export async function typedDate(
       const last = await datedLast(page, box);
       if (!last && !(await showsMonth(box, reader, keep))) return;
       if (!last) await keepDated(page, box);
-      await focusChange(box, text, { ...working, stillAtWork }, async () => {
-        stillAtWork();
+      const at = { ...working, stillAtWork };
+      // This ends once the page goes away, or the person's presses would pass for the agent's.
+      const key = async (asked: () => void) => {
+        asked();
         if (!sent()) await box.evaluate(keyWentUp, reader);
-      });
+      };
+      await focusChange(box, text, at, () => untilLeft(at, key, undefined));
     } finally {
       await Promise.allSettled(kept.map((handle) => handle.dispose()));
     }
@@ -97,4 +100,5 @@ export async function typedDate(
   // The text stands in its box by now and is read back after this, so a look that fails or is stopped
   // is no failure of the act.
   await untilLeft(working, tells, undefined).catch(() => undefined);
+  await movesOver(page);
 }

@@ -19,7 +19,7 @@ import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { loadHeld } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
 import { answersIn, type FormAnswers, formOf } from "./pressed-form.ts";
-import { asAgent } from "./presses.ts";
+import { agentActsOn, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
 import { type FormRead, formRead, holdsOf, tellsOf } from "./whole-form.ts";
@@ -108,6 +108,15 @@ export async function untilLeft<A, B>(
     if (leaves) return left;
   }
   return picking;
+}
+
+/**
+ * Waits until the agent's moves on `page` are over. The one that made a page go away hears of that a
+ * moment later, and counts as the agent's until then. No stop cuts this wait short, as the form that
+ * waits stops the act by itself.
+ */
+export async function movesOver(page: WebContents): Promise<void> {
+  while (agentActsOn(page)) await setTimeout(POLL_MS);
 }
 
 /**

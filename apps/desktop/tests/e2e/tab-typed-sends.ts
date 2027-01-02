@@ -7,8 +7,20 @@ import { personActs } from "@applycalm/browser-engine/agent-press";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
+import { agentActsOn } from "@applycalm/browser-engine/presses";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { inPage, pressesOf, type Run, sitesOf, type Tab, takeOn, WORKS } from "./tab-press.ts";
+
+/** How many of the sends of `tab` wait now. None of them does after this. */
+async function heldBy(tab: Tab) {
+  // What the page asks of its site is answered once what it sent before has left.
+  // Electron asks a page nothing while a load of it waits, but its own frame answers.
+  await tab.page.mainFrame.executeJavaScript('fetch("/links").then(() => null)');
+  const held = sitesOf(tab).length;
+  dropForms();
+  personActs(tab.page);
+  return held;
+}
 
 async function acts(
   tab: Tab,
@@ -17,13 +29,7 @@ async function acts(
   more: Partial<ActScope> = {},
 ) {
   const answer = await takeOn(tab, name, asked, more);
-  // What the page asks of its site is answered once what it sent before has left.
-  // Electron asks a page nothing while a load of it waits, but its own frame answers.
-  await tab.page.mainFrame.executeJavaScript('fetch("/links").then(() => null)');
-  const held = sitesOf(tab).length;
-  dropForms();
-  personActs(tab.page);
-  return { answer, held };
+  return { answer, held: await heldBy(tab) };
 }
 
 const types = (tab: Tab, name: string, text: string) =>
@@ -355,6 +361,15 @@ export const typedLoadsOfTab = (run: Run) =>
     otherFramed: await types(tab, "Shift code", "40"),
   }));
 
+const dated = (ref: string): Act => ({ kind: "type", ref, text: "02/09/2027" });
+
+/** Types a date for whose key the page goes away with its form, and says whether the agent acts on. */
+async function goesWithKey(tab: Tab) {
+  const answer = await takeOn(tab, "Joining date", dated);
+  const acting = agentActsOn(tab.page);
+  return { answer, acting, held: await heldBy(tab) };
+}
+
 /** Types dates in boxes whose page sends a form with the typing, or as a key goes up after it. */
 export const typedDatesOfTab = (run: Run) =>
   pressesOf(run, async (tab) => {
@@ -362,11 +377,12 @@ export const typedDatesOfTab = (run: Run) =>
       // The page fills the last answer this form requires, so it was not whole before the typing.
       filled: await types(tab, "End date", "02/09/2027"),
       // A field typed in before is let go of while the page waits for the load it sent.
-      sent: await types(tab, "Joining date", "02/09/2027"),
+      sent: await goesWithKey(tab),
       loads: await types(tab, "Proof date", "02/09/2027"),
       posts: await types(tab, "Tasting date", "02/09/2027"),
     };
     const first = await types(tab, "Tray name", "Mira Haddad");
     const beside = await types(tab, "Leaving date", "02/09/2027");
-    return { ...dates, first, beside, ups: await inPage(tab.page, "window.ups()") };
+    const late = await types(tab, "Opening date", "02/09/2027");
+    return { ...dates, first, beside, late, ups: await inPage(tab.page, "window.ups()") };
   });

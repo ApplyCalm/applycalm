@@ -1,7 +1,6 @@
 // Goes to a box that is read-only, before the agent types in it (act.ts). Some pages keep one so until
 // it has the focus, so that the browser fills nothing in by itself, and others for good, as a date box
 // that only its calendar fills. A change here is the owner's to read line by line (AGENTS.md, rule 28).
-import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { listOpens, triedIn } from "./agent-press.ts";
@@ -10,16 +9,14 @@ import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
 import { type Dated, type DayPicked, holdsDay, withCalendar, type Working } from "./calendar.ts";
 import type { YearAndMonth } from "./calendar-title.ts";
-import { allHeard, blur, focusChange, untilLeft } from "./held-step.ts";
+import { allHeard, blur, focusChange, movesOver, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
-import { agentActsOn } from "./presses.ts";
 import { pressOver } from "./step.ts";
 
 type AtWork = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
 
 // How long a box may take to open once it has the focus.
 const OPENS_MS = 1000;
-const POLL_MS = 10;
 
 /**
  * `ready`: the box may be typed in, or can take no focus, which typing itself then tells of.
@@ -122,8 +119,6 @@ export async function openBox<R>(
     (asked) => withCalendar(box, { text, page, judge }, (pick) => opens(asked, pick)),
     "answer_not_kept",
   );
-  // The move that made it go hears of that a moment later, and counts as the agent's until then.
-  // No stop cuts this wait short, as the form that waits stops the act by itself.
-  while (agentActsOn(page)) await setTimeout(POLL_MS);
+  await movesOver(page);
   return came;
 }

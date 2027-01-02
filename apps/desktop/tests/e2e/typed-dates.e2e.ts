@@ -123,13 +123,16 @@ void test(
     const held = { answer: { handoff: "button_needs_human", pagePosted: true }, held: 1 };
     assert.deepEqual(saw, {
       filled: held,
-      sent: held,
+      // What the person does there next is not taken for the agent's.
+      sent: { ...held, acting: false },
       loads: held,
       posts: held,
       // The page sends this form, whole from here on, only as the date beside it is typed.
       first: { answer: ACTED, held: 0 },
       beside: held,
-      ups: { trial: 1, sent: 1, proof: 0, taste: 0, roast: 1 },
+      // The page checks the date for longer than the typing waits, and sends the form after the key.
+      late: held,
+      ups: { trial: 1, sent: 1, proof: 0, taste: 0, roast: 1, stall: 1 },
     });
     assert.deepEqual(
       own.requests.filter(({ method }) => method !== "GET").map(({ path }) => path),
