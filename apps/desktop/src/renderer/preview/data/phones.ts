@@ -29,7 +29,7 @@ const ON: PhonesView = {
   pairing: null,
 };
 /** Access that did not start has no phone connected. */
-const AWAY = ON.phones.map((phone) => ({ ...phone, here: false, tailscale: null }));
+const AWAY = ON.phones.map((phone) => ({ ...phone, here: false }));
 const OFF: PhonesView = {
   access: { state: "off" },
   tailscale: false,
@@ -37,8 +37,8 @@ const OFF: PhonesView = {
   phones: [],
   pairing: null,
 };
-/** The same phones while Tailscale is off at the computer. */
-const NO_TAILSCALE = ON.phones.map((phone) => ({ ...phone, tailscale: null }));
+/** The same phones where nobody set up Tailscale. */
+const NO_TAILSCALE = ON.phones.map((phone) => ({ ...phone, tailscale: "notYet" as const }));
 /** A build that knows ApplyCalm's own server, where one phone has not been home since. */
 const SERVED: PhonesView = {
   ...ON,

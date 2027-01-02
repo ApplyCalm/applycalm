@@ -1,12 +1,18 @@
 // Phone access: whether this computer listens for the person's phones, where, and what Settings
 // shows of it (docs/ARCHITECTURE.md §8). It is off until the person turns it on.
 import { randomInt } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { NeedsYou, Place } from "@applycalm/core/phone-link/messages";
 import type { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
-import { listPhones, renamePhone, stillPaired } from "@applycalm/core/paired-devices";
-import type { PairingShown, PhoneNoticesGo, PhonesView } from "../shared/phones.ts";
+import {
+  listPhones,
+  type PairedPhone,
+  renamePhone,
+  stillPaired,
+} from "@applycalm/core/paired-devices";
+import type { PairingShown, Phone, PhoneNoticesGo, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
 import { type Asker, checkStill, Refused } from "./asker.ts";
 import { computerName } from "./computer-name.ts";
@@ -64,6 +70,8 @@ export class PhoneAccess {
   #key: KeyPair | undefined;
   #listening: Listening = OFF;
   #looking: NodeJS.Timeout | undefined;
+  /** The addresses that the last look took up. */
+  #taken: readonly string[] = [];
   /** Whether the person turned the way through the server off since the app began. It holds until
    * they turn it on again, also where the settings could not keep it. */
   #leftServer = false;
@@ -84,7 +92,7 @@ export class PhoneAccess {
     this.#guests = new PhoneGuests({
       ...options,
       meeting: this.#meeting,
-      welcomed: (phone, place, over) => this.#tailscale.heard(phone, place, over),
+      cameOverTailscale: (phone, place) => this.#tailscale.heard(phone, place, true),
       removed: async (phone) => {
         await Promise.all([removed(phone), this.#meeting?.sweep(), this.#tailscale.sweep()]);
       },
@@ -266,6 +274,13 @@ export class PhoneAccess {
     this.#options.changed();
   }
 
+  /** Notes where the phone that asks keeps this computer, which it does once its safe has it. */
+  async confirmPlace(place: Place, asker: Asker): Promise<void> {
+    checkStill(asker);
+    if (asker.phone === undefined) throw new Refused("Only a phone says what it keeps.");
+    await this.#tailscale.heard(asker.phone, place, false);
+  }
+
   /**
    * What tells from now on whether the person still allows `phone`, or nothing once they do not.
    * After a restart the store alone decides, as an Off and On before it left no trace there.
@@ -295,22 +310,42 @@ export class PhoneAccess {
   async view(): Promise<PhonesView> {
     const phones = await this.#options.workspace(listPhones);
     const notices = await this.#options.notices();
+    const addresses = this.#options.addresses();
+    this.#lookAt(addresses);
+    const shown = phones.map((phone) => this.#shownOf(phone, notices, addresses));
     return {
       access: this.#listening,
-      tailscale: this.#options.addresses().some(isTailscaleAddress),
+      tailscale: addresses.some(isTailscaleAddress),
       away: this.#away(),
-      phones: await Promise.all(
-        phones.map(async (phone) => ({
-          ...phone,
-          id: String(phone.id),
-          here: this.#guests.isHere(phone.id),
-          notices: notices.get(phone.id) ?? null,
-          away: (await this.#meeting?.knows(phone.id)) ?? null,
-          tailscale: await this.#tailscale.of(phone.id, this.#listener.place),
-        })),
-      ),
+      phones: (await Promise.all(shown)).filter((phone) => phone !== undefined),
       pairing: this.#pairingShown(),
     };
+  }
+
+  /** The row of `phone`, or undefined where the person removed it meanwhile. */
+  async #shownOf(
+    phone: PairedPhone,
+    notices: ReadonlyMap<number, PhoneNoticesGo>,
+    hosts: readonly string[],
+  ): Promise<Phone | undefined> {
+    const tailscale = await this.#tailscale.of(phone.id, { hosts, port: this.#saved()?.port });
+    if (tailscale === undefined) return undefined;
+    return {
+      ...phone,
+      id: String(phone.id),
+      here: this.#guests.isHere(phone.id),
+      notices: notices.get(phone.id) ?? null,
+      away: (await this.#meeting?.knows(phone.id)) ?? null,
+      tailscale,
+    };
+  }
+
+  /** Takes up `addresses` at once when they are new, as a phone that connects before the next look
+   * would hear of none of them. The page hears of what came of it. */
+  #lookAt(addresses: readonly string[]): void {
+    if (this.#looking === undefined || isDeepStrictEqual(addresses, this.#taken)) return;
+    this.#taken = addresses;
+    void this.#turns.inTurn(() => this.#look()).catch(this.#options.failed);
   }
 
   #away(): PhonesView["away"] {
@@ -371,7 +406,8 @@ export class PhoneAccess {
     const [before, place] = [this.#shown(), JSON.stringify(this.#listener.place)];
     try {
       this.#key ??= await computerKey(this.#options.data);
-      this.#listening = await this.#listen(this.#options.addresses());
+      this.#taken = this.#options.addresses();
+      this.#listening = await this.#listen(this.#taken);
     } catch (error) {
       this.#listener.close();
       this.#listening = { state: "failed" };

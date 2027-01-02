@@ -1,18 +1,17 @@
 // What the guide to Tailscale ticks and asks for next. A tick stands only for what this computer has
-// seen itself: its own address, and each phone that heard it or came by it.
+// seen itself: its own address, and a phone that keeps it or came by it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  GUIDE_STEPS,
-  homeStep,
-  serverLine,
-  stepsDone,
+  guideNow,
+  stopsNow,
+  waitsFor,
 } from "../../../../src/renderer/settings/phones/tailscale-steps.ts";
 import type { OverTailscale, Phone, PhonesView } from "../../../../src/shared/phones.ts";
 
-const phone = (tailscale: OverTailscale | null): Phone => ({
-  id: "1",
-  name: "Maya's iPhone",
+const phone = (tailscale: OverTailscale, name = "Maya's iPhone"): Phone => ({
+  id: name,
+  name,
   lastSeenAt: "2027-01-02T09:00:00.000Z",
   here: false,
   notices: null,
@@ -27,46 +26,57 @@ const view = (parts: Partial<PhonesView> = {}): PhonesView => ({
   pairing: null,
   ...parts,
 });
-const done = (parts: Partial<PhonesView>) => [...stepsDone(view(parts))];
+const now = (parts: Partial<PhonesView>) => {
+  const { done, current } = guideNow(view(parts));
+  return { done: [...done], current };
+};
 
-void test("nothing is ticked before this computer has an address on Tailscale", () => {
-  assert.deepEqual(done({ tailscale: false }), []);
-  assert.deepEqual(done({ tailscale: false, phones: [phone(null)] }), []);
-});
+const stops = (parts: Partial<PhonesView>) => stopsNow(view(parts));
 
-void test("Tailscale on here ticks this computer's two steps and says nothing of a phone", () => {
-  assert.deepEqual(done({}), ["computer", "signIn"]);
-  assert.deepEqual(done({ phones: [phone("notYet")] }), ["computer", "signIn"]);
-  assert.deepEqual(done({ phones: [phone(null)] }), ["computer", "signIn"]);
-});
-
-void test("a phone that heard the address ticks only the step at home, as its Tailscale is unseen", () => {
-  assert.deepEqual(done({ phones: [phone("told")] }), ["computer", "signIn", "home"]);
-});
-
-void test("a phone that came ticks everything, and one that is missing keeps its steps open", () => {
-  assert.deepEqual(done({ phones: [phone("came")] }), [...GUIDE_STEPS]);
-  const both = [phone("came"), phone("told")];
-  assert.deepEqual(done({ phones: both }), ["computer", "signIn", "home"]);
-  assert.deepEqual(done({ phones: [phone("came"), phone("notYet")] }), ["computer", "signIn"]);
-});
-
-void test("the step at home offers what is missing before a phone can connect at all", () => {
+void test("the guide starts at this computer, and ticks it once it has its address on Tailscale", () => {
+  assert.deepEqual(now({ tailscale: false }), { done: [], current: "computer" });
   const phones = [phone("notYet")];
-  assert.equal(homeStep(view({ access: { state: "off" }, phones })), "accessOff");
-  assert.equal(homeStep(view({ access: { state: "offNotSaved" } })), "accessOff");
-  assert.equal(homeStep(view({ access: { state: "portTaken" }, phones })), "noWay");
-  assert.equal(homeStep(view({ access: { state: "noAddress" } })), "noWay");
-  assert.equal(homeStep(view()), "noPhone");
-  assert.equal(homeStep(view({ tailscale: false })), "noPhone");
-  assert.equal(homeStep(view({ tailscale: false, phones })), "unknown");
-  assert.equal(homeStep(view({ phones })), "phones");
+  assert.deepEqual(now({ tailscale: false, phones }), { done: [], current: "computer" });
+  assert.deepEqual(now({ phones }), { done: ["computer"], current: "home" });
+  assert.deepEqual(now({}), { done: ["computer"], current: "home" });
 });
 
-void test("Away from home is spoken of only in a build that has the server, and while it works", () => {
-  assert.equal(serverLine(null), undefined);
-  assert.equal(serverLine({ choice: "off" }), "off");
-  assert.equal(serverLine({ choice: "offNotSaved" }), "off");
-  assert.equal(serverLine({ choice: "on" }), "on");
-  assert.equal(serverLine({ choice: "on", trouble: "noServer" }), undefined);
+void test("one phone that keeps the address is enough for the step at home", () => {
+  const last = { done: ["computer", "home"], current: "phone" };
+  assert.deepEqual(now({ phones: [phone("kept")] }), last);
+  assert.deepEqual(now({ phones: [phone("notYet", "Old phone"), phone("kept")] }), last);
+});
+
+void test("one phone that came finishes the guide, whatever another one still needs", () => {
+  const finished = { done: ["computer", "home", "phone"], current: undefined };
+  assert.deepEqual(now({ phones: [phone("came")] }), finished);
+  assert.deepEqual(now({ phones: [phone("notYet", "Old phone"), phone("came")] }), finished);
+  // What is off after that is said on its own, and takes no step back.
+  assert.deepEqual(now({ tailscale: false, phones: [phone("came")] }), finished);
+  assert.deepEqual(now({ access: { state: "off" }, phones: [phone("came")] }), finished);
+});
+
+void test("with Tailscale off, a phone that keeps the address has the step at home behind it", () => {
+  const phones = [phone("kept")];
+  assert.deepEqual(now({ tailscale: false, phones }), { done: ["home"], current: "computer" });
+});
+
+void test("what keeps the phones from this computer is known, a port held on some networks too", () => {
+  assert.equal(stops({}), undefined);
+  assert.equal(stops({ access: { state: "off" } }), "accessOff");
+  assert.equal(stops({ access: { state: "offNotSaved" } }), "accessOff");
+  assert.equal(stops({ access: { state: "portTaken" } }), "noWay");
+  assert.equal(stops({ access: { state: "noAddress" } }), "noWay");
+  assert.equal(stops({ access: { state: "failed" } }), "noWay");
+  // One of those networks can be Tailscale, where a phone then never comes.
+  assert.equal(stops({ access: { state: "on", taken: true } }), "partly");
+  assert.equal(stops({ tailscale: false }), "tailscaleOff");
+  // Phone access has its button in the guide, so it comes first.
+  assert.equal(stops({ tailscale: false, access: { state: "off" } }), "accessOff");
+});
+
+void test("a step waits for the phones that can do it now", () => {
+  const phones = [phone("notYet", "Old phone"), phone("kept", "New phone")];
+  assert.deepEqual(waitsFor("home", phones), ["Old phone", "New phone"]);
+  assert.deepEqual(waitsFor("phone", phones), ["New phone"]);
 });

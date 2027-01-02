@@ -1,4 +1,6 @@
 // What a test can ask of the app it starts, beside the values it reads from its environment.
+import type { TAILSCALE_HERE } from "./close-words.ts";
+
 /** The test's own server, which answers in place of the systems whose job lists are read. */
 interface SystemsCue {
   readonly APPLYCALM_JOB_SYSTEMS?: string;
@@ -40,8 +42,9 @@ export interface Cues extends SystemsCue {
   /** The file of an organisation that set up this app. Without it the app has none. */
   readonly APPLYCALM_POLICY_FILE?: string;
   readonly CODEX_HOME?: string;
-  /** Where phones reach the app. Without it the app is on no network. */
-  readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1" | "127.0.0.1 ::1";
+  /** Where phones reach the app. Without it the app is on no network. Nothing answers at the address
+   * on Tailscale, which is made up (close-words.ts). */
+  readonly APPLYCALM_PHONE_ADDRESSES?: `127.0.0.1${"" | " ::1"}${"" | ` ${typeof TAILSCALE_HERE}`}`;
   /** How long a provider's sign-in may take, in milliseconds. */
   readonly APPLYCALM_SIGN_IN_MS?: string;
   /** How long Undo can bring back an archived application, in milliseconds (undo-pages.ts). */

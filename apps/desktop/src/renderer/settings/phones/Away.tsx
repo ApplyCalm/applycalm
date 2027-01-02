@@ -55,20 +55,17 @@ export function ServerRow({
 }
 
 /** What is known of each phone's way over Tailscale. Only one that came has the tick. */
-function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
+export function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
   const { t } = useTranslation();
   const says = {
     came: t("settings.phones.overCame"),
-    told: t("settings.phones.overTold"),
+    kept: t("settings.phones.overKept"),
     notYet: t("settings.phones.overNotYet"),
   };
-  const known = phones.flatMap(({ id, name, tailscale }) =>
-    tailscale === null ? [] : [{ id, name, tailscale }],
-  );
-  if (known.length === 0) return null;
+  if (phones.length === 0) return null;
   return (
     <ul className="flex flex-col gap-2 text-small">
-      {known.map(({ id, name, tailscale }) => (
+      {phones.map(({ id, name, tailscale }) => (
         <li key={id} className="flex items-start gap-2">
           <Icon
             icon={tailscale === "came" ? CircleCheck : Circle}
@@ -112,7 +109,7 @@ export function TailscaleRow({ view, opener, onGuide }: TailscaleRowProps) {
             {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
           </span>
           <Button ref={opener} size="small" onClick={onGuide}>
-            {t("settings.phones.guide.open")}
+            {tailscale ? t("settings.phones.guide.show") : t("settings.phones.guide.open")}
           </Button>
         </>
       }

@@ -290,6 +290,7 @@ export const CallName = Schema.Literals([
   "startChosen",
   "setNotices",
   "setLooking",
+  "confirmPlace",
 ]);
 export type CallName = typeof CallName.Type;
 

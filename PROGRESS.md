@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The guide to Tailscale has three steps, of which the one the person is at stands open and says whom it waits for. A phone now says itself that it keeps the computer's address there, and one phone that came is enough.
 - 2027-01-02 The phone names the three steps that set up Tailscale, with a button to it in the App Store or Google Play: in Help, and under the notice that the computer can't be reached.
 - 2027-01-02 Settings has a guide for a person who never set up Tailscale: five numbered steps with a button each, which tick themselves. The row says whether Tailscale is on at this computer, and for each phone whether it has come that way, has the address or still has to open ApplyCalm once at home. What each phone heard is kept in phone-tailscale.json.
 - 2027-01-02 An end-to-end file asks once whether the app came to the front, in its last test, and a second question fails on every system. Two files asked more often, which failed on Windows and hardly watched the later tests on a Mac (found beside the Electron update).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 What a person types inside the caption of a tick box, or in an editable part of a box that is not editable itself, stays hidden from the AI, and such a box with a chosen option in it keeps its mark when its page renames it. An automatic security review found the three gaps in the commit before.
 - 2027-01-02 Two kinds of words the page itself draws in a text box of its own stay in the read, as before: the caption of a tick box in it, and words that only say to choose, as "Select...". Where a person can write in the box, both stay hidden. The guard's release suite found both.
 - 2027-01-02 Under an ID's heading "Enter the number" and "Write the date here" stay the person's, as "Number" and "Date" do, in every language of the word lists. "Enter the number of years" and "Enter your phone number" there stay the agent's.
-- 2027-01-02 The agent chooses an ordinary option such as "Ваше мiсто", written with a Latin "i", in a list a page draws and in a list with no name after a birth date. One that is odd for another reason, such as "ВIС", stays the person's (Next 879).

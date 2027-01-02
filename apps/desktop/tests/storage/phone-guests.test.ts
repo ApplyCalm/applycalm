@@ -2,16 +2,24 @@
 // calls over a real socket (phone-desk.ts). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { pairPhone } from "@applycalm/core/paired-devices";
 import type { Invite } from "@applycalm/core/phone-link/invite";
+import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
+import { PhoneEnd } from "@applycalm/core/phone-link/link";
+import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { PhoneGuests } from "../../src/main/phone-guests.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
+import { waitsNow } from "../../src/main/waits-now.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import {
   asking,
   type Desk,
+  deskOn,
   isAllowed,
   isRefused,
+  liveWith,
   newInvite,
   paired,
   withPhones,
@@ -291,3 +299,81 @@ void test("a phone that cancels while Allow is being saved is off the list again
       phones.length === 0 && pairing?.state !== "asking" ? true : undefined,
     );
   }));
+
+const nothing = () => undefined;
+
+/** The guests of one computer over the store of `desk`, and those who came over Tailscale. */
+function guestsOf({ workspace, live }: Desk, place: { hosts: string[]; port: number }) {
+  const came: (readonly [number, unknown])[] = [];
+  const faults: unknown[] = [];
+  const guests = new PhoneGuests({
+    workspace,
+    waits: waitsNow({
+      workspace,
+      busy: () => false,
+      page: nothing,
+      later: nothing,
+      changed: nothing,
+    }),
+    line: async () => undefined,
+    place: () => place,
+    makeCall: async () => undefined,
+    meeting: undefined,
+    live: liveWith(live),
+    changed: nothing,
+    cameOverTailscale: async (phone, at) => {
+      came.push([phone, at]);
+      throw new Error("A made-up fault of the disk");
+    },
+    removed: async () => undefined,
+    failed: (error) => faults.push(error),
+  });
+  return { guests, came, faults };
+}
+
+/** One way of a connection, which a test carries to the other end itself. */
+const wire = (sent: Uint8Array[]) => ({
+  send: (frame: Uint8Array) => void sent.push(frame),
+  close: nothing,
+});
+
+/** The phone that holds `own` calls `guests`, with both ends of its connection in the test's hands
+ * in place of a network. It gives what the phone hears until nothing more is under way. */
+async function callsOver(guests: PhoneGuests, own = nodeCrypto.newKeyPair(), overTailscale = true) {
+  const computer = nodeCrypto.newKeyPair();
+  const heard: FromComputer["type"][] = [];
+  const fromPhone: Uint8Array[] = [];
+  const fromComputer: Uint8Array[] = [];
+  const phone = new PhoneEnd(nodeCrypto, { own, theirKey: computer.publicKey }, wire(fromPhone), {
+    opened: () => undefined,
+    message: ({ type }) => heard.push(type),
+    ended: (why) => assert.fail(why),
+  });
+  const visit = guests.meet(computer, {
+    wire: wire(fromComputer),
+    known: () => undefined,
+    overTailscale,
+  });
+  await phone.start();
+  while (fromPhone.length + fromComputer.length > 0) {
+    for (const frame of fromPhone.splice(0)) await visit.receive(frame);
+    for (const frame of fromComputer.splice(0)) await phone.receive(frame);
+  }
+  return heard;
+}
+
+void test("a phone that came over Tailscale is let in though that cannot be noted", async () => {
+  const desk = await deskOn();
+  const place = { hosts: ["127.0.0.1", "100.64.0.9"], port: 23_456 };
+  const { guests, came, faults } = guestsOf(desk, place);
+  const own = nodeCrypto.newKeyPair();
+  const id = await desk.workspace(pairPhone({ name: "Rana’s phone", publicKey: own.publicKey }));
+  assert.deepEqual(await callsOver(guests, own), ["pair", "needsYou"]);
+  assert.deepEqual(came, [[id, place]]);
+  assert.equal(faults.length, 1, "The log says it");
+  assert.equal(guests.isHere(id), true);
+  // A stranger there is no phone of the person's, and neither is one at home a phone that came so.
+  assert.deepEqual(await callsOver(guests), []);
+  assert.deepEqual(await callsOver(guests, own, false), ["pair", "needsYou"]);
+  assert.equal(came.length, 1);
+});

@@ -12,6 +12,7 @@ import { queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import {
+  CONFIRM_PLACE,
   CV_PAGE,
   PhoneCalls,
   RENAME_PHONE,
@@ -84,6 +85,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   moveInLine: LINE_CHANNELS.move,
   openAskedSite: CHANNELS.openAskedSite,
   renamePhone: RENAME_PHONE,
+  confirmPlace: CONFIRM_PLACE,
   setNotices: SET_NOTICES,
   // It changes only whether the phone counts as open, so it runs nothing of the page.
   setLooking: "",
@@ -101,7 +103,7 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    const phones = [...PHONE_ONLY, START_LINK, RENAME_PHONE, SET_NOTICES];
+    const phones = [...PHONE_ONLY, START_LINK, RENAME_PHONE, CONFIRM_PLACE, SET_NOTICES];
     for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), ...phones])
       calls.serve(channel, async () => {
         reached.add(channel);

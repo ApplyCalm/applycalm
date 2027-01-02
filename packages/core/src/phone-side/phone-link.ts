@@ -337,12 +337,12 @@ export class PhoneLink {
       const { hosts, port, key } = invite;
       const known = { ownKey: own.privateKey, key, hosts, port };
       const said = this.#usable(message);
-      void this.#admitted(keptAfter(known, said, this.#host), saysKept(this.#call, said.meet));
+      void this.#admitted(keptAfter(known, said, this.#host), saysKept(this, this.#call, said));
     }
   }
 
   /** `saved` runs once the safe holds the computer. */
-  async #admitted(kept: Kept, saved: () => void): Promise<void> {
+  async #admitted(kept: Kept, saved: ReturnType<typeof saysKept>): Promise<void> {
     this.#kept = kept;
     this.#saving = kept;
     this.#asking = undefined;
@@ -351,7 +351,7 @@ export class PhoneLink {
     // The person or the computer ended it meanwhile.
     if (this.#saving !== kept) return;
     this.#saving = undefined;
-    if (written) saved();
+    if (written) saved(kept);
     if (!written) {
       // The phone would forget the computer once it closes, so pairing has failed.
       this.#kept = undefined;
@@ -458,9 +458,9 @@ export class PhoneLink {
 
   /** Keeps the computer's address, name and key for the server where one of them is new. */
   async #moved(computer: Computer): Promise<void> {
-    const saved = saysKept(this.#call, computer.meet);
+    const saved = saysKept(this, this.#call, computer);
     const at = this.#there ? undefined : this.#host;
-    if (await this.#keeps((kept) => keptAfter(kept, computer, at))) saved();
+    if (await this.#keeps((kept) => keptAfter(kept, computer, at))) saved(this.#kept);
   }
 
   /** Keeps what `next` makes of the computer, and answers whether the safe holds it. */

@@ -2,10 +2,13 @@
 // goes on with the first where the computer that holds the right key answers.
 import type { KeyPair, LinkCrypto } from "../phone-link/crypto.ts";
 import { PhoneEnd } from "../phone-link/link.ts";
-import type { FromComputer, FromPhone } from "../phone-link/messages.ts";
+import type { Computer as Said, FromComputer, FromPhone } from "../phone-link/messages.ts";
 import type { LinkEnding } from "../phone-link/refused.ts";
-import { MEET_CLOSED, type MeetKey } from "@applycalm/server-contract/meeting";
+import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import type { Clock } from "./clock.ts";
+import type { Kept } from "./kept.ts";
+import type { PhoneLink } from "./phone-link.ts";
+import { isTailscaleAddress } from "./private-addresses.ts";
 import {
   type CallSocket,
   type Computer,
@@ -207,13 +210,18 @@ export class ComputerCall {
   }
 }
 
-/** Answers how to tell the computer, on `call`, that the phone keeps `key`. It waits with that key
- * only then, so it is said again on each connection. */
+/** Answers how to tell the computer, on `call`, what the phone keeps of it: the key at the server,
+ * which the computer waits with only then, and its address on Tailscale, which its Settings waits
+ * for. Both are said on each connection, as a word can get lost. */
 export function saysKept(
+  link: Pick<PhoneLink, "ask" | "carries">,
   call: ComputerCall | undefined,
-  key: MeetKey | null | undefined,
-): () => void {
-  return () => {
+  { meet: key }: Pick<Said, "meet">,
+): (kept: Kept | undefined) => void {
+  return (kept) => {
+    const [hosts, port] = [kept?.hosts ?? [], kept?.port ?? 0];
+    if (hosts.some(isTailscaleAddress) && link.carries("confirmPlace"))
+      void link.ask("confirmPlace", { hosts, port });
     if (key === undefined || key === null) return;
     // It fails only when the call is over, and the next one says it.
     void Promise.allSettled([(async () => call?.send({ type: "meetKept", key }))()]);
