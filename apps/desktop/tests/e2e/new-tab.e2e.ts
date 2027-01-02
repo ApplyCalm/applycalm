@@ -186,7 +186,7 @@ async function untilFull({ page, say, picture }: Looking) {
   for (let count = 3; count <= 10; count += 1) {
     await opensOwn(page, say, count, count - 1);
   }
-  const full = say("browser.tabsFull", { most: "10" });
+  const full = say("browser.tabsFull");
   await until("the plus that says why", async () =>
     (await plus(page, say).getAttribute("title")) === full ? true : undefined,
   );
