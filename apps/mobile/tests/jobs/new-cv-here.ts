@@ -1,5 +1,6 @@
 // A phone that makes a new CV from a file, against the real connection. The test plays the computer.
 // Made-up data only (AGENTS.md, rule 8).
+import { createHash } from "node:crypto";
 import type { ImportReview } from "@applycalm/core/import-review";
 import type { ImportNow, PhoneCvImport } from "@applycalm/core/phone-link/cv-import";
 import type { CallName, NeedsYou } from "@applycalm/core/phone-link/messages";
@@ -9,7 +10,7 @@ import { NewCv, type NewCvShown } from "../../src/jobs/new-cv.ts";
 import { type Here, here, needs } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callTo } from "../../../../packages/core/tests/phone-side/open-here.ts";
-import { allowed, CV_CALLS } from "./cv-here.ts";
+import { allowed, comesBack as returns, CV_CALLS } from "./cv-here.ts";
 
 export const IMPORT_CALLS = [
   ...CV_CALLS,
@@ -21,6 +22,10 @@ export const IMPORT_CALLS = [
   "saveCvImport",
 ];
 export const FILE = { name: "Rana.pdf", digest: "d".repeat(64) };
+export const BYTES = Uint8Array.from({ length: 9 }, (_, at) => at);
+const digest = createHash("sha256").update(BYTES).digest("hex");
+export const MINE = { ...FILE, digest };
+export const picked = { name: FILE.name, reading: Promise.resolve(BYTES) };
 export const AGENT = { provider: "codex", model: null, recipient: "e".repeat(64) } as const;
 export const REVIEW: ImportReview = {
   cvs: [{ file: FILE.name, language: "en", name: "Support", title: "Engineer", summary: "Helps." }],
@@ -41,6 +46,14 @@ export const REVIEW: ImportReview = {
   nameMissing: false,
   whole: { links: [], held: [] },
 };
+export const comesBack = (at: Parameters<typeof returns>[0]) => returns(at, 2, IMPORT_CALLS);
+export const savedBy = (
+  isHere: boolean,
+  now: PhoneCvImport["now"] = { kind: "none" },
+): PhoneCvImport => ({
+  now,
+  saved: { import: "a.2", cv: "7", here: isHere },
+});
 export const NONE: PhoneCvImport = { now: { kind: "none" }, saved: null };
 type Kind<K extends ImportNow["kind"]> = Extract<ImportNow, { readonly kind: K }>;
 export const ready = (key = "a.1"): Kind<"file"> => ({
@@ -80,6 +93,8 @@ interface Opened {
   readonly at: Here;
   readonly guest: Guest;
   readonly cv: NewCv;
+  /** The person goes to another screen. */
+  readonly leaves: () => void;
   readonly shown: (fits: (shown: NewCvShown) => boolean) => Promise<NewCvShown>;
   /** The computer says that the import changed, and answers the phone's `count`th look with `next`. */
   readonly moves: (count: number, next: ImportNow | PhoneCvImport, guest?: Guest) => Promise<void>;
@@ -109,7 +124,7 @@ export const openedNewCv = (
     try {
       await answers(guest, ["getCvImport", 1], { ...whole(first) });
       await shown(({ old }) => !old);
-      await body({ at, guest, cv, shown, moves });
+      await body({ at, guest, cv, leaves: close, shown, moves });
     } finally {
       close();
     }

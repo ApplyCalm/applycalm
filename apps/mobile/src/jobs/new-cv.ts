@@ -138,6 +138,8 @@ export class NewCv {
   #shown = NOTHING;
   #reading = false;
   #stale = true;
+  /** The connection ended since the last read began. */
+  #cut = false;
   #pressed: Pressed | undefined;
   /** The import the person had removed here, or sent another file for. Its end is no news. */
   #dropped: string | undefined;
@@ -189,7 +191,7 @@ export class NewCv {
 
   readonly write = (name: string, value: string): void => {
     const { draft, sending } = this.#shown;
-    if (draft !== undefined && sending === undefined)
+    if (draft !== undefined && sending === undefined && draft.base.saving !== true)
       this.#show({ draft: changed(draft, name, value) });
   };
 
@@ -291,8 +293,16 @@ export class NewCv {
     }
   }
 
-  #ends(end: NewCvEnd): void {
+  #ends(how: NewCvEnd): void {
+    const end = this.#endOf(how);
     this.#show({ now: undefined, draft: undefined, sending: undefined, told: undefined, end });
+  }
+
+  /** What to say of an end. Once the person left their own Save, the CV is in the list, and the next new
+   * one begins anew. */
+  #endOf(end: NewCvEnd): NewCvEnd | undefined {
+    const isTheirs = end.how === "saved" && end.here;
+    return isTheirs && this.#listeners.size === 0 ? undefined : end;
   }
 
   #fileCame(name: string, came: FileCame<NewCvAnswer>, digest: string | undefined): void {
@@ -300,6 +310,8 @@ export class NewCv {
     // Another computer can be the phone's by now, and hears nothing of a file for this one.
     if (this.#link.view().state !== "paired") return;
     if (came !== "here" && came !== "unknown") {
+      // The file before it stays, and its end is news again.
+      this.#dropped = undefined;
       this.#show({ sending: undefined, told: NOT_TAKEN[came] });
       this.look();
       return;
@@ -320,7 +332,10 @@ export class NewCv {
     }
     if (this.#link.isOpen()) {
       if (this.#shown.old) this.look();
-    } else if (!this.#shown.old) this.#show({ old: true, told: this.#stillLost() });
+      return;
+    }
+    this.#cut = true;
+    if (!this.#shown.old) this.#show({ old: true, told: this.#stillLost() });
   }
 
   #stillLost(): "lost" | undefined {
@@ -339,12 +354,11 @@ export class NewCv {
       this.#stale = false;
       // A read from before the press never tells of it.
       const pressed = this.#pressed;
+      this.#cut = false;
       const end = await this.#link.ask("getCvImport");
-      // The connection ended, and the next one reads it anew.
-      if (end.state === "unknown") {
-        this.#stale = true;
-        break;
-      }
+      if (end.state === "unknown") this.#stale = true;
+      // The next connection reads it anew. On one that goes on, the person has to hear of it.
+      if (end.state === "unknown" && (this.#cut || !this.#link.isOpen())) continue;
       const came = end.state === "done" ? Option.getOrUndefined(readImport(end.value)) : undefined;
       if (end.state === "done" && came === undefined) {
         this.#link.outdated();
@@ -379,20 +393,23 @@ export class NewCv {
     if (had !== undefined && saved?.import === had) {
       const { cv, here } = saved;
       const how = { how: "saved", cv, here, changed: mine && !here } as const;
-      this.#show({ ...shown, told: undefined, end: how });
+      this.#show({ ...shown, told: undefined, end: this.#endOf(how) });
       return;
     }
+    if (pressed !== undefined && "file" in pressed && isThere) this.#dropped = undefined;
     const isAsked = had === this.#dropped || (pressed !== undefined && isDrop(pressed));
     // A file that did not open was never there. Its answer says why, where this phone hears it.
     const wasOpening = before?.kind === "file" && before.opening === true;
-    if (had !== undefined && !isThere && !isAsked && !wasOpening && !goesOn(before, now)) {
+    // One that became the computer's own goes on there, which the page says.
+    const isOver = had !== undefined && !isThere && now.kind !== "other";
+    if (isOver && !isAsked && !wasOpening && !goesOn(before, now)) {
       const gone = { how: "gone", cv: null, here: false, changed: mine } as const;
       this.#show({ ...shown, told: undefined, end: gone });
       return;
     }
     // Someone else had the file read again, or removed what was found in it.
     const isOther = before?.kind === "review" && !(review !== undefined && isThere) && !isAsked;
-    const isUnheard = wasOpening && now.kind === "none" && this.#file === undefined;
+    const isUnheard = wasOpening && this.#file === undefined && !goesOn(before, now);
     const unopened = isUnheard ? (told ?? "fileNotKept") : undefined;
     const news = this.#toldOf(pressed, now) ?? (isOther ? "changedSince" : unopened);
     const isNews = pressed !== undefined || isOther || isUnheard;

@@ -2,33 +2,23 @@
 // once, and what is said where an answer was lost. The test plays the computer. Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { test } from "node:test";
-import type { PhoneCvImport } from "@applycalm/core/phone-link/cv-import";
 import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
-import { comesBack as returns } from "./cv-here.ts";
 import {
   AGENT,
   answers,
+  BYTES,
   FILE,
-  IMPORT_CALLS,
+  MINE,
   NONE,
   openedNewCv,
+  picked,
   reading,
   ready,
   review,
+  savedBy,
 } from "./new-cv-here.ts";
-
-const BYTES = Uint8Array.from({ length: 9 }, (_, at) => at);
-const digest = createHash("sha256").update(BYTES).digest("hex");
-const MINE = { ...FILE, digest };
-const picked = { name: FILE.name, reading: Promise.resolve(BYTES) };
-const comesBack = (at: Parameters<typeof returns>[0]) => returns(at, 2, IMPORT_CALLS);
-const savedBy = (here: boolean, now: PhoneCvImport["now"] = { kind: "none" }): PhoneCvImport => ({
-  now,
-  saved: { import: "a.2", cv: "7", here },
-});
 
 void test(
   "a file goes to the computer, and the AI the person read of gets it at their press alone",
@@ -84,30 +74,6 @@ void test(
   },
 );
 
-void test(
-  "a file whose last answer was lost is there only once the computer says so",
-  LIMIT,
-  async () => {
-    const other = { ...FILE, digest: "e".repeat(64) };
-    for (const [now, told] of [
-      [{ ...ready(), file: MINE }, undefined],
-      [{ ...ready(), file: other }, "fileNotKept"],
-      [{ kind: "none" }, "fileNotKept"],
-      [{ kind: "other" }, "fileNotKept"],
-    ] as const)
-      await openedNewCv(NONE, async ({ at, guest, cv, shown }) => {
-        void cv.give(picked);
-        await callTo(guest, "addNewCvFile");
-        const back = comesBack(at);
-        // Until then it says neither that the file is there nor that it is not.
-        const between = await shown(({ old }) => old);
-        assert.deepEqual([between.sending, between.told], ["file", undefined]);
-        await answers(await back, ["getCvImport", 1], { now: { ...now }, saved: null });
-        assert.equal((await shown(({ sending }) => sending === undefined)).told, told);
-      });
-  },
-);
-
 const opening = { ...ready("a.2"), file: MINE, opening: true } as const;
 
 void test(
@@ -130,6 +96,16 @@ void test(
         assert.deepEqual([told, end], ["fileUnopened", undefined]);
       });
   },
+);
+
+void test("a file that stayed as another did not come is news again once it ends", LIMIT, () =>
+  openedNewCv(ready(), async ({ guest, cv, shown, moves }) => {
+    void cv.give(picked);
+    await answers(guest, ["addNewCvFile", 1], "pictures");
+    await answers(guest, ["getCvImport", 2], { now: ready(), saved: null });
+    await moves(3, NONE);
+    assert.equal((await shown((now) => now.end !== undefined)).end?.how, "gone");
+  }),
 );
 
 void test("another file takes the place of the first one, which is no news", LIMIT, () =>
@@ -176,45 +152,19 @@ void test("Save sends what the person left, and the CV then opens", LIMIT, () =>
   }),
 );
 
+void test("nothing changes in a review the computer saves", LIMIT, () =>
+  openedNewCv(review("a.2", { saving: true }), async ({ cv }) => {
+    cv.write("cv-0-name", "Too late");
+    assert.deepEqual(cv.shown().draft?.changes, {});
+  }),
+);
+
 void test("a review with something to mend is not sent", LIMIT, () =>
   openedNewCv(review(), async ({ guest, cv }) => {
     cv.write("cv-0-name", " ");
     await cv.save();
     assert.equal(callsOf(guest, "saveCvImport").length, 0);
   }),
-);
-
-void test(
-  "a Save whose answer was lost is known only once the computer says what became of it",
-  LIMIT,
-  async () => {
-    for (const [came, told, how] of [
-      [savedBy(true), undefined, "saved"],
-      [{ now: review(), saved: null }, "notArrived", undefined],
-      // The Save is still under way there, and nobody knows yet.
-      [{ now: review("a.2", { saving: true }), saved: null }, "lost", undefined],
-      // ApplyCalm was closed there, so nobody can say whether it was saved before.
-      [NONE, undefined, "gone"],
-    ] as const)
-      await openedNewCv(review(), async ({ at, guest, cv, shown }) => {
-        cv.write("cv-0-name", "Help desk");
-        void cv.save();
-        await callTo(guest, "saveCvImport");
-        const back = comesBack(at);
-        const between = await shown((now) => now.told === "lost");
-        assert.equal(between.end, undefined);
-        // Nothing else can be pressed until it is known.
-        void cv.save();
-        void cv.drop();
-        await answers(await back, ["getCvImport", 1], { ...came });
-        const now = await shown(({ old }) => !old);
-        assert.deepEqual([now.told, now.end?.how], [told, how]);
-        assert.equal(callsOf(await back, "saveCvImport").length, 0);
-        // What the person changed is still there while the review is.
-        if (now.end === undefined)
-          assert.deepEqual(now.draft?.changes, { "cv-0-name": "Help desk" });
-      });
-  },
 );
 
 void test(
@@ -275,6 +225,22 @@ void test(
       const dropped = await shown(({ now }) => now?.kind === "none");
       assert.deepEqual([dropped.end, dropped.told], [undefined, undefined]);
     }),
+);
+
+void test(
+  "a file added at the computer makes the import its own, which ends nothing",
+  LIMIT,
+  async () => {
+    for (const [before, told] of [
+      [ready(), undefined],
+      [review(), "changedSince"],
+    ] as const)
+      await openedNewCv(before, async ({ shown, moves }) => {
+        await moves(2, { kind: "other" });
+        const now = await shown((one) => one.now?.kind === "other");
+        assert.deepEqual([now.end, now.told], [undefined, told]);
+      });
+  },
 );
 
 void test("an import that is gone says so without a word on whether it was saved", LIMIT, () =>
