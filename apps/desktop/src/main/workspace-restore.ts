@@ -2,7 +2,7 @@
 // while the app runs, and takes the workspace's place as the app starts, before anything opens the
 // database. The workspace of before moves aside and comes back when that start does not work out.
 import { randomUUID } from "node:crypto";
-import { constants, existsSync, readFileSync } from "node:fs";
+import { constants, existsSync, readFileSync, statSync } from "node:fs";
 import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -43,9 +43,12 @@ export const asideOf = (data: string, time: string) => join(data, `${BEFORE}${ti
 /** A folder that cannot be used as a workspace. */
 export class BackupRefused extends Error {
   readonly reason: BackupTrouble;
-  constructor(reason: BackupTrouble) {
+  /** For a damaged one: the file itself can't be read, and not only what this build finds in it. */
+  readonly unreadable: boolean;
+  constructor(reason: BackupTrouble, unreadable = false) {
     super(`The folder cannot be used as a workspace: ${reason}`);
     this.reason = reason;
+    this.unreadable = unreadable;
   }
 }
 
@@ -60,12 +63,17 @@ const readSound = Schema.decodeUnknownSync(Schema.Struct({ quick_check: Schema.S
 // SQLite's own numbers for what the computer refuses, such as a full disk. The low byte of a longer
 // one is its kind.
 const COMPUTER_TROUBLE: ReadonlySet<number> = new Set([3, 5, 6, 7, 8, 9, 10, 13, 14]);
+// SQLite's "corrupt" and "not a database". Its other numbers are of a file it reads.
+const UNREADABLE: ReadonlySet<number> = new Set([11, 26]);
 
 /** The refusal of a copy whose database gave `error`, or `error` when the copy is not at fault. */
 function asRefusal(error: unknown): unknown {
   for (let each = error; each instanceof Error; each = each.cause) {
-    if ("errcode" in each && typeof each.errcode === "number")
-      return COMPUTER_TROUBLE.has(each.errcode % 256) ? error : new BackupRefused("damaged");
+    if ("errcode" in each && typeof each.errcode === "number") {
+      const kind = each.errcode % 256;
+      if (COMPUTER_TROUBLE.has(kind)) return error;
+      return new BackupRefused("damaged", UNREADABLE.has(kind));
+    }
     if (Schema.isSchemaError(each)) return new BackupRefused("damaged");
   }
   return error;
@@ -173,7 +181,7 @@ function onDatabase<T>(folder: string, read: (database: DatabaseSync) => T): T {
 /** Refuses a database that is not whole, or that another build made. */
 function isOurs(database: DatabaseSync): void {
   if (readSound(database.prepare("PRAGMA quick_check(1)").get()).quick_check !== "ok")
-    throw new BackupRefused("damaged");
+    throw new BackupRefused("damaged", true);
   if (!madeByKnownBuild(database)) throw new BackupRefused("otherVersion");
 }
 
@@ -307,14 +315,45 @@ export function refuseNewer(folder: string): void {
   }
 }
 
+// What a workspace holds beside its database once the app worked with it.
+const BESIDE_DATABASE = ["applications", "attachments", "cvs", `${DATABASE_FILE}-wal`];
+
+/** Whether the files of the workspace in `folder` are there without the database that names them. */
+function lostDatabase(folder: string): boolean {
+  const database = statSync(join(folder, DATABASE_FILE), { throwIfNoEntry: false });
+  // SQLite takes an empty file for a new database.
+  if (database !== undefined && database.size > 0) return false;
+  return BESIDE_DATABASE.some((name) => existsSync(join(folder, name)));
+}
+
 /**
- * What is wrong with the workspace in `data` that a start failed on, or undefined when it is not
- * at fault. Only the box of a failed start asks, so what keeps it from reading the workspace is
- * no failure of its own here: the start's is logged. It reads a copy, as `readBackup` does.
+ * Refuses the workspace in `folder` when its database is gone and its files are not. A start would
+ * make a new one among them, and take out the CVs that it does not name.
  */
-export async function workspaceTrouble(data: string): Promise<"damaged" | "newer" | undefined> {
+export function refuseLost(folder: string): void {
+  if (lostDatabase(folder)) throw new BackupRefused("damaged", true);
+}
+
+/**
+ * How the workspace is at fault: its file can't be read, this build can't use what is in a file that
+ * can, or a newer build wrote it.
+ */
+export type WorkspaceTrouble = "damaged" | "misread" | "newer";
+
+/**
+ * What is wrong with the workspace in `data` that a start failed on with `cause`, or undefined when
+ * it is not at fault. Only the box of a failed start asks, so what keeps it from reading the
+ * workspace is no failure of its own here: the start's is logged. It reads a copy, as `readBackup`
+ * does, unless the start found a newer build's, which a second look at a damaged one would hide.
+ */
+export async function workspaceTrouble(
+  data: string,
+  cause?: unknown,
+): Promise<WorkspaceTrouble | undefined> {
+  if (cause instanceof BackupRefused && cause.reason === "otherVersion") return "newer";
   const folder = join(data, WORKSPACE);
   try {
+    if (lostDatabase(folder)) return "damaged";
     const files = await databaseFilesIn(folder);
     await inLook(data, async (look) => {
       for (const name of files) await copyOne(join(folder, name), join(look, name));
@@ -322,7 +361,7 @@ export async function workspaceTrouble(data: string): Promise<"damaged" | "newer
     });
   } catch (error) {
     if (!(error instanceof BackupRefused)) return undefined;
-    if (error.reason === "damaged") return "damaged";
+    if (error.reason === "damaged") return error.unreadable ? "damaged" : "misread";
     return error.reason === "otherVersion" ? "newer" : undefined;
   }
   return undefined;
@@ -366,9 +405,9 @@ function triedAside(data: string): string | undefined {
 }
 
 /**
- * Whether the workspace in `data` is one just restored, which no start has worked with yet. Only
- * the box of a failed start asks. A folder it cannot read may be why the start failed, and the
- * box says that, so it is no failure of its own here.
+ * Whether the workspace in `data` is one just restored, which no start has worked with yet. The box
+ * of a failed start asks, and the start that worked. A folder it cannot read may be why a start
+ * failed, and the box says that, so it is no failure of its own here.
  */
 export function isRestoreTried(data: string): boolean {
   try {

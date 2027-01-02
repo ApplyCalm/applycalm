@@ -5,27 +5,50 @@ import { app, type BrowserWindow, dialog, shell } from "electron";
 import { Schema } from "effect";
 import { type BackupChoice, KEPT_CHANNELS } from "../shared/backup.ts";
 import { CHANNELS } from "../shared/bridge.ts";
-import { withoutJobLinks } from "../shared/job-link.ts";
 import { keptDamaged, putDamagedAway } from "./empty-start.ts";
 import { handle } from "./ipc.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { quitAtOnce } from "./quit.ts";
+import { startAgain } from "./start-again.ts";
 import { stamp, stampedAt } from "./workspace-export.ts";
 import { asideOf, BackupRefused, readBackup, stageBackup } from "./workspace-restore.ts";
 
+/** What the backup's calls work on, and who hears of a failure the page has no words for. */
+interface BackupServices {
+  /** The app's data folder. */
+  readonly data: string;
+  readonly failed: (error: unknown) => void;
+}
+
 /** Serves where the damaged workspace in `data` is kept, and what the person does about the notice. */
-function serveKept(window: BrowserWindow, data: string): void {
+function serveKept(window: BrowserWindow, { data, failed }: BackupServices): void {
   const { Undefined } = Schema;
-  handle(window, KEPT_CHANNELS.get, Undefined, async () => (await keptDamaged(data)) ?? null);
+  /** What went wrong shows in the app's own notice, as nothing in the page waits for it. */
+  const told = async <T>(work: Promise<T>): Promise<T | null> => {
+    try {
+      return await work;
+    } catch (error) {
+      failed(error);
+      return null;
+    }
+  };
+  handle(window, KEPT_CHANNELS.get, Undefined, async () => (await told(keptDamaged(data))) ?? null);
   handle(window, KEPT_CHANNELS.show, Undefined, async () => {
-    const folder = await keptDamaged(data);
-    if (folder !== undefined) shell.showItemInFolder(folder);
+    const kept = await told(keptDamaged(data));
+    if (kept) shell.showItemInFolder(kept.folder);
   });
-  handle(window, KEPT_CHANNELS.putAway, Undefined, () => putDamagedAway(data));
+  handle(window, KEPT_CHANNELS.putAway, Undefined, async () => {
+    await told(putDamagedAway(data));
+  });
 }
 
 /** Serves the choice of a copy and its restore in `data`, never beside an export of `exporting`. */
-export function serveBackup(window: BrowserWindow, data: string, exporting: OneAtATime): void {
+export function serveBackup(
+  window: BrowserWindow,
+  services: BackupServices,
+  exporting: OneAtATime,
+): void {
+  const { data } = services;
   let chosen: { readonly folder: string; readonly time: string } | undefined;
   const choose = async (): Promise<BackupChoice> => {
     chosen = undefined;
@@ -52,10 +75,10 @@ export function serveBackup(window: BrowserWindow, data: string, exporting: OneA
     chosen = undefined;
     await stageBackup(data, folder, time);
     // The quit ends the agent's work first, as any quit does, and the next start uses the copy.
-    app.relaunch({ args: withoutJobLinks(process.argv.slice(1)) });
+    startAgain(app);
     quitAtOnce();
   };
-  serveKept(window, data);
+  serveKept(window, services);
   handle(window, CHANNELS.chooseBackup, Schema.Undefined, () => exporting.inTurn(choose));
   handle(window, CHANNELS.restoreBackup, Schema.Undefined, () => exporting.inTurn(restore));
 }

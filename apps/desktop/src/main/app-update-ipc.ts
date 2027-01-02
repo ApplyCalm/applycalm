@@ -6,7 +6,6 @@ import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { APP_UPDATE_CHANNELS, type AppUpdate, RELEASES } from "../shared/app-update.ts";
 import { choicesOf } from "../shared/choices.ts";
-import { withoutJobLinks } from "../shared/job-link.ts";
 import type { Settings } from "../shared/settings.ts";
 import { dailyLook, LOOK_AGAIN_MS, ownUpdate } from "./app-update.ts";
 import { updateEngine } from "./app-updater.ts";
@@ -20,7 +19,8 @@ import { menuUpdates } from "./show-menu.ts";
 import { updateFeed } from "./test-run.ts";
 import { updateAsk } from "./update-ask.ts";
 import { updateNote } from "./update-note.ts";
-import { inAppImage, whoInstalls } from "./update-place.ts";
+import { startAgain } from "./start-again.ts";
+import { whoInstalls } from "./update-place.ts";
 import { hide } from "./window-close.ts";
 
 // The first look waits until the start is over.
@@ -49,9 +49,7 @@ function leaveWith(engine: ReturnType<typeof updateEngine>, window: BrowserWindo
   const again = () => {
     if (back) return;
     back = true;
-    const { env, execPath: program } = process;
-    const execPath = (inAppImage(env, program) && env["APPIMAGE"]) || program;
-    app.relaunch({ execPath, args: withoutJobLinks(process.argv.slice(1)) });
+    startAgain(app);
     app.exit(0);
   };
   quitInto(() => {

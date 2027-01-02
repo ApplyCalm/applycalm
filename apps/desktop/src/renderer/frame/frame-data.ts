@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
 import type { AppUpdate } from "../../shared/app-update.ts";
+import type { KeptWorkspace } from "../../shared/backup.ts";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { ImportStatus } from "../../shared/import-state.ts";
 import type { OtherComputer } from "../../shared/other-computer.ts";
@@ -15,9 +16,8 @@ import type { WaitingLink } from "./use-job-link.ts";
 import type { OutsideWaiting } from "./use-outside-job.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
 
-/** A damaged workspace that ApplyCalm keeps, with its folder and what the notice's buttons do. */
-export interface KeptWorkspace {
-  readonly folder: string;
+/** A damaged workspace that ApplyCalm keeps, and what the buttons of its notice do. */
+export interface ShownKeptWorkspace extends KeptWorkspace {
   readonly show: () => void;
   readonly dismiss: () => void;
 }
@@ -66,8 +66,8 @@ export interface FrameData {
         readonly dismiss: (() => void) | undefined;
       }
     | undefined;
-  /** Set until the person puts the notice about it away. A preview page has none. */
-  readonly keptWorkspace?: KeptWorkspace | undefined;
+  /** Set while its folder is there. A preview page has none. */
+  readonly keptWorkspace?: ShownKeptWorkspace | undefined;
   /** A job's link from outside the app that waits for the person. A preview page has none. */
   readonly jobLink?: WaitingLink | undefined;
   /** The job an agent outside ApplyCalm suggests. Undefined on most preview pages. */

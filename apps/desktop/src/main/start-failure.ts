@@ -4,6 +4,7 @@ import { SignInsEncrypted } from "./kept-sign-ins.ts";
 import { PolicyUnread } from "./managed-policy.ts";
 import { NotPrivate } from "./private-folder.ts";
 import { NoSandbox } from "./sandbox.ts";
+import type { WorkspaceTrouble } from "./workspace-restore.ts";
 
 /** Whether the failure reached the log file, and the file. */
 export interface StartLog {
@@ -26,19 +27,25 @@ const whereLogged = (text: i18n, log: StartLog): string =>
 export type WayOut = "restore" | "empty" | "quit";
 
 /**
- * The box of a start on a workspace that is damaged, or that a newer build of ApplyCalm wrote. The
- * second advises the newest version, so its default button quits and restores nothing, and it
- * offers no empty workspace, which would only hide work that is whole. `ways` are its buttons.
+ * The box of a start on a workspace whose file can't be read, that this build can't use, or that a
+ * newer build of ApplyCalm wrote. Only the first offers an empty workspace, which would hide work
+ * that is whole in the others. The last advises the newest version, so its default button quits and
+ * restores nothing. `ways` are its buttons.
  */
-export function workspaceTroubleWords(trouble: "damaged" | "newer", text: i18n, log: StartLog) {
-  const damaged = trouble === "damaged";
-  const detail = damaged ? text.t("errors.startDamagedDetail") : text.t("errors.startNewerDetail");
-  const ways: readonly WayOut[] = damaged ? ["restore", "empty", "quit"] : ["restore", "quit"];
+export function workspaceTroubleWords(trouble: WorkspaceTrouble, text: i18n, log: StartLog) {
+  const newer = trouble === "newer";
+  const details = {
+    damaged: text.t("errors.startDamagedDetail"),
+    misread: text.t("errors.startMisreadDetail"),
+    newer: text.t("errors.startNewerDetail"),
+  };
+  const empty: readonly WayOut[] = trouble === "damaged" ? ["empty"] : [];
+  const ways: readonly WayOut[] = ["restore", ...empty, "quit"];
   return {
-    message: damaged ? text.t("errors.startDamaged") : text.t("errors.startNewer"),
-    detail: `${detail}\n\n${whereLogged(text, log)}`,
+    message: newer ? text.t("errors.startNewer") : text.t("errors.startDamaged"),
+    detail: `${details[trouble]}\n\n${whereLogged(text, log)}`,
     ways,
-    quitFirst: !damaged,
+    quitFirst: newer,
   };
 }
 
@@ -46,8 +53,8 @@ export function workspaceTroubleWords(trouble: "damaged" | "newer", text: i18n, 
 export const emptyStartWords = (text: i18n, aside: string) => ({
   message: text.t("errors.startEmptyAsk"),
   detail: [
-    text.t("errors.startEmptyHides"),
     `${text.t("errors.startEmptyKeeps")}\n${aside}`,
+    text.t("errors.startEmptyHides"),
     text.t("errors.startEmptyLater"),
   ].join("\n\n"),
 });

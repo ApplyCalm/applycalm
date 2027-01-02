@@ -34,12 +34,18 @@ export const KEPT_CHANNELS = {
   show: "kept-workspace:show",
   putAway: "kept-workspace:put-away",
 } as const;
-export const parseKeptFolder = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
+const KeptWorkspaceSchema = Schema.Struct({
+  folder: Schema.String,
+  /** Whether the person put the notice about it away, or has their work back from a copy. */
+  seen: Schema.Boolean,
+});
+export type KeptWorkspace = typeof KeptWorkspaceSchema.Type;
+export const parseKeptWorkspace = Schema.decodeUnknownSync(Schema.NullOr(KeptWorkspaceSchema));
 
 /** What the page asks of the main process about that workspace. */
 export interface KeptWorkspaceCalls {
-  /** Its folder, until the person puts the notice about it away. */
-  readonly getKeptWorkspace: () => Promise<string | undefined>;
+  /** The one that moved aside last, while its folder is there. */
+  readonly getKeptWorkspace: () => Promise<KeptWorkspace | undefined>;
   /** The system's file manager opens where it is, with it chosen. */
   readonly showKeptWorkspace: () => Promise<void>;
   /** Shows the notice about it no more. The workspace stays where it is. */
