@@ -54,8 +54,9 @@ import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
 import { afterClosed, type ClosableTabs, closePage, isEmptied, openedFrom } from "./tab-close.ts";
 import { lookCalls, shownPage, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
+import { isFull, opensNone, roomOf } from "./tab-room.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, closeAll, isFull, pageOf, startsAsFirst, viewCalls } from "./tab-views.ts";
+import { arrange, closeAll, pageOf, startsAsFirst, viewCalls } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -92,6 +93,8 @@ export interface TabState {
   readonly emptied?: true;
   /** Set while no more tabs fit. */
   readonly full?: true;
+  /** How often a press of the person's in these tabs opened nothing, as no more fit. Absent: never. */
+  readonly turnedAway?: number;
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
@@ -267,7 +270,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
     shown: tabs.shown,
     look: lookOf(page),
     ...(isEmptied(tabs) ? { emptied: true } : {}),
-    ...(isFull(tabs) ? { full: true } : {}),
+    ...roomOf(tabs),
   };
 }
 
@@ -402,7 +405,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   // A form no line can show held opens nothing.
   if (refused && watchedBy(page) === undefined) return { action: "deny" };
   // Without a tab nothing keeps a refused form for the person, so it gets one past the limit.
-  if (isFull(tabs, refused)) return { action: "deny" };
+  if (isFull(tabs, refused)) return opensNone(tabs, page, () => report(tabs));
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return {
     action: "allow",

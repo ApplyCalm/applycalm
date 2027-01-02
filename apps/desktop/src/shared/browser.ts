@@ -56,6 +56,8 @@ export const TabStateSchema = Schema.Struct({
   emptied: Schema.optionalKey(Schema.Literal(true)),
   /** Set while no more tabs fit, so the person closes one before they open another. */
   full: Schema.optionalKey(Schema.Literal(true)),
+  /** How often a press in a page opened nothing, as no more tabs fit. */
+  turnedAway: Schema.optionalKey(Schema.Int),
 });
 
 /**
