@@ -104,6 +104,26 @@ void test("the key after a typed date still counts what the typing made its page
   assert.equal(weighSent(page, saying(FORM), 6010), "hold");
 });
 
+void test("a hold that begins late counts what its page asked since the typing before it", () => {
+  const page = {};
+  // The form was not whole yet, so nothing was held as the page heard the date.
+  assert.equal(weighSent(page, sent({ id: 93, method: "GET" }), 5), "pass");
+  assert.equal(weighSent(page, sent({ id: 94, method: "GET" }), 110), "pass");
+  assert.equal(weighSent(page, sent({ id: 95, method: "GET" }), 120), "pass");
+  requestOver(95, 300);
+  agentPressed(page, 500, { answers: true, form: null, file: ANSWERS, typed: true, since: 100 });
+  // The agent goes on, and the site answers late.
+  answerOver(page, 1500);
+  assert.equal(pressSettled(page, 1500), false);
+  requestOver(94, 3600);
+  assert.equal(weighSent(page, saying(FORM), 3610), "hold");
+  personActs(page);
+  // What it asked before the typing keeps no hold.
+  agentPressed(page, 4000, { answers: true, form: null, file: ANSWERS, typed: true, since: 100 });
+  answerOver(page, 5000);
+  assert.equal(weighSent(page, saying(FORM), 5010), "pass");
+});
+
 void test("a page that asks for nothing is held after its file until the agent acts or time is up", () => {
   const idle = gave(ANSWERS);
   answerOver(idle, 1000);

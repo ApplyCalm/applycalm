@@ -86,7 +86,7 @@ export async function typedDate(
       const last = await datedLast(page, box);
       if (!last && !(await showsMonth(box, reader, keep))) return;
       if (!last) await keepDated(page, box);
-      const at = { ...working, stillAtWork };
+      const at = { ...working, stillAtWork, since: from };
       // This ends once the page goes away, or the person's presses would pass for the agent's.
       const key = async (asked: () => void) => {
         asked();

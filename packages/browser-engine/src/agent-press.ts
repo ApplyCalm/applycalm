@@ -66,6 +66,11 @@ export interface PressKind {
    * then, only what is shown to be that answer alone, with nothing of `file`, passes.
    */
   readonly leaves?: string | undefined;
+  /**
+   * When the typing began that this step goes on with. What the page asked since counts for this step
+   * too, as its form can have missed an answer then, so that nothing was held.
+   */
+  readonly since?: number | undefined;
 }
 
 interface Press extends PressKind {
@@ -99,6 +104,8 @@ const gone = new Set<object>();
 const owed = new Map<object, Set<string>>();
 // Which presses each request may belong to, until the request ends.
 const runs = new Map<number, readonly Press[]>();
+// What each page asked by itself and when, until the request ends.
+const asked = new Map<number, { readonly page: object; readonly at: number }>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
 /** How the requests an address took were built, and the long values they held (given.ts). */
@@ -243,12 +250,19 @@ export const triedIn = (page: object): boolean => countOf.get(page)?.tried === t
 
 /**
  * What the step of a pick or of a typing before this one still asks in `page`, whose answer can make
- * it send.
+ * it send, and what `page` and those `reached` asked by themselves `since` then.
  */
-function stillRunning(page: object, { picks, typed }: PressKind): Set<number> {
+function stillRunning(
+  page: object,
+  { picks, typed, since = Infinity }: PressKind,
+  reached: readonly object[],
+): Set<number> {
   const before = countOf.get(page)?.press;
   const goesOn = (picks && before?.picks) === true || (typed && before?.typed) === true;
-  return new Set(goesOn ? before?.running : []);
+  const own = [...asked].filter(
+    ([, { page: one, at }]) => at >= since && (one === page || reached.includes(one)),
+  );
+  return new Set([...(goesOn ? (before?.running ?? []) : []), ...own.map(([id]) => id)]);
 }
 
 /** A press of `kind` starts to count in `page` and in the pages `reached` at `at`. */
@@ -260,7 +274,7 @@ function countIn(
 ): void {
   // Nothing asks about a page that closed, so one whose press is over is let go here.
   for (const each of gone) pressOn(each, at);
-  const running = stillRunning(page, kind);
+  const running = stillRunning(page, kind, reached);
   const press = { ...kind, page, from: at, last: at, stopped: false, running };
   for (const id of running) runs.set(id, [...(runs.get(id) ?? []), press]);
   for (const each of [page, ...reached])
@@ -492,6 +506,7 @@ function waitFor(id: number, at: number, on: Iterable<Press>): void {
 function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
   const again = owed.get(page)?.has(sent.url) === true;
   if (again && (sends(sent) || NAVIGATIONS.has(sent.type) || opensTalk(sent))) return "hold";
+  asked.set(sent.id, { page, at });
   noteSaved(page, sent, at);
   return "pass";
 }
@@ -594,4 +609,5 @@ export function requestOver(id: number, at: number): void {
     press.last = at;
   }
   runs.delete(id);
+  asked.delete(id);
 }

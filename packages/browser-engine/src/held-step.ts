@@ -44,6 +44,8 @@ export interface HeldOn {
   readonly answered?: PressKind["answered"];
   /** What the field answers that the step leaves (agent-press.ts). */
   readonly leaves?: PressKind["leaves"];
+  /** When the typing began that the step goes on with (agent-press.ts). */
+  readonly since?: PressKind["since"];
 }
 
 /**
@@ -75,10 +77,10 @@ export async function holdOnFile(page: WebContents, field: ElementHandle): Promi
  * again, as it ends on a page that was quiet for long, such as one that keeps an option covered.
  */
 export async function heldStep<A>(
-  { page, form, file, typed = false, answered, leaves }: HeldOn,
+  { page, form, file, typed = false, answered, leaves, since }: HeldOn,
   step: () => Promise<A>,
 ): Promise<A> {
-  const kind = file === undefined ? { picks: true, form } : { form, file, typed, leaves };
+  const kind = file === undefined ? { picks: true, form } : { form, file, typed, leaves, since };
   agentPressed(page, Date.now(), { answers: true, ...kind, answered }, reachedFrom(page));
   // Playwright waits for the load a step led to, whose form takes the draft its page sent with it.
   return pressEnded(page, step(), (from) => loadHeld(page, from));
@@ -420,19 +422,21 @@ export async function typedChange<A>(
 /**
  * Runs `move`, which gives `field` the focus or takes it with no text typed, as `typedChange` runs the
  * typing of `text` there: a page may send its form for either once it has all it requires, as it
- * stands or with that text. What waited for the step before this one waits on.
+ * stands or with that text. What waited for the step before this one waits on, and with `since` what
+ * the page asked from then on counts for this one.
  */
 export async function focusChange<A>(
   field: ElementHandle,
   text: string,
-  working: Working & { readonly page: WebContents },
+  working: Working & Pick<HeldOn, "page" | "since">,
   move: () => Promise<A>,
 ): Promise<A> {
-  const { page } = working;
+  const { page, since } = working;
   const before = fileHeld(page, Date.now());
   const own = either(wholeOf(await formRead(field, null)), wholeOf(await formRead(field, text)));
   const file = either(before, own);
-  if (file !== undefined) return heldChange(field, working, move, async () => wholeOn(page, file));
+  if (file !== undefined)
+    return heldChange(field, working, move, async () => ({ ...wholeOn(page, file), since }));
   working.stillAtWork();
   return asAgent(page, move);
 }

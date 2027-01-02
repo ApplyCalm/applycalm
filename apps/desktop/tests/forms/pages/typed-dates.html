@@ -21,6 +21,7 @@
       <form id="trays"></form>
       <form id="roasts"></form>
       <form id="stalls"></form>
+      <form id="moves"></form>
     </main>
     <script>
       // Date boxes a person types in, whose calendar opens with the focus and takes the typed date only
@@ -174,7 +175,28 @@
         sends: (form) => void fetch("/late").then(() => posts(form)),
       });
 
-      const DATED = ["trial", "sent", "proof", "taste", "roast", "stall"];
+      // Asks its site about the date and fills the last answer, and for the key it sends the form once
+      // the site is done, which is when the test says so.
+      const site = new AbortController();
+      let asked;
+      const move = sender({
+        id: "move",
+        label: "Moving date",
+        host: "moves",
+        on: "keyup",
+        sends: (form) => (asked = asked.then(() => posts(form))),
+      });
+      const day = box("day", "Moving day", "moves");
+      move.addEventListener("input", () => {
+        day.value = "Tuesday";
+        asked = fetch("/silent", { signal: site.signal }).catch(() => undefined);
+      });
+      window.siteDone = () => {
+        site.abort();
+        return asked;
+      };
+
+      const DATED = ["trial", "sent", "proof", "taste", "roast", "stall", "move"];
       window.ups = () => Object.fromEntries(DATED.map((id) => [id, heard[id].ups]));
       window.kept = () => ({
         ...Object.fromEntries(

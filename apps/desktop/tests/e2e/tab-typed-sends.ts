@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ActScope } from "@applycalm/browser-engine/act";
-import { personActs } from "@applycalm/browser-engine/agent-press";
+import { answerOver, personActs } from "@applycalm/browser-engine/agent-press";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
@@ -370,6 +370,17 @@ async function goesWithKey(tab: Tab) {
   return { answer, acting, held: await heldBy(tab) };
 }
 
+/** Types a date whose form the page sends only once the agent goes on. */
+async function goesLater(tab: Tab) {
+  // The form typed in last misses answers, or what this typing asks would be held for that form.
+  await types(tab, "City", "Riga");
+  const answer = await takeOn(tab, "Moving date", dated);
+  // The agent's next act asks for this first.
+  answerOver(tab.page, Date.now());
+  await inPage(tab.page, "window.siteDone()");
+  return { answer, held: await heldBy(tab) };
+}
+
 /** Types dates in boxes whose page sends a form with the typing, or as a key goes up after it. */
 export const typedDatesOfTab = (run: Run) =>
   pressesOf(run, async (tab) => {
@@ -384,5 +395,6 @@ export const typedDatesOfTab = (run: Run) =>
     const first = await types(tab, "Tray name", "Mira Haddad");
     const beside = await types(tab, "Leaving date", "02/09/2027");
     const late = await types(tab, "Opening date", "02/09/2027");
-    return { ...dates, first, beside, late, ups: await inPage(tab.page, "window.ups()") };
+    const later = await goesLater(tab);
+    return { ...dates, first, beside, late, later, ups: await inPage(tab.page, "window.ups()") };
   });
