@@ -8,13 +8,13 @@ import { listOpens, triedIn } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
-import { type Dated, type DayPicked, holdsDay, withCalendar } from "./calendar.ts";
+import { type Dated, type DayPicked, holdsDay, withCalendar, type Working } from "./calendar.ts";
 import { blur, focusChange, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
 import { agentActsOn } from "./presses.ts";
 import { pressOver } from "./step.ts";
 
-type Working = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
+type AtWork = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
 
 // How long a box may take to open once it has the focus.
 const OPENS_MS = 1000;
@@ -60,13 +60,13 @@ interface Typing<R> extends Pick<Dated<R>, "text" | "judge"> {
 export async function openBox<R>(
   box: ElementHandle,
   { text, list, judge }: Typing<R>,
-  working: Working,
+  working: AtWork,
 ): Promise<Opened<R>> {
   const { page, ended } = working;
   const [tried, refused] = [triedIn(page), postsRefused(page)];
   const opens = async (
     stillAtWork: () => void,
-    pick: (at: typeof working) => Promise<DayPicked<R>>,
+    pick: (at: Working) => Promise<DayPicked<R>>,
   ): Promise<Opened<R>> => {
     const at = { page, ended, stillAtWork };
     // An older send may still wait, so a new one is told by the count too.
@@ -89,7 +89,7 @@ export async function openBox<R>(
     if (sent()) return "answer_not_kept";
     if (!shut) return "ready";
     if (focus === "taken") return "focus_taken";
-    const day = await pick(at);
+    const day = await pick({ ...at, sent });
     // Once the page sent something for the day, its form waits and nothing more moves.
     if (day === "picked" && sent()) return day;
     const blurred = await moves(() => blur(box));

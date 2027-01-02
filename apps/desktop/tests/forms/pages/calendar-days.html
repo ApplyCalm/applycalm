@@ -176,7 +176,7 @@
         calendar.lastElementChild.replaceWith(table);
       };
       box("leave", "Leaving date", { year: 2026, month: 11 }, linked, { writes: spoken });
-      // A calendar with arrows alone, which the agent leaves.
+      // A calendar with an arrow that turns nothing, so only a day of its one month is picked.
       const arrows = (calendar, at, pick) => {
         calendar.append(make("button", "Next"), make("b", "December 2026"));
         calendar.firstChild.type = "button";
