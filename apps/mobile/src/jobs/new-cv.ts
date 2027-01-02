@@ -141,6 +141,10 @@ export class NewCv {
   /** The connection ended since the last read began. */
   #cut = false;
   #pressed: Pressed | undefined;
+  /** A press waits for its answer. */
+  #asking = false;
+  /** How many presses and files were answered. */
+  #answered = 0;
   /** The import the person had removed here, or sent another file for. Its end is no news. */
   #dropped: string | undefined;
   #file: CvFile<NewCvAnswer> | undefined;
@@ -260,7 +264,10 @@ export class NewCv {
     const { sending, old, told } = this.#shown;
     if (old || sending !== undefined || told === "lost") return;
     this.#show({ sending: press.kind, told: undefined });
+    this.#asking = true;
     const end = await this.#link.ask(CALLS[press.kind], input);
+    this.#asking = false;
+    this.#answered += 1;
     if (end.state === "unknown") {
       this.#pressed = { press };
       this.#show({ sending: undefined, told: "lost" });
@@ -309,6 +316,7 @@ export class NewCv {
     const { file } = this.#shown;
     // Another computer can be the phone's by now, and hears nothing of a file for this one.
     if (this.#link.view().state !== "paired") return;
+    this.#answered += 1;
     if (came !== "here" && came !== "unknown") {
       // The file before it stays, and its end is news again.
       this.#dropped = undefined;
@@ -355,7 +363,10 @@ export class NewCv {
       // A read from before the press never tells of it.
       const pressed = this.#pressed;
       this.#cut = false;
+      const answered = this.#answered;
       const end = await this.#link.ask("getCvImport");
+      // It can be from before a press, whose answer has the import read again.
+      if (this.#asking || answered !== this.#answered) continue;
       if (end.state === "unknown") this.#stale = true;
       // The next connection reads it anew. On one that goes on, the person has to hear of it.
       if (end.state === "unknown" && (this.#cut || !this.#link.isOpen())) continue;

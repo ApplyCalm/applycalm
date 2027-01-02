@@ -144,3 +144,35 @@ void test(
       });
   },
 );
+
+void test(
+  "a look from before a press neither ends the press nor undoes its answer",
+  LIMIT,
+  async () => {
+    for (const isAnswered of [false, true])
+      await openedNewCv(review(), async ({ guest, cv, shown }) => {
+        cv.look();
+        await callTo(guest, "getCvImport", 2);
+        void cv.save();
+        await callTo(guest, "saveCvImport");
+        if (isAnswered) {
+          await answers(guest, ["saveCvImport", 1], { saved: "7" });
+          await shown(({ end }) => end?.how === "saved");
+        }
+        await answers(guest, ["getCvImport", 2], { now: review(), saved: null });
+        if (!isAnswered) {
+          // The look after it shows that the old one was heard.
+          cv.look();
+          await callTo(guest, "getCvImport", 3);
+          assert.equal(cv.shown().sending, "save");
+          cv.write("cv-0-name", "Lost");
+          assert.deepEqual(cv.shown().draft?.changes, {});
+          await answers(guest, ["saveCvImport", 1], { saved: "7" });
+          await answers(guest, ["getCvImport", 3], { now: review(), saved: null });
+        }
+        await answers(guest, ["getCvImport", isAnswered ? 3 : 4], { ...savedBy(true) });
+        const { end, draft } = await shown(({ now }) => now?.kind === "none");
+        assert.deepEqual([end?.how, draft], ["saved", undefined]);
+      });
+  },
+);
