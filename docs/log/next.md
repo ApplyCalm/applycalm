@@ -50,7 +50,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 46. Done.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Done.
-49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, PR 74). No test makes it happen (Next 21).
+49. Done. A fit turn that did not start ends with a button that goes on with the work (`CONTINUES` in `live-end.ts`). No test makes it happen (Next 21).
 50. Done.
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Done.
@@ -360,7 +360,7 @@ The stack holds 235 to 246.
 365. Find why a send to a closed input passed once in `codex/process.test.ts` (2026-12-22).
 366. Site card: wrap the address between words.
 367. Hidden controls: leave out robot traps out of view with `tabindex="-1"`, read a page with a very long label, judge a label past 900 letters, and tell a clipped label, a dialog inside a label and a scaled frame.
-368. Drawn lists: pick in one that listens only to `mousedown`, know a pick a field shows only as a count, and never take the error "Required" for an option's short form. Hide the answer on a person's list button from the read, and let "Do you hold a passport number?" on one take Yes or No.
+368. Drawn lists: know a pick a field shows only as a count, and never take the error "Required" for an option's short form. Hide the answer on a person's list button from the read, and let "Do you hold a passport number?" on one take Yes or No.
 369. Ask the owner if the agent may pick in a list while its page has a socket open, which no hold covers.
 370. End `pressAnswer` (`answer.ts`) when its press leads to a held page load.
 371. Boxes: judge a hidden field's label too before a box's words reach the agent. A `page_box` refusal ends the press an OK renews.
@@ -492,7 +492,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 556. Done. An application leaves “Needs you” while it waits in the line, on the phone and in the desktop's notices.
 557. Done. A removed phone's applications leave the line as the person removes it, with Try again on the computer.
 558. Remove the feed's text for a Send it that waits for the agent at work (`feed.heldWaits`). A held form has a tab of its own now, so nothing shows it (builder of `waiting-line`).
-559. Give the first tab a size when an agent begins before the browser pane was ever on show, as after a start of the app with only a phone in use. The page is then 0 wide, and a read finds no label by where it's drawn (`onPage` in `packages/browser-engine/src/labelled-look.ts`). Each later tab gets the pane's last size (`startsTab` in `apps/desktop/src/main/browser.ts`), and there is none yet then (builder of `waiting-line`).
+559. Done. The first tab of an agent that begins before any browser pane was on show is 1024 by 768 points (`NO_PANE_YET` in `apps/desktop/src/main/browser.ts`).
 560. Scroll to a field the person steps to while the agent acts in another application's tab. `stepBy` in `packages/browser-engine/src/point.ts` asks `agentActing`, which counts the acts in every tab, so a field out of sight is named and not shown until the next step. The count per page (`agentActsOn` in `presses.ts`) leaves out the page loads, so it can't take its place as it is (builder of `waiting-line`).
 561. Done.
 562. Done. A turn that ended with its next step not started counts as waiting for the person, on the phone and in the desktop's notices.
@@ -599,7 +599,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 610. Done.
 611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
 612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
-613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.
+613. Done with 1413. The waits wait, and `shownWhen` refuses an async test by its type.
 
 ## The agent's thread tools
 
@@ -612,7 +612,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 640. Ask an Android keyboard to learn nothing from what the person types into a page. Android has a flag for it (`IME_FLAG_NO_PERSONALIZED_LEARNING`), and React Native gives no way to set it, so it needs a small native change. Until then the keyboard's own settings decide.
 641. On an iPhone, put the Arabic hint of an empty field at the start of the line. Every field of the phone app has it at the end now.
-642. On an iPhone, turn the Back arrow around as soon as the person changes the app's language. It points the wrong way until the app starts again.
+642. Same as 571.
 643. Move an application to Applied when the person sends a form with Enter inside a frame of another site. The form arrives, and the application stays where it was until the person says that they applied.
 644. When the zoom button is pressed while the person types, show the start of what they typed. The zoom goes to the place they tapped, so in a wide field the first letters can be out of view. The phone needs to know where the field is and which way its text runs, so the computer has to send its box and its direction with the `field` message.
 645. Try one bar at the top of the phone's live page in place of two, so that the page gets more room.
@@ -626,7 +626,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 ## The applications on the phone
 
-725. Say on the phone that a form arrived. Once the site confirms it, the application moves to Applied, but its screen says only “Nothing here needs you” and the live page sends the person to the computer to look.
+725. Same as 600.
 
 ## The score on saved forms
 
@@ -760,7 +760,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 869. Remove the encrypted values of a deleted Codex account from the disk when the rewrite of their file fails and the app quits before the next save.
 870. Take a removed custom model off the favourites after two quick removals too (`forget` in `CustomModelsRow.tsx`).
 871. Keep Settings where the person scrolled it when the app opens another agent's page (`useInView` in `ProvidersPanel.tsx`).
-872. Line up the word before a folder's path that wraps in Arabic. `approvals.e2e.ts` finds it 3.5 px off its line or not by how long the path of the checkout is.
+872. Same as 1297.
 873. Give the choices of "Read out by itself" a neater shape at 960 px. The third stands alone on a second line, with an empty space beside it (council on #526).
 
 ## The phone app
@@ -784,7 +784,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 ## Names and letters that stay with the person
 
 810. Give the agent a name marked "(同身份证)" in Chinese. It counts as one "as on the ID" only with 一致, 相同 or 相符 after it now.
-811. Read the Azerbaijani letter "ə" as a plain letter. It counts as a phonetic one now, so every label that holds it stays with the person. A list with no name after a birth date also stays with the person where a place in it holds a word that is a month in some language, as "Mar del Plata" and "Nam Định" do, or ends as a Chinese date does.
+811. Same as 1200 for the letter "ə". A list with no name after a birth date also stays with the person where a place in it holds a word that is a month in some language, as "Mar del Plata" and "Nam Định" do, or ends as a Chinese date does.
 812. Take the question of a list with no name after a birth date from its first option in a `select` that shows several lines too. Only a list that shows one line does now.
 
 ## A name as on a card
@@ -1183,7 +1183,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1334. In `checks/journeys.ts`, keep the language of a launch argument followed by `satisfies Settings`. A later index or operator can still change which value the app receives.
 1335. Check a launch that passes a language and appearance pair as `[...look]`. The first item still gives the language when the pair comes from a loop over English and Arabic.
 1336. A press on Quit while the first box about closing the window stands open asks about begun forms behind it. If the person then picks Close there, the window hides with that question on it, and Quit does nothing until Open on the icon shows it again (`window-close.ts`, `quit-ask.ts`).
-1337. The test "a file that ended well and left a program at work past its time fails" (`apps/desktop/tests/scripts/e2e.test.ts`) gives its program half a second to end. On a busy Mac it takes longer and the test fails.
+1337. Same as 1391.
 1338. The test "a key that makes every shared secret zero is refused" (`packages/core/tests/phone-link/noise.test.ts`) fails on a Node with OpenSSL 4.1, such as Homebrew's 26.15.1, also on main. OpenSSL gives that refusal another code there (`ERR_OSSL_FAILED_DURING_DERIVATION`), which `isZeroSecret` in `node-crypto.ts` does not know. The key is still refused, but as an unexpected error. The app runs on Electron's own library, so check which code it gives before the fix.
 1339. Done. A quit stops every turn at once, and a turn's end waits up to two seconds until what the person just answered is kept: a no, and a yes with the job it adds, the message it sends or the copy it makes (`answersKept` in `job-approvals.ts`). A yes to a step that the stop meets starts nothing, and the agent hears no answer in its place.
 1340. A phone shows a card on which the agent suggests an application, a message, a copy or a CV with the general words of a permission, as `phone-needs.ts` does not pass on that it is a suggestion (council on the copy tool).
@@ -1335,7 +1335,7 @@ Number 1365 is left for another branch.
 1483. Let a look-up of the answer just typed go at once also where another whole form of the page holds the same answer. It waits for Send it once, as the answers of both forms count together (`both` in `held-step.ts`, CodeRabbit on #772).
 1484. Keep the job's link of a bookmark that started the app on a Mac over "Start empty" and a restore from the box of a failed start. macOS gives it by `open-url` (`job-links.ts`), and the app that starts again gets only the words of its own start (round 2 on fix/damaged-start).
 1485. Say so when "Show folder" finds no folder, as the person deleted the damaged workspace while the app was open. The button does nothing then, and the notice and the row stay until the next start (same round).
-1486. Tell a path that wraps in Arabic from a line that stands off. The card of a file shows the whole path, and where that breaks with a gap at the line's end the design review says "off one line". So "in ar, a yes comes too late once a file stands where the change writes" in `approvals.e2e.ts` passes or fails by the folder the checkout is in (`shown.ts`, 2027-01-02).
+1486. Same as 1297, found once more in a checkout whose folder is named `empty-start`.
 1487. Hold the line when Pi's check finds no key at all. It then lists no model and names no company, so the line starts applications until the run of one ends there (round 2 on fix/line-signed-out).
 1488. Say on the phone and on the other computer that an API key is missing where Pi or OpenCode needs one. Both say to sign in there, as they are told only that nobody is signed in (same round).
 1489. Name the company in the notice of a missing key. When the keys of two companies are missing in one setup of Pi, two notices with the same words stand over the line (same round).
