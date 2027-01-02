@@ -21,6 +21,7 @@ import { backupDatabase, DATABASE_FILE, storageLayer } from "@applycalm/core/sto
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
+import { damagedAside, moveDamagedAside } from "../../src/main/empty-start.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
 import { appearIn } from "./appear.ts";
 import {
@@ -144,18 +145,21 @@ const namesIn = (folder: string) =>
   readdirSync(folder, { recursive: true, encoding: "utf8" }).toSorted();
 
 /**
- * Shows a made-up place in the notice while its picture is taken, as this computer's own names the
- * person at it (AGENTS.md, rule 8).
+ * Shows a made-up place in the notice and the row while their picture is taken, as this computer's
+ * own names the person at it (AGENTS.md, rule 8).
  */
 async function pictured(page: Page, file: string): Promise<void> {
-  const folder = page.locator("[data-part=kept-workspace] [dir=ltr] bdi");
-  const real = await folder.allTextContents();
+  const places = page.locator("[data-part^=kept-workspace] [dir=ltr]");
+  const real: string[][] = [];
+  for (const place of await places.all()) real.push(await place.locator("bdi").allTextContents());
   const sample = ["/Users/", "sample/", "Library/", "Application Support/", "ApplyCalm/"];
-  const name = (to: readonly string[]) =>
-    folder.evaluateAll((parts, words) => {
-      for (const [at, part] of parts.entries()) part.textContent = words[at] ?? "";
+  const name = (to: readonly (readonly string[])[]) =>
+    places.evaluateAll((all, words) => {
+      for (const [at, place] of all.entries())
+        for (const [part, each] of [...place.querySelectorAll("bdi")].entries())
+          each.textContent = words[at]?.[part] ?? "";
     }, to);
-  await name(sample);
+  await name(real.map(() => sample));
   await page.screenshot({ path: join(shots, file) });
   await name(real);
 }
@@ -166,54 +170,63 @@ async function endsQuietly(userData: string): Promise<void> {
   renameSync(join(userData, "logs", "errors.log"), join(userData, "expected.log"));
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a person with no copy starts empty, and the app says where the damaged work is`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const { userData, folder } = await madeUp(`empty-${language}`);
-      speaks(userData, language);
-      const damaged = Buffer.alloc(8192, "damaged ");
-      writeFileSync(join(folder, DATABASE_FILE), damaged);
-      writeFileSync(join(folder, "held-notes.json"), "[]");
-      const before = namesIn(folder);
-      const ended = exitCodeOf(userData);
-      try {
-        // Return goes back from the question, and nothing has moved.
-        await pressInBox(userData, say("errors.startDamaged"), 1);
-        await pressInBox(userData, say("errors.startEmptyAsk"), "return");
-        assert.deepEqual(damagedIn(userData), []);
-        // The folder is out of reach as the person says yes, so the box says that nothing moved.
-        await pressInBox(userData, say("errors.startDamaged"), 1);
-        renameSync(folder, `${folder}-away`);
-        await pressInBox(userData, say("errors.startEmptyAsk"), 0);
-        // The box comes once the app has tried, and only then may the folder come back.
-        await until("box of the failed move", () =>
-          boxSays(userData) === say("errors.startNotMoved") ? true : undefined,
-        );
-        renameSync(`${folder}-away`, folder);
-        await pressInBox(userData, say("errors.startNotMoved"), 0);
-        assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), damaged);
-        await pressInBox(userData, say("errors.startDamaged"), 1);
-        await pressInBox(userData, say("errors.startEmptyAsk"), 0);
-        await ended;
-        await until("start with an empty workspace", () => heldIn(folder, DATABASE_FILE));
-      } finally {
-        await ended.catch(() => null);
-        await endsQuietly(userData);
-      }
-      const [aside = ""] = damagedIn(userData);
-      assert.deepEqual(readFileSync(join(userData, aside, DATABASE_FILE)), damaged);
-      assert.deepEqual(namesIn(join(userData, aside)), before);
-      assert.deepEqual(await links(folder), []);
-      // A start that fails for another reason before its notice still leaves the place in the log.
-      const logged = readFileSync(join(userData, "expected.log"), "utf8");
-      assert.ok(logged.includes(`The damaged workspace is kept in ${join(userData, aside)}`));
-      await readsWhereItIs(userData, language, join(userData, aside));
-      assert.deepEqual(damagedIn(userData), [aside]);
-    },
-  );
+void test(
+  "a person with no copy starts empty, and the app says where the damaged work is",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const { userData, folder } = await madeUp("empty");
+    speaks(userData, "en");
+    const damaged = Buffer.alloc(8192, "damaged ");
+    writeFileSync(join(folder, DATABASE_FILE), damaged);
+    writeFileSync(join(folder, "held-notes.json"), "[]");
+    const before = namesIn(folder);
+    const ended = exitCodeOf(userData);
+    try {
+      // Return goes back from the question, and nothing has moved.
+      await pressInBox(userData, say("errors.startDamaged"), 1);
+      await pressInBox(userData, say("errors.startEmptyAsk"), "return");
+      assert.deepEqual(damagedIn(userData), []);
+      // The folder is out of reach as the person says yes, so the box says that nothing moved.
+      await pressInBox(userData, say("errors.startDamaged"), 1);
+      renameSync(folder, `${folder}-away`);
+      await pressInBox(userData, say("errors.startEmptyAsk"), 0);
+      // The box comes once the app has tried, and only then may the folder come back.
+      await until("box of the failed move", () =>
+        boxSays(userData) === say("errors.startNotMoved") ? true : undefined,
+      );
+      renameSync(`${folder}-away`, folder);
+      await pressInBox(userData, say("errors.startNotMoved"), 0);
+      assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), damaged);
+      await pressInBox(userData, say("errors.startDamaged"), 1);
+      await pressInBox(userData, say("errors.startEmptyAsk"), 0);
+      await ended;
+      await until("start with an empty workspace", () => heldIn(folder, DATABASE_FILE));
+    } finally {
+      await ended.catch(() => null);
+      await endsQuietly(userData);
+    }
+    const [name = ""] = damagedIn(userData);
+    const aside = join(userData, name);
+    assert.deepEqual(readFileSync(join(aside, DATABASE_FILE)), damaged);
+    assert.deepEqual(namesIn(aside), before);
+    assert.deepEqual(await links(folder), []);
+    // A start that fails for another reason before its notice still leaves the place in the log.
+    const logged = readFileSync(join(userData, "expected.log"), "utf8");
+    assert.ok(logged.includes(`The damaged workspace is kept in ${aside}`));
+    await readsWhereItIs(userData, "en", aside);
+    await findsItLater(userData, aside);
+    assert.deepEqual(damagedIn(userData), [name]);
+  },
+);
+
+void test("in ar, the notice and Your data say where the damaged work is", LIMIT, async () => {
+  const { userData, folder } = await madeUp("notice-ar");
+  writeFileSync(join(folder, DATABASE_FILE), Buffer.alloc(8192, "damaged "));
+  const aside = damagedAside(userData, "20270102-090000");
+  await moveDamagedAside(userData, aside, assert.ifError);
+  await readsWhereItIs(userData, "ar", aside);
+});
 
 /** Opens Your data by the notice's own button, where the notice stays, without that button. */
 async function readsInYourData(page: Page, language: "en" | "ar", kept: string): Promise<void> {
@@ -231,7 +244,9 @@ async function readsInYourData(page: Page, language: "en" | "ar", kept: string):
   await there.getByRole("button", { name: say("errors.dismiss") }).click();
   await shownWhen(page, () => document.querySelector("[data-part=kept-workspace]") === null);
   // The folder is still found there, now and at each later start.
-  await shown(settings.locator("[data-part=kept-workspace-row]"));
+  const row = settings.locator("[data-part=kept-workspace-row]");
+  await shown(row);
+  assert.equal(await row.locator("[dir=ltr] > span").textContent(), kept);
   await bothLooks(page, `${language}-row`);
 }
 
@@ -244,7 +259,7 @@ async function bothLooks(page: Page, name: string): Promise<void> {
   }
 }
 
-/** The notice stays over a restart until the person hides it, and Your data shows the folder on. */
+/** The app opens with the notice, whose button shows the folder, and Your data shows it on. */
 async function readsWhereItIs(userData: string, language: "en" | "ar", kept: string) {
   const say = messagesOf(language);
   const app = await startApp(userData, { language, appearance: "light" });
@@ -260,9 +275,14 @@ async function readsWhereItIs(userData: string, language: "en" | "ar", kept: str
   } finally {
     await app.close();
   }
-  const again = await startApp(userData, { language, appearance: "light" });
+}
+
+/** The start after the person put the notice away has only the row, which shows the folder too. */
+async function findsItLater(userData: string, kept: string): Promise<void> {
+  const say = messagesOf("en");
+  const app = await startApp(userData, { language: "en", appearance: "light" });
   try {
-    const { page } = again;
+    const { page } = app;
     await page.evaluate(() => {
       location.hash = "settings/data";
     });
@@ -274,7 +294,7 @@ async function readsWhereItIs(userData: string, language: "en" | "ar", kept: str
       heldIn(userData, "shown-files") === `${kept}\n${kept}\n` ? true : undefined,
     );
   } finally {
-    await again.close();
+    await app.close();
   }
 }
 

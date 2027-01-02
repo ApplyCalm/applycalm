@@ -6,10 +6,9 @@ import { refuseLost, refuseNewer, workspaceFolder } from "../workspace-restore.t
 import { handovers } from "./handover.ts";
 
 /**
- * The workspace's folder in `data`, as `workspaceFolder` gives it, unless a newer build wrote it or its
- * database is gone. A
- * start that puts another workspace in place drops the messages, as the number each names may be
- * another job there.
+ * The workspace's folder in `data`, as `workspaceFolder` gives it, unless a newer build wrote it or
+ * its database is lost. A start that puts another workspace in place drops the messages, as the
+ * number each names may be another job there.
  */
 export async function folderAtStart(
   data: string,

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { KeptFolder } from "../frame/KeptWorkspaceNotice.tsx";
 import { ReportContext } from "../report/report-context.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
@@ -84,7 +85,12 @@ function KeptWorkspaceRow() {
       heading="h3"
       part="kept-workspace-row"
       title={t("settings.data.keptTitle")}
-      description={t("settings.data.keptDescription")}
+      description={
+        <div className="flex flex-col gap-1">
+          <p>{t("settings.data.keptDescription")}</p>
+          <KeptFolder folder={keptWorkspace.folder} />
+        </div>
+      }
       control={
         <Button size="small" onClick={keptWorkspace.show}>
           {t("keptWorkspace.show")}

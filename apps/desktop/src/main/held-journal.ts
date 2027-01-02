@@ -18,6 +18,8 @@ import { isMissing } from "./file-errors.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const HELD_JOURNAL = "held-notes.json";
+/** The ids of the forms that nobody knows to have been sent or not. */
+export const HELD_UNSURE = "held-unsure.json";
 
 const parseList = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
 const parseIds = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
@@ -78,8 +80,7 @@ const formOf = (record: HeldRecord) => ("note" in record ? record.note.form : re
 /** The journal of the workspace in `folder`. */
 export function heldJournal(folder: string): HeldJournal {
   const file = join(folder, HELD_JOURNAL);
-  // The ids of the forms that nobody knows to have been sent or not.
-  const unsureFile = join(folder, "held-unsure.json");
+  const unsureFile = join(folder, HELD_UNSURE);
   // What the database refused as the app started. A later start may keep it, so it stays in the file.
   let refused: readonly HeldRecord[] = [];
   // What the last start could not write down. Until it is, no note takes the place of the file.

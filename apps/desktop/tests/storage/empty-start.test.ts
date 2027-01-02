@@ -1,7 +1,8 @@
 // An empty workspace in place of a damaged one, on real folders and SQLite (ARCHITECTURE §9).
 import assert from "node:assert/strict";
-import {
+import fs, {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -11,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { DATABASE_FILE } from "@applycalm/core/storage";
@@ -31,7 +32,7 @@ import {
 } from "../../src/main/workspace-restore.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
-import { exported, links, posting, TIME } from "./restore-setup.ts";
+import { exported, links, patched, posting, TIME } from "./restore-setup.ts";
 
 const root = testFolder("empty-start");
 const DAMAGED = "damaged ".repeat(1024);
@@ -83,6 +84,16 @@ function damaged(): string {
   write(data, BESIDE);
   return data;
 }
+
+type Rename = typeof fs.promises.rename;
+
+/** Runs `body` while `stand` takes the place of the system's rename, which it gets. */
+const renaming = (stand: (real: Rename) => Rename, body: () => Promise<void>) =>
+  patched(() => {
+    const { rename } = fs.promises;
+    fs.promises.rename = stand(rename);
+    return () => void (fs.promises.rename = rename);
+  }, body);
 
 void test("a damaged workspace moves aside whole, and an empty one opens in its place", async () => {
   const data = damaged();
@@ -147,6 +158,41 @@ void test("a move that fails leaves the workspace in its place, whole, and can b
   assert.deepEqual(filesIn(aside), IN_WORKSPACE);
 });
 
+void test("a move that fails puts the note of an older kept workspace back", async () => {
+  const data = damaged();
+  const first = damagedAside(data, TIME);
+  await moveDamagedAside(data, first, assert.ifError);
+  await putDamagedAway(data);
+  const note = readFileSync(join(data, RECORD), "utf8");
+  // The workspace is out of reach, so it can't move.
+  await assert.rejects(moveDamagedAside(data, damagedAside(data, TIME), assert.ifError));
+  assert.equal(readFileSync(join(data, RECORD), "utf8"), note);
+  assert.deepEqual(await keptDamaged(data), { folder: first, seen: true });
+});
+
+void test("the note names the folder before the workspace moves there", async () => {
+  const data = damaged();
+  const aside = damagedAside(data, TIME);
+  const noted: string[] = [];
+  const looks =
+    (rename: Rename): Rename =>
+    (from, to) => {
+      if (to === aside) noted.push(readFileSync(join(data, RECORD), "utf8"));
+      return rename(from, to);
+    };
+  await renaming(looks, () => moveDamagedAside(data, aside, assert.ifError));
+  assert.deepEqual(noted, [JSON.stringify({ folder: basename(aside), seen: false })]);
+});
+
+void test("nothing moves while the note of it can't take its place", async () => {
+  const data = damaged();
+  // A folder in its place, which no file replaces.
+  write(join(data, RECORD), { "someone-elses": "a file" });
+  const before = filesIn(data);
+  await assert.rejects(moveDamagedAside(data, damagedAside(data, TIME), assert.ifError));
+  assert.deepEqual(filesIn(data), before);
+});
+
 void test("a name that is taken is never used again", async () => {
   const data = damaged();
   await moveDamagedAside(data, damagedAside(data, TIME), assert.ifError);
@@ -190,6 +236,48 @@ void test("the app names the workspace kept last until the person deletes it, an
   rmSync(second, { recursive: true });
   // The older one was put away, so it does not come back in its place.
   assert.equal(await keptDamaged(data), undefined);
+});
+
+void test("presses of Dismiss at once put the notice away as one does", async () => {
+  const data = damaged();
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  await Promise.all(Array.from({ length: 5 }, () => putDamagedAway(data)));
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: true });
+  assert.equal(existsSync(join(data, `${RECORD}.next`)), false);
+});
+
+void test("Dismiss waits a moment for a program that holds the note", async () => {
+  const data = damaged();
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  let tries = 0;
+  const heldAtFirst =
+    (rename: Rename): Rename =>
+    (from, to) => {
+      tries += 1;
+      const held = Object.assign(new Error("EPERM"), { code: "EPERM" });
+      return tries < 3 ? Promise.reject(held) : rename(from, to);
+    };
+  await renaming(heldAtFirst, () => putDamagedAway(data));
+  assert.equal(tries, 3);
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: true });
+});
+
+void test("only a folder counts as a kept workspace, and no file or link of that name", async () => {
+  const data = damaged();
+  const aside = damagedAside(data, TIME);
+  await moveDamagedAside(data, aside, assert.ifError);
+  const later = (day: string) => join(data, `workspace-damaged-202701${day}-090000`);
+  writeFileSync(later("03"), "a file");
+  symlinkSync(join(data, "Partitions"), later("04"), "junction");
+  rmSync(join(data, RECORD));
+  assert.deepEqual(await keptDamaged(data), { folder: aside, seen: false });
+  for (const day of ["03", "04"]) {
+    const folder = `workspace-damaged-202701${day}-090000`;
+    writeFileSync(join(data, RECORD), JSON.stringify({ folder, seen: false }));
+    assert.equal(await keptDamaged(data), undefined, folder);
+  }
 });
 
 void test("the record of the kept workspace is replaced, never written through a link", async () => {

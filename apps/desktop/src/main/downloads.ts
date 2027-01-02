@@ -4,7 +4,7 @@
 // Limits keep what a page's downloads take of the disk bounded: each file's bytes, how many come
 // at once, and how many an application's pages start in one launch, and its folder's room.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmdirSync, statfsSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, statfsSync } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/downloads";
@@ -75,6 +75,13 @@ export const downloadingIn = (folder: string): string => join(folder, "downloadi
 
 /** Where in it a file that came whole waits to be kept, so a start after a crash finds it. */
 const wholeIn = (folder: string): string => join(downloadingIn(folder), "whole");
+
+/** Whether a file that came whole waits to be kept in the workspace in `folder`. */
+export const holdsWhole = (folder: string): boolean =>
+  existsSync(wholeIn(folder)) &&
+  readdirSync(wholeIn(folder), { recursive: true, withFileTypes: true }).some((entry) =>
+    entry.isFile(),
+  );
 
 /**
  * Moves the file at `path`, which came whole for `application`, among those that wait to be kept,

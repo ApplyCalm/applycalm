@@ -12,7 +12,6 @@ import fs, {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
@@ -39,7 +38,7 @@ import {
   workspaceFolder,
 } from "../../src/main/workspace-restore.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-import { exported, exportOf, links, posting, root, TIME } from "./restore-setup.ts";
+import { exported, exportOf, links, patched, posting, root, TIME } from "./restore-setup.ts";
 
 const FAILED = `workspace-restore-failed-${TIME}`;
 
@@ -60,18 +59,6 @@ async function starts(data: string) {
   const folder = await workspaceFolder(data);
   keepRestored(data);
   return folder;
-}
-
-/** Runs `body` with a file call of Node's own changed by `change`, which gives the way back. */
-async function patched(change: () => () => void, body: () => Promise<void>) {
-  const undo = change();
-  syncBuiltinESMExports();
-  try {
-    await body();
-  } finally {
-    undo();
-    syncBuiltinESMExports();
-  }
 }
 
 void test("a restore brings the exported workspace back, and keeps the present one aside", async () => {
