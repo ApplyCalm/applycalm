@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A zoom key counts as the menu's only where the menu of that system takes it. Ctrl+Q on Windows, and on Windows and Linux Ctrl with = alone or with a key of the number pad, count as a press in the page again, as the page alone gets them (Next 480, council on `small-waits`).
 - 2027-01-02 With ten or eleven tabs open, the row under the browser's bar says that no more tabs fit and to close some. Before, it said that ten were open and that closing one made room, which was untrue beside an eleventh tab that held a form (Next 1052, council on `small-waits`).
 - 2027-01-02 A turn also ends two seconds after its AI tool closed where a program the tool left behind writes without a pause, and what the tool wrote is read whole with the person's own setup and with its input unread too. A tool that doesn't start now says that the program didn't open (Next 786, council on `small-waits`).
 - 2027-01-02 With ten tabs open, a form the page sends to a new window on an act of the agent's waits for the person's Send it in one tab more. Before, it was stopped and nothing kept it. Ten stays the limit for every other window and tab (Next 1052).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A CV's Word copy is opened first and then checked to be the file of that name and no link, as CodeQL asked.
 - 2027-01-02 The test of an app that starts without PowerShell passes on Linux, where Bun opens no script with a backslash in its name.
 - 2027-01-02 A test build on Windows refuses the folder of the installed app, whose sign-ins it would delete, and the tests' own clean-up goes through no linked folder there, as the council asked.
-- 2027-01-02 The check that a test removes its temporary folder knows the app's own removal, which goes through no linked folder on Windows.

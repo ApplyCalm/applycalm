@@ -55,29 +55,38 @@ export const pressOf = (input: Keys): KeyPress => ({
 export const quitsApp = (input: Keys, mac: boolean): boolean =>
   pressedChord(pressOf(input), mac, QUIT);
 
-// The menu's shortcuts that change nothing in the page (menu.ts): copy, select all, the zoom and
-// minimize. A plus is typed with Shift or without, and "=" is the same key on many keyboards.
+// The menu's shortcuts that change nothing in the page (menu.ts): copy, select all and minimize.
 const MENU_ONLY: readonly Chord[] = [
   { letter: "c", shift: false },
   { letter: "a", shift: false },
-  { letter: "0", shift: false, place: "Digit0" },
-  { letter: "-", shift: false },
-  { letter: "+", shift: false },
-  { letter: "+", shift: true },
-  { letter: "=", shift: false },
   { letter: "m", shift: false },
 ];
 /** Hide on a Mac, and with Option held Hide Others. */
 const HIDE: Chord = { letter: "h", shift: false };
+const ACTUAL_SIZE: Chord = { letter: "0", shift: false, place: "Digit0" };
+const ZOOM_OUT: Chord = { letter: "-", shift: false };
+const ZOOM_IN: Chord = { letter: "+", shift: true };
+
+/**
+ * Whether the menu takes `press` for its zoom. A Mac goes by the sign, typed anywhere. Windows and
+ * Linux go by the key, and one of the number pad or a digit with that sign is another key there.
+ */
+function zooms(press: KeyPress, mac: boolean): boolean {
+  const zoom = [ACTUAL_SIZE, ZOOM_OUT, ZOOM_IN].some((chord) => pressedChord(press, mac, chord));
+  if (mac) return zoom || pressedChord(press, mac, { ...ZOOM_IN, shift: false });
+  return zoom && (press.code === ACTUAL_SIZE.place || !/^(?:Numpad|Digit)/.test(press.code));
+}
 
 /**
  * Whether `input` is a shortcut of the menu that only asks the app for something. A page hears it
  * too, but undo, redo, cut and each paste can change a field there, so they are none of these.
  */
-export function menuOnly(input: Keys, mac: boolean): boolean {
+export function menuOnly(input: Keys, platform: NodeJS.Platform): boolean {
+  const mac = platform === "darwin";
   const press = pressOf(input);
-  if (quitsApp(input, mac) || MENU_ONLY.some((chord) => pressedChord(press, mac, chord)))
-    return true;
+  if (zooms(press, mac) || MENU_ONLY.some((chord) => pressedChord(press, mac, chord))) return true;
+  // Electron gives Quit no key on Windows.
+  if (platform !== "win32" && quitsApp(input, mac)) return true;
   const { ctrlKey, metaKey, altKey, shiftKey } = press;
   if (!mac) return press.key === "F11" && !ctrlKey && !metaKey && !altKey && !shiftKey;
   return (
