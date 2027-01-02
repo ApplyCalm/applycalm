@@ -42,36 +42,40 @@ void test("what shows in a shadow root or a slot of a box, or in a part with no 
   assert.deepEqual(held(styled("block", "hidden", { ...own, ...hides })), ["Leeds"]);
 });
 
-void test("the caption of a tick box in a box is the page's, and the person's where they can write in it", () => {
-  const label = (control: unknown, data: string, more: Partial<BoxNode> = {}) =>
-    node({ nodeName: "LABEL", control, childNodes: [text(data)], ...more });
+void test("the caption of a tick box is the page's in a box nobody can write in, and nothing else is", () => {
+  const label = (control: unknown, data: string) =>
+    node({ nodeName: "LABEL", control, childNodes: [text(data)] });
   const childNodes = [
     label({ type: "checkbox" }, "Savings"),
-    label({ type: "radio" }, "Nest", { isContentEditable: true }),
-    label({ type: "radio" }, "Elm", { matches: (which) => which.startsWith("[contenteditable]") }),
+    label({ type: "radio" }, "Nest"),
     label({ type: "text" }, "Mill"),
     label(null, "Lane"),
     text("Ref 2468"),
   ];
   const own = textsInBox(lookIn(node({ childNodes })), ["textbox"]);
-  assert.deepEqual(own, ["Ref 2468", "Lane", "Mill", "Elm", "Nest"]);
+  assert.deepEqual(own, ["Ref 2468", "Lane", "Mill"]);
   for (const more of [{ isContentEditable: true }, { getAttribute: () => "false" }]) {
     const texts = textsInBox(lookIn(node({ childNodes, ...more })), ["textbox"]);
-    assert.ok(texts.includes("Savings"));
+    assert.deepEqual(texts, ["Ref 2468", "Lane", "Mill", "Nest", "Savings"]);
   }
 });
 
-void test("what a person writes inside the caption of a tick box, or of a box nobody can write in, is theirs", () => {
-  const blank = node({
-    nodeName: "SPAN",
-    isContentEditable: true,
-    childNodes: [text("Mill Lane")],
-  });
-  const other = node({ control: { type: "radio" }, childNodes: [text("Other"), blank] });
-  assert.deepEqual(textsInBox(lookIn(node({ childNodes: [other] })), ["textbox"]), ["Mill Lane"]);
-  const initials = node({ isContentEditable: true, childNodes: [text("MM")] });
-  const look = lookIn(node({ childNodes: [text("DD"), initials] }));
-  assert.deepEqual(textsInBox(look, ["textbox"]), ["MM"]);
+const caption = (...childNodes: BoxNode[]): BoxNode =>
+  node({ control: { type: "radio" }, childNodes });
+
+void test("where a person can write in any part of a box, all that stands in it is theirs", () => {
+  const writes: Partial<BoxNode>[] = [
+    { isContentEditable: true },
+    { matches: (which) => which.startsWith("[contenteditable]") },
+  ];
+  for (const more of writes) {
+    const blank = node({ nodeName: "SPAN", ...more });
+    // The page locked the line a person had written "Asthma" in, and gave them another.
+    const childNodes = [text("Select..."), caption(text("Asthma")), caption(text("Other"), blank)];
+    const look = lookIn(node({ childNodes }));
+    assert.deepEqual(textsInBox(look, ["textbox"]), ["Select...", "Other", "Asthma"]);
+    assert.deepEqual(textsInBox(look, ["combobox"]), ["Select...", "Other", "Asthma"]);
+  }
 });
 
 void test("a box with a chosen tick box in it holds something, though its caption is the page's", () => {
@@ -97,22 +101,13 @@ void test("words that only say to choose are the page's, and the person's where 
     assert.deepEqual(textsInBox(lookIn(node({ childNodes: [text(words)] })), ["textbox"]), [words]);
 });
 
-void test("once a person could write in a box, all that its page locked in it is theirs", () => {
+void test("once a person could write in a box, all that stands in it is theirs", () => {
   const other = { control: { type: "checkbox" }, childNodes: [text("Other"), text("Asthma")] };
   const locked = lookIn(node({ childNodes: [text("Mark"), node(other)] }));
-  assert.equal(locked.openParts, 0);
+  assert.equal(locked.isOpen, false);
   assert.deepEqual(textsInBox(locked, ["textbox"]), []);
-  assert.deepEqual(textsInBox(locked, ["textbox"], 1), ["Mark", "Other", "Asthma"]);
-  assert.equal(holdsIn(locked, ["textbox"], 1), true);
-  // What a person writes in a part adds lines to it, and no part.
-  const line = node({ isContentEditable: true, childNodes: [text("Leeds")] });
-  const part = node({ isContentEditable: true, childNodes: [line] });
-  const open = lookIn(node({ childNodes: [text("Select..."), node(other), part] }));
-  assert.equal(open.openParts, 1);
-  assert.deepEqual(textsInBox(open, ["textbox"], 1), ["Leeds"]);
-  // Its page locked one of two parts.
-  assert.deepEqual(textsInBox(open, ["textbox"], 2), ["Select...", "Leeds", "Other", "Asthma"]);
-  assert.equal(lookIn(node({ isContentEditable: true, childNodes: [part] })).openParts, 1);
+  assert.deepEqual(textsInBox(locked, ["textbox"], true), ["Mark", "Other", "Asthma"]);
+  assert.equal(holdsIn(locked, ["textbox"], true), true);
 });
 
 void test("words to choose with a digit in them may be a number a person wrote", () => {
@@ -141,7 +136,7 @@ void test("a list is such a box where its page lets a person write in it, also o
   assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"]), []);
   for (const more of [{ isContentEditable: true }, { getAttribute: () => "false" }])
     assert.deepEqual(textsInBox(lookIn(node({ childNodes, ...more })), ["combobox"]), ["Leeds"]);
-  assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"], 1), ["Leeds"]);
+  assert.deepEqual(textsInBox(lookIn(node({ childNodes })), ["combobox"], true), ["Leeds"]);
 });
 
 void test("an input is told by its name, whatever it holds", () => {

@@ -34,30 +34,25 @@ export interface BoxNode {
 const readLook = Schema.decodeUnknownSync(
   Schema.Struct({
     isNative: Schema.Boolean,
-    isEditable: Schema.Boolean,
+    isOpen: Schema.Boolean,
     isTicked: Schema.Boolean,
-    openParts: Schema.Finite,
-    texts: Schema.Array(
-      Schema.Struct({ text: Schema.String, isOpen: Schema.Boolean, isCaption: Schema.Boolean }),
-    ),
+    texts: Schema.Array(Schema.Struct({ text: Schema.String, isCaption: Schema.Boolean })),
   }),
 );
 type Look = ReturnType<typeof readLook>;
 
 /**
  * Whether `node` is an input, a text area or a list of the browser's own, whether its page lets a
- * person write in it, or did before it locked it, and each text on show in it that stands in no
- * control of its own, open where a person can write. `openParts` counts the places to write in, and
- * `isTicked` says that a tick box in it is chosen. It runs in the page, so it calls nothing outside.
+ * person write in any part of it, or did before it locked it, whether a tick box in it is chosen, and
+ * each text on show in it that stands in no control of its own. It runs in the page, so it calls
+ * nothing outside.
  */
 export function lookIn(node: BoxNode): Look {
   const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
   if (["INPUT", "TEXTAREA", "SELECT"].includes(tag))
-    return { isNative: true, isEditable: false, isTicked: false, openParts: 0, texts: [] };
+    return { isNative: true, isOpen: false, isTicked: false, texts: [] };
   const apart =
     'button, input, textarea, select, option, script, style, [role~="button" i], [role~="option" i]';
-  const said = node.getAttribute?.("contenteditable") ?? null;
-  const isEditable = node.isContentEditable === true || said !== null;
   const writes = (one: BoxNode) =>
     one.isContentEditable === true ||
     one.matches?.("[contenteditable], [contenteditable] *") === true;
@@ -86,29 +81,23 @@ export function lookIn(node: BoxNode): Look {
     (control.type === "checkbox" || control.type === "radio")
       ? { isChosen: "checked" in control && control.checked === true }
       : undefined;
-  const texts: { text: string; isOpen: boolean; isCaption: boolean }[] = [];
+  const texts: { text: string; isCaption: boolean }[] = [];
   let isTicked = false;
-  const left = [{ at: node, isOpen: isEditable || writes(node), isCaption: false, isSeen: true }];
-  let openParts = left.filter(({ isOpen }) => isOpen).length;
+  let isOpen = writes(node) || typeof node.getAttribute?.("contenteditable") === "string";
+  const left = [{ at: node, isCaption: false, isSeen: true }];
   for (let part = left.pop(); part !== undefined; part = left.pop())
     for (const child of partsIn(part.at)) {
-      const { isOpen, isCaption } = part;
       if (child.nodeType === 3 && typeof child.data === "string" && part.isSeen)
-        texts.push({ text: child.data, isOpen, isCaption });
+        texts.push({ text: child.data, isCaption: part.isCaption });
       if (child.nodeType !== 1 || child.matches?.(apart) === true) continue;
       const isSeen = showsIn(child);
       if (isSeen === undefined) continue;
       const tick = tickOf(child);
       isTicked ||= tick?.isChosen === true;
-      if (!isOpen && writes(child)) openParts += 1;
-      left.push({
-        at: child,
-        isOpen: isOpen || writes(child),
-        isCaption: isCaption || tick !== undefined,
-        isSeen,
-      });
+      isOpen ||= writes(child);
+      left.push({ at: child, isCaption: part.isCaption || tick !== undefined, isSeen });
     }
-  return { isNative: false, isEditable, isTicked, openParts, texts };
+  return { isNative: false, isOpen, isTicked, texts };
 }
 
 /** `lookIn` of `element`. */
@@ -119,36 +108,34 @@ const TEXT_ROLES = new Set(["searchbox", "spinbutton", "textbox"]);
 /** Whether an element in `role` may be such a box. */
 export const mayBeBox = (role: string): boolean => TEXT_ROLES.has(role) || role === "combobox";
 
-/** Whether its page locked a place to write in, of which the box had `before`. */
-const isLocked = ({ openParts }: Look, before: number): boolean => openParts < before;
-
-// Whether what was looked at is such a box: one in a role that takes text, or a list a person may
+// Whether what was looked at is such a box: one in a role that takes text, or a list a person can
 // write in, or could. `roles` are those it has and had, as its page may change them.
-const isBox = (look: Look, roles: readonly string[], before: number): boolean =>
+const isBox = (look: Look, roles: readonly string[], wasOpen: boolean): boolean =>
   !look.isNative &&
-  roles.some(
-    (role) =>
-      TEXT_ROLES.has(role) || (role === "combobox" && (look.isEditable || isLocked(look, before))),
-  );
+  roles.some((role) => TEXT_ROLES.has(role) || (role === "combobox" && (look.isOpen || wasOpen)));
 
 /**
  * The texts in such a box, as Playwright writes a name, or none where it holds none or is no such
- * box. Words that only say to choose and the caption of a tick box are the page's, but where a
- * person can write, and anywhere once its page locked one of the places to write in it had `before`.
+ * box. Words that only say to choose and the caption of a tick box are the page's, but in a box a
+ * person can write in, or could once (`wasOpen`), as its page may have locked what they wrote.
  */
-export function textsInBox(look: Look, roles: readonly string[], before = 0): readonly string[] {
-  if (!isBox(look, roles, before)) return [];
-  const isTheirs = isLocked(look, before);
-  return look.texts.flatMap(({ text, isOpen, isCaption }) => {
+export function textsInBox(
+  look: Look,
+  roles: readonly string[],
+  wasOpen = false,
+): readonly string[] {
+  if (!isBox(look, roles, wasOpen)) return [];
+  const isTheirs = look.isOpen || wasOpen;
+  return look.texts.flatMap(({ text, isCaption }) => {
     const name = asName(text);
     const isPages = isCaption || (isPrompt(name) && !DIGIT.test(name));
-    return name === "" || (isPages && !isOpen && !isTheirs) ? [] : [name];
+    return name === "" || (isPages && !isTheirs) ? [] : [name];
   });
 }
 
 /** Whether such a box holds text, or a tick box that is chosen. */
-export const holdsIn = (look: Look, roles: readonly string[], before = 0): boolean =>
-  textsInBox(look, roles, before).length > 0 || (look.isTicked && isBox(look, roles, before));
+export const holdsIn = (look: Look, roles: readonly string[], wasOpen = false): boolean =>
+  textsInBox(look, roles, wasOpen).length > 0 || (look.isTicked && isBox(look, roles, wasOpen));
 
 const wordsOf = (text: string): readonly string[] =>
   text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
