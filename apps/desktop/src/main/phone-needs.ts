@@ -11,7 +11,7 @@ import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 // What no call of a phone answers, by its kind: what the agent wants to do with the person's own
-// setup, the provider to use, the first CV and a helper's question where it may send.
+// setup, the provider to use and a helper's question where it may send.
 const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
   approval: true,
   question: false,
@@ -29,14 +29,15 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
 /**
  * Whether only the computer answers what waits: a request of the agent's own setup, an email, a form
  * whose page closed, and what the tab holds while `tabLocked` keeps every phone off it. A pack is for
- * a form the person may fill in the tab.
+ * a form the person may fill in the tab, and a phone has the first CV made from a file of its own.
  */
 export function onComputer(
-  { kind, request, made, gone }: Attention,
+  { kind, request, made, gone, noCv }: Attention,
   tabLocked: boolean,
 ): { readonly onComputer?: true } {
   const locked = tabLocked && (kind === "form" || kind === "ready");
-  return request === true || gone !== undefined || made === "email" || locked || ON_COMPUTER[kind]
+  const there = ON_COMPUTER[kind] && noCv !== true;
+  return request === true || gone !== undefined || made === "email" || locked || there
     ? { onComputer: true }
     : {};
 }

@@ -340,7 +340,7 @@
       "byPerson": "You stopped the agent. Your saved work is still on your computer.",
       "otherApplication": "You set the agent to work on another application, so it stopped work on this one. What it saved is kept.",
       "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still on your computer.",
-      "noCv": "The agent stopped because there was no CV to propose. If you have added none since, add one in ApplyCalm on your computer. Then press Try again.",
+      "noCv": "The agent stopped because there was no CV to propose. Add one if you still have none, then press Try again.",
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn’t check the site. Your saved work is still on your computer."
     },
     "site": "Confirm the site",
@@ -355,8 +355,8 @@
       "doneHelp": "The application moved to Archived. You can bring it back on your computer."
     },
     "fit": {
-      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV on your computer, then choose it here.",
-      "pickedLast": "The CV you chose is gone. Add a CV on your computer, then choose it here."
+      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV, then choose it here.",
+      "pickedLast": "The CV you chose is gone. Add a CV, then choose it here."
     },
     "cv": {
       "review": "Review the changes to your CV ({{number}})",
@@ -730,6 +730,8 @@
     "start": "Make a CV from a file",
     "startHelp": "Your computer gets the file, and the AI there reads its text. Then you check here what it found. Nothing goes into My profile or your CVs until you press Save.",
     "noneHelp": "Choose a PDF or Word file on this phone. The AI on your computer reads it, and you check what it found before you save it.",
+    "forJobs": "Each application needs one. Choose a PDF or Word file on this phone, and the AI on your computer makes a CV from it. Your ticks stay.",
+    "forProfile": "If you have a CV as a PDF or Word file on this phone, the AI on your computer can read it and fill in this page. You check what it found before you save it. You can also start here.",
     "fileForOne": "To give a CV in this list another file from this phone, open it here.",
     "chooseOther": "Choose another file",
     "remove": "Remove this file",
@@ -874,7 +876,7 @@
       "notOpened": "The store did not open. Open it yourself and search for Tailscale."
     },
     "can": "What you can do from here",
-    "canHelp": "Start an application from a job link, answer the agent, choose a CV, look at the page it works on, take control of that page and change the order of the waiting line. You can also read your CVs, change them, add a file to one from this phone, choose the file employers get and remove a CV, and read and change everything in My profile. You can look at the jobs of your searches, look again for new ones, say no to a job and start up to ten applications at once. You start a search, say yes to a site’s lists, add new CVs and change your AI and the other settings on the computer.",
+    "canHelp": "Start an application from a job link, answer the agent, choose a CV, look at the page it works on, take control of that page and change the order of the waiting line. You can also read your CVs, change them, make a new one from a file on this phone, add a file to one, choose the file employers get and remove a CV, and read and change everything in My profile. You can look at the jobs of your searches, look again for new ones, say no to a job and start up to ten applications at once. You start a search, say yes to a site’s lists and change your AI and the other settings on the computer.",
     "submit": "Who sends an application",
     "submitHelp": "You do. The agent fills in the form and stops before Submit. You read the form and press Submit, here or on your computer.",
     "lost": "If you lose this phone",

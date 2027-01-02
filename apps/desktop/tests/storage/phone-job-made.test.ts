@@ -40,6 +40,17 @@ void test("a phone hears that a run found no CV", () =>
     assert.deepEqual(await ended(), { reason: "noCv" });
   }));
 
+void test("a stop for want of a CV sends nobody to the computer, as a phone makes one too", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(noteNoCv(application));
+    const { waits, onComputer } = await phoneViewOf(
+      workspace,
+      await viewOf(workspace, application),
+    );
+    assert.deepEqual([waits, onComputer], ["agent", undefined]);
+  }));
+
 void test("a phone goes back to the site once the person took back their yes to it", () =>
   inWorkspace(async (workspace, folder) => {
     const application = await approvedFill(workspace, folder, [ORCHARD]);

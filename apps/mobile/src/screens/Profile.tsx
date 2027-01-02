@@ -8,6 +8,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 import { isolated, joined } from "../isolated.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
@@ -20,7 +21,10 @@ import type { ProfileShown } from "../profile/my-profile.ts";
 import type { FormDone } from "../profile/open-form.ts";
 import type { Screens } from "../screens.ts";
 import { useLanguage } from "../theme/look.tsx";
+import { SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useLink, useProfile } from "../use.ts";
+import { makesNew } from "./cvs/makes-new.ts";
+import { NewCvButton } from "./cvs/NewCvButton.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { Contact, Wishes } from "./profile/Facts.tsx";
 import { NoProfile } from "./profile/NoProfile.tsx";
@@ -110,6 +114,26 @@ function Pinned({ now: { profile, trouble, told }, onCv }: PinnedProps) {
   );
 }
 
+/** How the page is filled in from a CV, while it has nothing. */
+function Empty({ looking }: Pick<ProfileShown, "looking">) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Outside>
+        <Words tone="inkMuted">{makesNew() ? t("newCv.forProfile") : t("profile.fromCv")}</Words>
+      </Outside>
+      <View style={{ gap: SPACE.m }}>
+        <NewCvButton />
+        <Button
+          label={looking ? t("profile.loading") : t("cvs.lookAgain")}
+          disabled={looking}
+          onPress={myProfile.again}
+        />
+      </View>
+    </>
+  );
+}
+
 /** The person's own profile, which every CV line and every answer is written from. */
 export function Profile({ navigation }: NativeStackScreenProps<Screens, "profile">) {
   const { t } = useTranslation();
@@ -135,16 +159,13 @@ export function Profile({ navigation }: NativeStackScreenProps<Screens, "profile
     [jobs, others, studies, certifications].every((all) => all.length === 0);
   return (
     <Page pinnedScrolls pinned={<Pinned {...{ now, onCv }} />}>
-      <Outside>
-        <Words tone="inkMuted">{nothing ? t("profile.fromCv") : t("profile.intro")}</Words>
-      </Outside>
       {nothing ? (
-        <Button
-          label={looking ? t("profile.loading") : t("cvs.lookAgain")}
-          disabled={looking}
-          onPress={myProfile.again}
-        />
-      ) : null}
+        <Empty looking={looking} />
+      ) : (
+        <Outside>
+          <Words tone="inkMuted">{t("profile.intro")}</Words>
+        </Outside>
+      )}
       <Contact {...{ contact, opens }} />
       <Wishes {...profile} opens={opens} />
       <Jobs {...{ jobs, opens }} />

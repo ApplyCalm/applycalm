@@ -8,6 +8,8 @@ import { LOCALE } from "../../when.ts";
 export interface Steps {
   /** An application that starts from a link: the way on, or one beside Try again. */
   readonly link?: "main" | "second";
+  /** There was no CV to propose, so another try needs one first. */
+  readonly cv?: true;
   /** The agent is signed out on the computer. */
   readonly signIn?: true;
   /** The agent's account reached its limit, which resets at some time. */
@@ -22,6 +24,7 @@ const STEPS: ReadonlyMap<string, Steps> = new Map<string, Steps>([
   ["openCodeSearch", { link: "second" }],
   ["noPage", { link: "second" }],
   ["noResults", { link: "second" }],
+  ["noCv", { cv: true }],
   ["signedOut", { signIn: true }],
   ["cliSignedOut", { signIn: true }],
   ["usageLimit", { limit: true }],

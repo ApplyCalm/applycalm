@@ -28,6 +28,8 @@ import type { Screens } from "../screens.ts";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { type LookNow, useCvs, useLink, useLook } from "../use.ts";
+import { makesNew } from "./cvs/makes-new.ts";
+import { NewCvButton } from "./cvs/NewCvButton.tsx";
 import { recipientWords } from "./finds/job-words.ts";
 import { MayBeOld, TicksGone } from "./finds/LookPinned.tsx";
 import { StartCvs } from "./finds/StartCvs.tsx";
@@ -92,9 +94,11 @@ function Goes({ agent }: Pick<PhoneLook, "agent">) {
   );
 }
 
-/** Without a CV nothing starts, and only the computer adds one. `made` started before that. */
+/** Without a CV nothing starts, and the ticks stay while the person makes one. `made` started before
+ * that. */
 function NoCvs({ failed, made }: { readonly failed: boolean; readonly made: number }) {
   const { t } = useTranslation();
+  const noCvHelp = makesNew() ? t("newCv.forJobs") : t("finds.noCvHelp");
   return (
     <>
       {made === 0 ? null : (
@@ -106,8 +110,9 @@ function NoCvs({ failed, made }: { readonly failed: boolean; readonly made: numb
         icon={failed ? CircleAlert : FileText}
         tone={failed ? "danger" : "link"}
         title={failed ? t("finds.cvsFailed") : t("finds.noCv")}
-        help={failed ? t("finds.failedHelp") : t("finds.noCvHelp")}
+        help={failed ? t("finds.failedHelp") : noCvHelp}
       >
+        {failed ? null : <NewCvButton />}
         <Button label={failed ? t("action.again") : t("cvs.lookAgain")} onPress={cvList.again} />
       </Notice>
     </>

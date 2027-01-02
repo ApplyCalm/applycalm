@@ -195,6 +195,7 @@ export function Group({ group, fields }: GroupProps) {
   const more = keptOut ? t("newCv.review.keptOut") : note;
   return (
     <Card
+      within
       title={heading.length === 0 ? t("newCv.review.noPlace") : joined(heading, language)}
       {...(more === undefined ? {} : { note: more })}
       stands={

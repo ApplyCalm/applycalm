@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Every place on the phone where a person needs a first CV now has a button to make one from a file: an empty My profile, Prepare applications, How you fit and an application that stopped for want of a CV. Needs you no longer sends them to the computer for it, and Help says that the phone can do it. In the review a job's line is lighter than its heading, and a stopped run has the app's own stop mark.
 - 2027-01-02 A new CV from a file was walked through on an iPhone simulator, in English and Arabic. A damaged file or one that holds only pictures now says so there, and another file takes the place of the first. Both were told as an import that is gone. The question about an end date names its entry, and without a connection the review says that the person can go on. Pictures in `docs/design/reviews/phone-new-cv/`.
 - 2027-01-02 The phone shows all that the AI found in a CV file sent from it. The person leaves out or corrects each part there and saves, and the new CV opens. Needs you names a review that waits. What they changed stays on the phone until Save, so the way back names it before they leave.
 - 2027-01-02 The phone's list of CVs has a button for a new CV from a file. The person chooses a PDF or Word file, sees which AI gets its text, has it read and can stop that. Each end of the reading says what to do next, and a lost answer is never taken for one. The phone's own review of what was found comes with the next piece.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 An end-to-end file asks once whether the app came to the front, in its last test, and a second question fails on every system. Two files asked more often, which failed on Windows and hardly watched the later tests on a Mac (found beside the Electron update).
 - 2027-01-02 Let the test of an organisation's file pass on Windows: it asked twice whether the app came to the front, and the second time got no answer
 - 2027-01-02 Update Electron from 45.7.0 to 45.8.3, which brings the security fixes of Chromium and V8 up to 2026-12-29
-- 2027-01-02 A box the page opens after a copy or a zoom stays the agent's to close, and the recording of the tab goes on. Select all still gives the person the tab, as it chooses every answer of a list that takes several (Next 1497, after the council).

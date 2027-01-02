@@ -33,7 +33,7 @@ export function NewCvPinned({ now }: { readonly now: NewCvNow }) {
       {words === undefined ? null : (
         <Banner
           {...(told === "runStopped"
-            ? { icon: Square }
+            ? { icon: Square, full: true }
             : { icon: CircleAlert, tone: told === "notTaken" ? "danger" : "attention" })}
           text={words}
           onClose={told === "lost" ? undefined : open.heard}
