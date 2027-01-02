@@ -7,7 +7,8 @@ import {
   pressesIn,
   type Seen,
 } from "@applycalm/browser-engine/presses";
-import type { WebContents, WebContentsDidStartNavigationEventParams } from "electron";
+import type { Input, WebContents, WebContentsDidStartNavigationEventParams } from "electron";
+import { noUse } from "./page-keys.ts";
 
 export interface PageHold {
   /** Whether the tab on show still shows that page. */
@@ -31,7 +32,10 @@ export interface Tells {
   readonly gone: () => boolean;
 }
 
-/** What `page` tells of its moves and of the person's presses in it. */
+/**
+ * What `page` tells of its moves and of the person's presses in it. A copy or its like
+ * (`noUse`) is none.
+ */
 export const tellsOf = (page: WebContents): Tells => ({
   moves: (heard) => {
     const starts = (details: WebContentsDidStartNavigationEventParams) => {
@@ -45,8 +49,11 @@ export const tellsOf = (page: WebContents): Tells => ({
     const input = (event: Heard, seen: Seen) => {
       if (!agentPresses(page) && pressesIn(event, seen)) heard();
     };
-    page.on("before-mouse-event", input).on("before-input-event", input);
-    return () => page.off("before-mouse-event", input).off("before-input-event", input);
+    const key = (event: Heard, pressed: Input) => {
+      if (!noUse(pressed, process.platform)) input(event, pressed);
+    };
+    page.on("before-mouse-event", input).on("before-input-event", key);
+    return () => page.off("before-mouse-event", input).off("before-input-event", key);
   },
   gone: () => page.isDestroyed(),
 });

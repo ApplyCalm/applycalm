@@ -16,7 +16,7 @@ import {
 } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
 import { hostOf, keepPresses, pressLands, type Said } from "./press-said.ts";
-import { agentActing, carryActs, carryPress, MODIFIERS } from "./presses.ts";
+import { agentActing, carryActs, carryPress, type MenuOnly, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
   forgetLook,
@@ -130,9 +130,14 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
 
 /**
  * Tells `watch` how each form the person sends from `page` ended, from now on. `holds` tells which
- * pages hold something back.
+ * pages hold something back. A key that is the menu's alone, such as copy, ends no watch.
  */
-export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
+export function watchSends(
+  page: WebContents,
+  watch: SendWatch,
+  holds: Holds,
+  menuOnly: MenuOnly = () => false,
+): void {
   watches.set(page, { ...watch, holds });
   keepPresses(page);
   followAnswers(page);
@@ -151,9 +156,11 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     goesOn();
     if (!agentActing(page)) lookBefore(page, "pointer", press);
   });
-  page.on("before-input-event", ({ defaultPrevented }, { type, key, isAutoRepeat }) => {
+  page.on("before-input-event", ({ defaultPrevented }, pressed) => {
+    const { type, key, isAutoRepeat } = pressed;
     // One the app takes never reaches the page. One held down is one press. Shift alone is none.
     if (defaultPrevented || type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
+    if (menuOnly(pressed)) return;
     goesOn();
     const sends = key === "Enter" || key === " ";
     const press = sends ? pressLands(page) : undefined;
