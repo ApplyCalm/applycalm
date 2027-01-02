@@ -23,6 +23,7 @@ function whyOf(t: TFunction, why: Trouble, control: Control | undefined): string
     sending: t("browser.closeSending"),
     failed: t("browser.closeFailed"),
     full: t("browser.tabsFull"),
+    noRoom: t("browser.noRoom"),
     noTab: t("browser.newTabFailed"),
   }[why];
 }

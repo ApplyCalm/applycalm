@@ -2,7 +2,13 @@
 // the row's Reload acts on it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLastPage, stands, troubleOf } from "../../../src/renderer/workspace/page-closing.ts";
+import {
+  isLastPage,
+  stands,
+  troubleOf,
+  turnedAwayOf,
+  turnsAway,
+} from "../../../src/renderer/workspace/page-closing.ts";
 
 const TABS = [1, 2].map((id) => ({ id, title: "", address: "", visit: 1 }));
 const STAYS = { tab: 1, visit: 1, what: "stays" } as const;
@@ -41,6 +47,19 @@ void test("no room for another tab is said while there is none, and not once mor
   assert.equal(troubleOf(full, at, held), undefined, "one closed meanwhile");
   assert.equal(stands(full, { tabs: TABS, full: true }), true);
   assert.equal(stands(full, { tabs: TABS }), false);
+});
+
+void test("a press in a page that got no tab is said once, and none that another application's tabs had", () => {
+  const before = turnedAwayOf({ tabs: TABS });
+  const once = turnedAwayOf({ tabs: TABS, turnedAway: 1 });
+  assert.equal(turnsAway(before, once), true);
+  assert.equal(turnsAway(once, once), false);
+  assert.equal(turnsAway(once, turnedAwayOf({ tabs: TABS, turnedAway: 2 })), true);
+  assert.equal(turnsAway(before, turnedAwayOf({ tabs: TABS.slice(1), turnedAway: 1 })), false);
+  assert.equal(turnsAway(turnedAwayOf(undefined), once), false, "the pane only opened");
+  const noRoom = { tab: 0, visit: 0, what: "noRoom" } as const;
+  assert.equal(troubleOf(noRoom, { tabs: TABS, shown: 1, full: true }, held), "noRoom");
+  assert.equal(stands(noRoom, { tabs: TABS }), false, "one closed, so there is room");
 });
 
 void test("the last page is the one with no other beside it, and an empty tab of the person counts", () => {

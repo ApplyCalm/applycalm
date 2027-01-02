@@ -32,6 +32,7 @@ after(() => forms.close());
 
 const FORM = forms.pageUrl("greenhouse");
 const ACCOUNT = forms.pageUrl("account");
+const NEW_WINDOW = forms.pageUrl("new-window");
 const FILL = filling(`${NAME} *`, "Rana", true);
 const submits = () => forms.requests.filter((request) => request.submit).length;
 
@@ -181,6 +182,36 @@ for (const look of LOOKS)
     },
   );
 
+/**
+ * With ten tabs open, a press in a page that sends its form to a new window says why nothing came. Once
+ * the person closed another tab, the same press opens it.
+ */
+async function pressesAgain({ app, page, say, picture }: Looking) {
+  await opensOwn(page, say, 10, 9);
+  await types(page, say, NEW_WINDOW, "Orchard Lane quick apply");
+  const row = page
+    .locator("[data-part=close-trouble]")
+    .getByText(say("browser.noRoom"), { exact: true });
+  assert.equal(await row.count(), 0, "a page that only opened asks for no tab");
+  const sends = tabPage(app, NEW_WINDOW).getByRole("button", { name: "Send in a new window" });
+  const before = submits();
+  await sends.click();
+  await shown(row, { timeout: STEP_MS });
+  await untilTabs(page, 10, 9);
+  await picture("no-room");
+  assert.equal(submits(), before, "no form left");
+  await strip(page, say)
+    .nth(8)
+    .getByRole("button", { name: say("browser.closeTab") })
+    .click();
+  await shown(row, { state: "detached", timeout: STEP_MS });
+  await untilTabs(page, 9, 8);
+  await sends.click();
+  await untilTabs(page, 10, 9);
+  assert.equal(submits(), before + 1);
+  assert.equal(await row.count(), 0, "there was room for this one");
+}
+
 /** Fills the browser of a new application with tabs, until the plus says that no more fit. */
 async function untilFull({ page, say, picture }: Looking) {
   for (let count = 3; count <= 10; count += 1) {
@@ -228,6 +259,7 @@ for (const look of LOOKS)
         await address(page, say).fill("half an address");
         await untilFull(made);
         assert.equal(await address(page, say).inputValue(), "");
+        await pressesAgain(made);
       } finally {
         await app.close();
       }
