@@ -19,7 +19,7 @@ import type { SettingsScreens } from "../screens.ts";
 import { useColours } from "../theme/look.tsx";
 import { useLink } from "../use.ts";
 import { PhoneTabs } from "./PhoneTabs.tsx";
-import { badgeOf, type Tab, TABS } from "./tab-list.ts";
+import { badgeOf, countWaiting, type Tab, TABS } from "./tab-list.ts";
 
 const Needs = createNativeStackNavigator<{ readonly needsYou: undefined }>();
 const All = createNativeStackNavigator<{ readonly applications: undefined }>();
@@ -107,7 +107,7 @@ const STACKS = {
 export function TabbedScreens() {
   const { t } = useTranslation();
   const view = useLink();
-  const count = view.state === "paired" ? (view.waiting ?? []).length : 0;
+  const count = view.state === "paired" ? countWaiting(view) : 0;
   const marks = { badge: badgeOf(count), spoken: t("tab.waiting", { count }) };
   return (
     <PhoneTabs.Navigator>

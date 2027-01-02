@@ -69,12 +69,12 @@ function List({ rows }: { readonly rows: readonly ListedCv[] }) {
 }
 
 /** Without a connection nobody can look again, and the line over the page offers to connect. */
-function NoneYet({ connection }: Pick<InsideProps, "connection">) {
+function NoneYet({ connection, isOpen }: Omit<InsideProps, "list">) {
   const { t } = useTranslation();
   const help = makesNew() ? t("newCv.noneHelp") : t("cvs.noneHelp");
   return (
     <Notice icon={FileText} tone="link" title={t("cvs.none")} help={help}>
-      <NewCvButton />
+      {isOpen ? null : <NewCvButton />}
       {connection === "open" ? <Button label={t("cvs.lookAgain")} onPress={cvList.again} /> : null}
     </Notice>
   );
@@ -93,11 +93,13 @@ function NoList({ trouble }: { readonly trouble: NonNullable<CvsShown["trouble"]
 
 interface InsideProps {
   readonly connection: Connection;
+  /** An import is under way, and the row over the list leads to it. */
+  readonly isOpen: boolean;
   readonly list: CvsShown;
 }
 
 /** Over the CVs the phone has from before. */
-function MayBeOld({ connection, list }: InsideProps) {
+function MayBeOld({ connection, list }: Omit<InsideProps, "isOpen">) {
   const { t } = useTranslation();
   const why = whyOld(useHeld(connection !== "open", QUIET_MS), list);
   if (why === undefined) return null;
@@ -109,10 +111,10 @@ function MayBeOld({ connection, list }: InsideProps) {
   );
 }
 
-function Inside({ connection, list: { rows, trouble } }: InsideProps) {
+function Inside({ connection, isOpen, list: { rows, trouble } }: InsideProps) {
   const { t } = useTranslation();
   if (rows !== undefined)
-    return rows.length === 0 ? <NoneYet connection={connection} /> : <List rows={rows} />;
+    return rows.length === 0 ? <NoneYet {...{ connection, isOpen }} /> : <List rows={rows} />;
   if (connection === "away") return <Away />;
   if (trouble !== undefined) return <NoList trouble={trouble} />;
   return <LoadingRows label={t("cvs.loading")} />;
@@ -136,7 +138,7 @@ export function Cvs() {
     <Page large={t("cvs.title")} pinned={<MayBeOld {...{ connection, list }} />}>
       <ToProfile />
       {makesNew() && (list.rows?.length !== 0 || isOpen) ? <NewCvRow /> : null}
-      <Inside {...{ connection, list }} />
+      <Inside {...{ connection, isOpen, list }} />
     </Page>
   );
 }
