@@ -69,6 +69,6 @@
     "playwright-core": "1.66.0"
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "electron": "45.8.3"
   }
 }
