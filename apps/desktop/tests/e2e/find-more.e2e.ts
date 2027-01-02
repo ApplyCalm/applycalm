@@ -440,6 +440,6 @@ for (const hops of ["", "&hops=1"])
     },
   );
 
-after(() => {
+void test("the app never came to the front while the tests ran", () => {
   for (const check of neverInFront) check();
 });

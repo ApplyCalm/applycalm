@@ -109,6 +109,8 @@ interface Sending extends Recipient {
   /** Until when the page is read, once its site answered. */
   until: number | undefined;
   over: boolean;
+  /** What tells the app of its end, once it is over. */
+  told?: Promise<void>;
 }
 
 // How long a page may take to say thanks once its site answered, and how often it is read.
@@ -263,9 +265,13 @@ async function during(sending: Sending, work: Promise<void>) {
 /** The forms on their way, and those whose answer is being read or saved. */
 const live = () => new Set([...byRequest.values(), ...[...deciding].map(({ sending }) => sending)]);
 
-/** Ends every watch, as the app quits, so each form that may be an application asks at its next start. */
+/**
+ * Ends every watch, as the app quits, so each form that may be an application asks at its next
+ * start, and waits for each end that the app still saves. A quit is no sign that the person went on
+ * from a step.
+ */
 export async function endSends(): Promise<void> {
-  await Promise.all([...live()].map((sending) => endAs(sending, "goesOn")));
+  await Promise.all([...live()].map((sending) => endAs(sending, "unclear")));
 }
 
 /** The presses for this application that may have sent a form and have no saved answer yet. */
@@ -288,13 +294,14 @@ export async function pendingSends(application: number): Promise<number[]> {
 
 /** Ends `sending`, and tells of it unless it is only what a page saved after some other press. */
 async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[] = []) {
-  if (sending.over) return;
+  if (sending.over) return sending.told;
   sending.over = true;
   for (const [id, one] of byRequest) if (one === sending) byRequest.delete(id);
   if (sendings.get(sending.page) === sending) sendings.delete(sending.page);
   // No site ever had it.
   if (!sending.reached && sending.open.size === 0) return;
-  await during(sending, tellOf(sending, ending, shownAt));
+  sending.told = during(sending, tellOf(sending, ending, shownAt));
+  await sending.told;
 }
 
 async function tellOf(sending: Sending, ending: Ending, shownAt: readonly string[]) {

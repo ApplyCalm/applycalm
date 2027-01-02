@@ -22,6 +22,8 @@ void test(
       chooses: "unclear",
       beside: "unclear",
       older: "unclear",
+      quits: "unclear",
+      quitsSaving: "unclear",
     });
   },
 );

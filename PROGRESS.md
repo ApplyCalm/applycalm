@@ -40,6 +40,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A quit waits until the app has saved how each form on its way ended, and asks about the form of a button that only moves on too, as its last step may send the application (Next 1517, last round of the council).
+- 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 Copy and the zoom no longer end the reading of a job list, nor the wait for a site's thanks after the person sent a form (Next 1509, 1510).
 - 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.
@@ -68,5 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The council read the fixes of the iPhone trial. The phone reads its safe again by itself once it is back in front, an application that was sent says so also where the agent stopped before, and a briefcase beside the count on the iPhone says that the agent works.
 - 2027-01-02 The iPhone's lock screen and the place beside the camera show the ApplyCalm mark in place of a yellow exclamation mark, as the owner asked. The phone app ran on a real iPhone for the first time: the scan of the code, a whole application with Submit, a notification on the locked phone, VoiceOver, and the way from a mobile network through ApplyCalm's server and through Tailscale.
 - 2027-01-02 After Submit the phone says on both screens that the person applied for the job, where it sent them to the computer to look. The page of a computer that is not connected has Connect again.
-- 2027-01-02 The iPhone app started by a press on a notification while the phone is locked waits for the unlock before it reads what it kept. It took the computer, the language and the lock screen for lost, so it was in English, not connected and had no status on the lock screen. Found in the first trial on a real iPhone.
-- 2027-01-02 A part of a calendar that shows nothing is no arrow, also where it has a name for a screen reader. A press goes only to a part that still stands in its calendar, and the lists beside a day have to show the words they showed. A date in numbers beside the name of another month is a wrong day (Next 1193, the last points on #778).
