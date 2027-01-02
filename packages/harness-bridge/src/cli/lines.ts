@@ -77,19 +77,30 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
   };
 }
 
+/** How much of its tool's output a turn keeps while the app is busy. Past it, the tool waits. */
+const KEPT_BYTES = 8 * 1024 * 1024;
+
 /**
  * What a turn's tool writes, taken from its pipe as it comes, so the turn has all of it however long
  * the app takes over a line. STOP_MS after the tool's exit the pipe closes, and this ends.
  */
 function turnOutput(child: ChildProcessWithoutNullStreams): Readable {
   const { stdout } = child;
-  const came = new PassThrough({ highWaterMark: Number.MAX_SAFE_INTEGER });
+  // Each of its two sides keeps as much.
+  const came = new PassThrough({ highWaterMark: KEPT_BYTES / 2 });
   stdout.pipe(came, { end: false });
   finished(stdout, { writable: false }, () => came.end());
   came.once("close", () => stdout.destroy());
   if (hasExited(child)) outputEnds(child);
   else child.once("exit", () => outputEnds(child));
   return came.setEncoding("utf8");
+}
+
+/** Why the output of `child` ended with no result. outputEnds also closes that of a tool at work. */
+function closedStep(child: ChildProcessWithoutNullStreams): string {
+  if (child.pid === undefined) return "launch";
+  const { errored, readableEnded } = child.stdout;
+  return errored === null && (readableEnded || hasExited(child)) ? "closed" : "transport";
 }
 
 // Only LF ends an event. A CV can contain Unicode line separators.
@@ -232,7 +243,7 @@ export const runLines = (
           if (end !== undefined) return end;
         }
       }
-      throw new CliFailure({ provider, step: child.pid === undefined ? "launch" : "closed" });
+      throw new CliFailure({ provider, step: closedStep(child) });
     };
     return ended().finally(() => {
       steers.end();

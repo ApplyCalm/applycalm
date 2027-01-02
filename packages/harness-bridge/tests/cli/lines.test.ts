@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { Socket } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Writable } from "node:stream";
 import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { Effect, Result } from "effect";
@@ -90,20 +92,32 @@ const LEAVES = join(import.meta.dirname, "leaves.ts");
 
 /**
  * Runs a turn of `program`, or of leaves.ts with `words`, on a clock that stands until a test moves
- * it. Gives how the turn ends, and when its tool has exited.
+ * it. Gives how the turn ends, its tool's pipes, and when the tool has exited.
  */
 async function turnOf(
   t: TestContext,
   words: readonly string[],
   { said = async () => undefined, heard, program = process.execPath, more }: TurnOf = {},
 ) {
+  const [over, closed] = [new AbortController(), Promise.withResolvers<unknown>()];
+  // As above, a pipe that closes late could clear a timer on the next test's clock.
+  t.after(() => {
+    over.abort();
+    return closed.promise;
+  });
   const hold = await holdPipes();
   t.after(() => hold.close());
   const cwd = mkdtempSync(join(tmpdir(), "cli-lines-"));
   t.after(() => rmSync(cwd, { recursive: true, maxRetries: 3 }));
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const exited = Promise.withResolvers<unknown>();
-  const started = (child: ChildProcess) => void once(child, "exit").then(exited.resolve, () => {});
+  const [tool, exited] = [Promise.withResolvers<Tool>(), Promise.withResolvers<unknown>()];
+  const started = (child: ChildProcess) => {
+    const { stdin, stdout } = child;
+    assert.ok(stdin && stdout instanceof Socket);
+    tool.resolve({ stdin, stdout });
+    stdout.once("close", closed.resolve);
+    void once(child, "exit").then(exited.resolve, () => {});
+  };
   const env = { ELECTRON_RUN_AS_NODE: "1", TEST_PIPE_PORT: hold.port };
   const command = { program, args: [LEAVES, ...words], cwd, env, ...more };
   const turn = { cwd, prompt: "", compactPrompt: "", task: "Fill it", said, server: SERVER };
@@ -112,10 +126,16 @@ async function turnOf(
     return HEARD[line] ?? [];
   });
   const run = Effect.result(task).pipe(Effect.provideService(TurnPrograms, { started }));
-  const end = Effect.runPromise(run, { signal: t.signal }).then((result) =>
+  const signal = AbortSignal.any([t.signal, over.signal]);
+  const end = Effect.runPromise(run, { signal }).then((result) =>
     Result.isFailure(result) ? result.failure.step : result.success,
   );
-  return { end, exited: exited.promise };
+  return { end, tool: tool.promise, exited: exited.promise };
+}
+
+interface Tool {
+  readonly stdin: Writable;
+  readonly stdout: Socket;
 }
 
 interface TurnOf {
@@ -124,7 +144,7 @@ interface TurnOf {
   readonly heard?: (line: string) => void;
   readonly program?: string;
   /** What else the tool gets. */
-  readonly more?: Pick<CliCommand, "input" | "asks">;
+  readonly more?: Pick<CliCommand, "input">;
 }
 
 // The timeout ends each of these where a turn waits for the program its tool left.
@@ -165,12 +185,9 @@ void test(
   },
 );
 
-// With the person's own setup the tool asks before it acts, which is no matter here.
-const asks = () => ({ hear: () => false, end: () => undefined });
 for (const [how, more] of [
   ["", {}],
   [" and left its input unread", { input }],
-  [" with the person's own setup", { asks }],
 ] as const)
   void test(
     `what a tool wrote before it exited${how} is read whole, however long the app takes`,
@@ -192,6 +209,63 @@ for (const [how, more] of [
       assert.equal(await end, "completed");
     },
   );
+
+const MB = 1024 * 1024;
+for (const [who, words, how] of [
+  ["a tool", ["long result", "holds"], "completed"],
+  ["a program its tool left", ["no result", "writes"], "closed"],
+] as const)
+  void test(
+    `${who} that writes more than a busy app reads waits for it, and fills no memory`,
+    LEFT,
+    async (t) => {
+      const [said, kept] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+      const { end, tool, exited } = await turnOf(t, words, {
+        said: () => {
+          said.resolve();
+          return kept.promise;
+        },
+      });
+      const { stdout } = await tool;
+      await said.promise;
+      while (!stdout.isPaused() && stdout.bytesRead < 15 * MB) await setImmediate();
+      assert.ok(stdout.bytesRead < 9 * MB, `${String(stdout.bytesRead)} bytes were read`);
+      kept.resolve();
+      await exited;
+      t.mock.timers.tick(2000);
+      assert.equal(await end, how);
+    },
+  );
+
+void test(
+  "a turn whose tool works on past a failed write says that the pipe broke",
+  LEFT,
+  async (t) => {
+    const said = Promise.withResolvers<void>();
+    const { end, tool } = await turnOf(t, ["works"], {
+      more: { input },
+      said: async () => said.resolve(),
+    });
+    await said.promise;
+    const { stdin } = await tool;
+    const failed = once(stdin, "error");
+    stdin.destroy(new Error("The pipe broke"));
+    await failed;
+    t.mock.timers.tick(2000);
+    assert.equal(await end, "transport");
+  },
+);
+
+void test(
+  "a turn whose tool's output can't be read says that, and not that the tool closed",
+  LEFT,
+  async (t) => {
+    const { end, tool, exited } = await turnOf(t, ["no result", "holds"]);
+    await exited;
+    (await tool).stdout.destroy(new Error("The pipe broke"));
+    assert.equal(await end, "transport");
+  },
+);
 
 void test("a turn whose tool still runs as it ends leaves no wait behind", LEFT, async (t) => {
   const { end, exited } = await turnOf(t, ["stays"]);
