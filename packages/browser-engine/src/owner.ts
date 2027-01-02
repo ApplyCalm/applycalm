@@ -1,12 +1,13 @@
 // Who drives the tab while the agent fills a form (ARCHITECTURE §4.3). A click or key of the
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
-import type { WebContents } from "electron";
+import type { Input, WebContents } from "electron";
 import {
   agentDrivesPresses,
   agentMoves,
   agentPresses,
   type Heard,
+  type MenuOnly,
   personTakes,
   pressesIn,
   type Seen,
@@ -58,9 +59,14 @@ export const personsFromStart = (): TabOwner => ({
 /**
  * The agent drives `page` from now, and a press the person made before counts for no form. Their
  * first click or key that no act of the agent's sent gives them the tab and calls `onTaken`, once,
- * and counts for no form either; input after the tab is theirs calls nothing.
+ * and counts for no form either; input after the tab is theirs calls nothing. A key that `leaves` the
+ * tab with the agent is none of these, as one of the menu's that changes nothing in the page.
  */
-export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
+export function agentDrives(
+  page: WebContents,
+  onTaken: () => void,
+  leaves: MenuOnly = () => false,
+): TabOwner {
   let persons = false;
   const taken = new AbortController();
   const watch = {};
@@ -77,8 +83,11 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
     personTakes(page, watch, seen);
     onTaken();
   };
+  const key = (event: Heard, pressed: Input) => {
+    if (!leaves(pressed)) input(event, pressed);
+  };
   page.on("before-mouse-event", input);
-  page.on("before-input-event", input);
+  page.on("before-input-event", key);
   const agentMay = () => {
     if (persons) throw new PersonsTab();
   };
@@ -100,7 +109,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
       taken.abort();
       personTakes(page, watch);
       page.off("before-mouse-event", input);
-      page.off("before-input-event", input);
+      page.off("before-input-event", key);
     },
   };
 }

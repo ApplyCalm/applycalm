@@ -24,7 +24,7 @@ import { browserBar, tabPage } from "./fill-steps.ts";
 import { boxOf } from "./find-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { within } from "./waits.ts";
+import { drawn, MAIN, pressIn } from "./page-keys-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -43,29 +43,6 @@ const partNow = (page: Page) =>
     const part = document.activeElement?.closest<HTMLElement>(places);
     return part?.dataset["part"] ?? document.activeElement?.closest("nav, main")?.tagName;
   });
-
-/** Waits until the page has drawn its first words, since Chromium drops every key before that. */
-const drawn = (tab: Page) =>
-  within(
-    tab.evaluate(async () => {
-      await new Promise<void>((done) => {
-        new PerformanceObserver((list) => {
-          if (list.getEntriesByName("first-contentful-paint").length > 0) done();
-        }).observe({ type: "paint", buffered: true });
-      });
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }),
-    "The page drew no words",
-  );
-
-/** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
-const pressIn = (tab: Page) => (keys: string) =>
-  tab.evaluate((asked) => {
-    console.log(`press ${asked}`);
-  }, keys);
-
-/** The app's main process, which also presses the keys `pressIn` asks for. */
-const MAIN = { main: join(import.meta.dirname, "page-keys-main.ts") };
 
 /** Opens the made-up page at `address`, named `title`, in the browser of the app. */
 async function onPage(app: Awaited<ReturnType<typeof startApp>>, address: string, title: string) {
