@@ -7,14 +7,20 @@ import type { ElementHandle } from "playwright-core";
 import { asName } from "./opens-list.ts";
 import { DIGIT, isPrompt } from "./unpicked.ts";
 
-/** What a frame shows of a node in such a box. */
+/**
+ * What a frame shows of a node in such a box. A form gives its field named as one of these in place
+ * of its own, so `lookIn` tells by the kind of each that it is one.
+ */
 export interface BoxNode {
   readonly nodeName: unknown;
   readonly nodeType?: unknown;
   readonly data?: unknown;
   readonly childNodes?: Iterable<BoxNode>;
-  readonly shadowRoot?: { readonly childNodes: Iterable<BoxNode> } | null;
-  /** What a page puts in a slot. In a form it may be a field of that name. */
+  readonly shadowRoot?: {
+    readonly nodeType?: unknown;
+    readonly childNodes: Iterable<BoxNode>;
+  } | null;
+  /** What a page puts in a slot. */
   readonly assignedNodes?: unknown;
   /** The slot it shows in. */
   readonly assignedSlot?: unknown;
@@ -60,7 +66,7 @@ export function lookIn(node: BoxNode): Look {
     const own = [...(one.childNodes ?? [])];
     // The box's own text counts in whatever part of its shadow root it shows, also in a button.
     const slotted = one === node ? own.filter(({ assignedSlot }) => Boolean(assignedSlot)) : [];
-    if (one.shadowRoot) return [...one.shadowRoot.childNodes, ...slotted];
+    if (one.shadowRoot?.nodeType === 11) return [...one.shadowRoot.childNodes, ...slotted];
     const given: Iterable<BoxNode> =
       typeof one.assignedNodes === "function" ? one.assignedNodes() : [];
     return [...given].length > 0 ? given : own;
@@ -74,7 +80,9 @@ export function lookIn(node: BoxNode): Look {
     if (!isBare && !one.checkVisibility({})) return undefined;
     return isBare && style.visibility === "visible";
   };
-  const tickOf = ({ control }: BoxNode) =>
+  const tickOf = ({ nodeName, control }: BoxNode) =>
+    typeof nodeName === "string" &&
+    nodeName.toUpperCase() === "LABEL" &&
     typeof control === "object" &&
     control !== null &&
     "type" in control &&
@@ -89,7 +97,8 @@ export function lookIn(node: BoxNode): Look {
     for (const child of partsIn(part.at)) {
       if (child.nodeType === 3 && typeof child.data === "string" && part.isSeen)
         texts.push({ text: child.data, isCaption: part.isCaption });
-      if (child.nodeType !== 1 || child.matches?.(apart) === true) continue;
+      const isElement = child.nodeType === 1 || typeof child.nodeType === "object";
+      if (!isElement || child.matches?.(apart) === true) continue;
       const isSeen = showsIn(child);
       if (isSeen === undefined) continue;
       const tick = tickOf(child);

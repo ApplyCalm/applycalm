@@ -21,15 +21,17 @@ void test("what shows in a shadow root or a slot of a box, or in a part with no 
     ...node({ checkVisibility: () => false, ...more }),
     ownerDocument: { defaultView: { getComputedStyle: () => ({ display, visibility }) } },
   });
-  const inShadow = { childNodes: [node({ childNodes: [text("PX-5520-17")] })] };
+  const inShadow = { nodeType: 11, childNodes: [node({ childNodes: [text("PX-5520-17")] })] };
   const host = node({ shadowRoot: inShadow, childNodes: [text("Shown in no slot")] });
   assert.deepEqual(textsInBox(lookIn(host), ["textbox"]), ["PX-5520-17"]);
   assert.deepEqual(textsInBox(lookIn(node({ childNodes: [host] })), ["textbox"]), ["PX-5520-17"]);
   const slot = (given: readonly BoxNode[]) =>
     styled("contents", "visible", { assignedNodes: () => given, childNodes: [text("Mill Lane")] });
-  const slotted = lookIn(node({ shadowRoot: { childNodes: [slot([text("PX-5520-17")])] } }));
+  const slotted = lookIn(
+    node({ shadowRoot: { nodeType: 11, childNodes: [slot([text("PX-5520-17")])] } }),
+  );
   assert.deepEqual(textsInBox(slotted, ["textbox"]), ["PX-5520-17"]);
-  const kept = lookIn(node({ shadowRoot: { childNodes: [slot([])] } }));
+  const kept = lookIn(node({ shadowRoot: { nodeType: 11, childNodes: [slot([])] } }));
   assert.deepEqual(textsInBox(kept, ["textbox"]), ["Mill Lane"]);
 
   const own = { childNodes: [text("PX-5520-17"), node({ childNodes: [text("Leeds")] })] };
@@ -61,7 +63,7 @@ void test("the caption of a tick box is the page's in a box nobody can write in,
 });
 
 const caption = (...childNodes: BoxNode[]): BoxNode =>
-  node({ control: { type: "radio" }, childNodes });
+  node({ nodeName: "LABEL", control: { type: "radio" }, childNodes });
 
 void test("where a person can write in any part of a box, all that stands in it is theirs", () => {
   const writes: Partial<BoxNode>[] = [
@@ -81,7 +83,8 @@ void test("where a person can write in any part of a box, all that stands in it 
 void test("a box with a chosen tick box in it holds something, though its caption is the page's", () => {
   const box = (checked: boolean) => {
     const control = { type: "radio", checked };
-    return lookIn(node({ childNodes: [node({ control, childNodes: [text("Savings")] })] }));
+    const label = node({ nodeName: "LABEL", control, childNodes: [text("Savings")] });
+    return lookIn(node({ childNodes: [label] }));
   };
   assert.deepEqual(textsInBox(box(true), ["textbox"]), []);
   assert.equal(holdsIn(box(true), ["textbox"]), true);
@@ -102,8 +105,9 @@ void test("words that only say to choose are the page's, and the person's where 
 });
 
 void test("once a person could write in a box, all that stands in it is theirs", () => {
-  const other = { control: { type: "checkbox" }, childNodes: [text("Other"), text("Asthma")] };
-  const locked = lookIn(node({ childNodes: [text("Mark"), node(other)] }));
+  const locked = lookIn(
+    node({ childNodes: [text("Mark"), caption(text("Other"), text("Asthma"))] }),
+  );
   assert.equal(locked.isOpen, false);
   assert.deepEqual(textsInBox(locked, ["textbox"]), []);
   assert.deepEqual(textsInBox(locked, ["textbox"], true), ["Mark", "Other", "Asthma"]);
@@ -120,15 +124,20 @@ void test("a box that draws its own text inside a button of its shadow root hold
   const slot = node({ nodeName: "SLOT", assignedNodes: () => [shown] });
   const button = node({ matches: (which) => which.startsWith("button"), childNodes: [slot] });
   const box = node({
-    shadowRoot: { childNodes: [button] },
+    shadowRoot: { nodeType: 11, childNodes: [button] },
     childNodes: [shown, { ...text("Shown in no slot"), assignedSlot: null }],
   });
   assert.deepEqual(textsInBox(lookIn(box), ["textbox"]), ["PX-5520-17"]);
 });
 
-void test("a form in a box whose field has the name of what a slot is asked for is read as any part", () => {
-  const form = { ...node({ childNodes: [text("PX-5520-17")] }), assignedNodes: {} };
-  assert.deepEqual(textsInBox(lookIn(node({ childNodes: [form] })), ["textbox"]), ["PX-5520-17"]);
+void test("a form in a box whose field has the name of what a part is asked for is read as any part", () => {
+  // A form gives its field of that name in place of its own answer.
+  const field = { ...node({ nodeName: "INPUT", childNodes: [] }), type: "checkbox" };
+  const form = node({ nodeName: "FORM", childNodes: [text("PX-5520-17")] });
+  for (const clash of ["assignedNodes", "control", "nodeType", "shadowRoot"]) {
+    const look = lookIn(node({ childNodes: [{ ...form, [clash]: field }] }));
+    assert.deepEqual(textsInBox(look, ["textbox"]), ["PX-5520-17"], clash);
+  }
 });
 
 void test("a list is such a box where its page lets a person write in it, also once it is locked", () => {
