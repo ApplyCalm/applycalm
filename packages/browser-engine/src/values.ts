@@ -5,6 +5,7 @@ import { answersInside } from "./answers-inside.ts";
 import { type ElementLine, elementLinesOf, type Seen } from "./elements.ts";
 import { type KeyParts, keyPartsOf, type LineParts, partsOf, textOf } from "./read-line.ts";
 import { isPersonsField } from "./guard/odd.ts";
+import { runOf, standsIn } from "./text-box.ts";
 import { isAnswerIn } from "./unpicked.ts";
 
 // The roles of a field whose value the read writes as its text.
@@ -71,6 +72,10 @@ export interface Field extends ElementLine {
   readonly shows?: true;
   /** What of its name the read hides, for a button that shows an answer. */
   readonly hides?: readonly string[];
+  /** The texts in a box the page builds itself, which the read may leave out (text-box.ts). */
+  readonly texts?: readonly string[];
+  /** True for such a box whose page named it anew since the read, so its name may hold a text. */
+  readonly renamed?: true;
 }
 
 /** Whether `key` shows a choice made: a mark, or the focus on a choice. */
@@ -302,14 +307,15 @@ export function hiddenIn(
     return field !== undefined && answers.has(index) && !asks;
   });
   secrets.push(...picked.map(({ seen }) => seen.name));
-  for (const { named, hides, seen } of theirs)
-    secrets.push(...(hides ?? (named === true ? [seen.name] : [])));
+  for (const { named, hides, seen, texts = [] } of theirs)
+    secrets.push(...(hides ?? (named === true ? [seen.name] : [])), ...texts);
   const names = cutNames(
     tree,
     { theirs, owners },
     [...new Set(secrets)].filter((secret) => secret !== ""),
   );
   for (const { index } of picked) names.set(index, HIDDEN);
+  for (const index of boxNames(tree, theirs)) names.set(index, HIDDEN);
   const filled = filledLines(lines, theirs);
   return lines
     .map((line, index) => {
@@ -320,15 +326,46 @@ export function hiddenIn(
     .join("\n");
 }
 
+/** `tree` with each line that shows one of `texts`, in its text or its name, hidden. */
+export function withoutTexts(tree: string, texts: readonly string[]): string {
+  const runs = texts.map(runOf).filter((run) => run !== "");
+  const holds = (words: string) => runs.some((run) => runOf(words).includes(run));
+  if (runs.length === 0) return tree;
+  return tree
+    .split("\n")
+    .map((line) => {
+      if (!holds(line)) return line;
+      const key = partsOf(line)?.key ?? "";
+      return hiddenLine(line, "value", holds(key) ? HIDDEN : undefined);
+    })
+    .join("\n");
+}
+
 /**
- * What each field of `theirs` named by its value, with no other on show, adds to its last line, so
- * it reads a hidden value: a value of its own, or a text line after the lines under it.
+ * The places of the names that may hold what stands in a box the page builds itself: its own and
+ * those in it. Such a name goes as a whole, as a cut one may show the rest.
+ */
+function boxNames(tree: string, theirs: readonly Field[]): number[] {
+  const boxes = theirs.filter(({ texts = [] }) => texts.length > 0);
+  if (boxes.length === 0) return [];
+  return elementLinesOf(tree).flatMap(({ index, seen: { name } }) => {
+    const box = boxes.find((one) => one.index <= index && index < one.end);
+    if (box === undefined || name === "") return [];
+    const isOld = box.index === index && box.renamed === true;
+    return isOld || standsIn(name, box.texts ?? []) ? [index] : [];
+  });
+}
+
+/**
+ * What each field of `theirs` named by its value, or a box the page builds itself that holds text,
+ * with no other on show, adds to its last line, so it reads a hidden value: a value of its own, or a
+ * text line after the lines under it.
  */
 function filledLines(lines: readonly string[], theirs: readonly Field[]): Map<number, string> {
   const filled = new Map<number, string>();
   const shown = countsOf(lines, showsValue);
-  for (const { index, end, named } of theirs) {
-    if (named !== true || (shown[end] ?? 0) > (shown[index] ?? 0)) continue;
+  for (const { index, end, named, texts = [] } of theirs) {
+    if ((named !== true && texts.length === 0) || (shown[end] ?? 0) > (shown[index] ?? 0)) continue;
     const depth = (lines[index] ?? "").search(/\S/);
     const text = `\n${" ".repeat(depth + 2)}- text: ${HIDDEN}`;
     filled.set(end - 1, end === index + 1 ? `: ${HIDDEN}` : text);
@@ -363,18 +400,33 @@ export function possibleInputsOf(
 }
 
 /**
+ * Each line of `tree` with a ref in `refs`, those of boxes found the person's, in a role that takes no
+ * value.
+ */
+export const turnedOf = (tree: string, refs: ReadonlySet<string>): Field[] => {
+  const ends = endsOf(tree.split("\n"));
+  return elementLinesOf(tree).flatMap((element): Field[] => {
+    const { index, ref = "", seen } = element;
+    if (!refs.has(ref) || VALUE_ROLES.has(seen.role)) return [];
+    return [{ ...element, end: ends[index] ?? index + 1, holds: "value", choices: [] }];
+  });
+};
+
+/**
  * Each line of `tree` that shows no value and may be a field named by all its value: Playwright
  * writes no value for a field whose name is all of it (Playwright 1.65), as a label that holds only
- * the field names it. One with a ref in a role that takes a value may be, whatever its name, since
- * the person may have typed on since the read. One in another of `roles`, the roles the page gives
- * its inputs and text areas, or with no ref, may be when its name is one of `values`, the values in
- * those inputs and text areas. A list the page draws may be named by its answer beside another text
+ * the field names it. One with a ref in a role that takes a value may be, whatever its name, or with
+ * none where `said` holds its ref, as words around it say what it asks: the person may have typed on
+ * since the read, which writes no text that stands right in a box the page builds itself. One in
+ * another of `roles`, the roles the page gives its inputs and text areas, or with no ref, may be when
+ * its name is one of `values`, the values in those inputs and text areas. A list the page draws may be named by its answer beside another text
  * it shows, and one with no ref is when it is the person's by the read.
  */
 export function valueNamesOf(
   tree: string,
   values: ReadonlySet<string>,
   roles: ReadonlySet<string>,
+  said: ReadonlySet<string> = new Set(),
 ): Field[] {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
@@ -384,7 +436,7 @@ export function valueNamesOf(
     const end = ends[index] ?? lines.length;
     const empty = (shown[end] ?? 0) === (shown[index] ?? 0);
     const takes = VALUE_ROLES.has(seen.role);
-    const asked = takes && ref !== undefined && seen.name !== "";
+    const asked = takes && ref !== undefined && (seen.name !== "" || said.has(ref));
     // The options of a <select> stand right under it.
     const drawn = LISTS.has(seen.role) && !/^ *- option\b/.test(lines[index + 1] ?? "");
     const answers = drawn && isAnswerIn(seen.name, seen);

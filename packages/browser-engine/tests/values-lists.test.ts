@@ -3,7 +3,16 @@
 // tested in values.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldsOf, fromRead, hiddenIn, keyOf, valueNamesOf, withHolders } from "../src/values.ts";
+import {
+  fieldsOf,
+  fromRead,
+  hiddenIn,
+  keyOf,
+  turnedOf,
+  valueNamesOf,
+  withHolders,
+  withoutTexts,
+} from "../src/values.ts";
 
 const refsOf = (tree: string) => fieldsOf(tree).map((field) => field.ref);
 
@@ -151,6 +160,74 @@ void test("a field of the person's named by its value hides its name and reads a
       "    - text: [hidden]",
       '  - meter "[hidden]" [ref=e5]: [hidden]',
       '  - textbox "City" [ref=e3]',
+    ].join("\n"),
+  );
+});
+
+void test("a text box the page builds reads hidden where the read leaves its text out, and so does a name that may hold a part of it", () => {
+  const tree = [
+    '- textbox "Passport number PX-5520-17" [ref=e1]',
+    '- textbox "Passport number" [ref=e2]:',
+    '  - button "Remove PX" [ref=e3]',
+    '- textbox "Passport number" [ref=e4]',
+    "- textbox [ref=e5]",
+    "- textbox [ref=e6]",
+  ].join("\n");
+  const fields = valueNamesOf(tree, new Set(), new Set(), new Set(["e5"]));
+  assert.deepEqual(
+    fields.map(({ ref }) => ref),
+    ["e1", "e2", "e4", "e5"],
+  );
+  const theirs = fields.map(({ named: _named, ref, ...box }) => ({
+    ...box,
+    texts: ["PX-5520-17"],
+    // The page named the last but one anew since the read.
+    ...(ref === "e4" ? { renamed: true as const } : {}),
+  }));
+  assert.equal(
+    hiddenIn(tree, theirs),
+    [
+      '- textbox "[hidden]" [ref=e1]: [hidden]',
+      '- textbox "Passport number" [ref=e2]:',
+      '  - button "[hidden]" [ref=e3]',
+      "  - text: [hidden]",
+      '- textbox "[hidden]" [ref=e4]: [hidden]',
+      "- textbox [ref=e5]: [hidden]",
+      "- textbox [ref=e6]",
+    ].join("\n"),
+  );
+});
+
+void test("a box found the person's is hidden with all in it in a role that takes no value", () => {
+  const tree = [
+    '- note "Mill" [ref=e1]:',
+    "  - text: Mill Lane",
+    '- note "Mill" [ref=e2]: Mill',
+  ].join("\n");
+  const turned = turnedOf(tree, new Set(["e1"])).map((box) => ({ ...box, texts: ["Mill Lane"] }));
+  assert.equal(
+    hiddenIn(tree, turned),
+    ['- note "[hidden]" [ref=e1]:', "  - text: [hidden]", '- note "Mill" [ref=e2]: Mill'].join(
+      "\n",
+    ),
+  );
+});
+
+void test("the text of a box that no ref names any more is hidden in any line that shows it", () => {
+  const tree = [
+    "- generic [ref=e1]: Driving licence number DL-7710-52",
+    '- text: "Number: DL-7710-52"',
+    '- heading "DL 7710 52" [level=2] [ref=e2]',
+    "- text: Number 7710",
+  ].join("\n");
+  assert.equal(withoutTexts(tree, []), tree);
+  assert.equal(
+    withoutTexts(tree, ["DL-7710-52"]),
+    [
+      "- generic [ref=e1]: [hidden]",
+      "- text: [hidden]",
+      '- heading "[hidden]" [level=2] [ref=e2]',
+      "- text: Number 7710",
     ].join("\n"),
   );
 });
