@@ -33,6 +33,9 @@ const STEPS: ReadonlyMap<string, Steps> = new Map<string, Steps>([
 export const stepsAfter = (reason: string | null): Steps =>
   (reason === null ? undefined : STEPS.get(reason)) ?? {};
 
+/** Whether a run that found no CV needs one before another try. One can be made since. */
+export const needsCv = (cvs: readonly unknown[] | undefined): boolean => (cvs ?? []).length === 0;
+
 interface Limit {
   /** When it resets, where the agent said it. */
   readonly resetsAt: string | undefined;

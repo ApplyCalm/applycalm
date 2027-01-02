@@ -52,6 +52,20 @@ void test(
     }),
 );
 
+void test(
+  "a CV just made from a file says that it was saved, until the person has read it",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, shown }) => {
+      cv.made();
+      cv.look();
+      await answers(guest, ["cvToEdit", 2], NEXT);
+      assert.equal((await shown((now) => now.cv?.mark === NEXT.mark)).told, "made");
+      cv.heard();
+      assert.equal(cv.shown().told, undefined);
+    }),
+);
+
 void test("a CV that changed on the computer is not saved over, and the typing stays", LIMIT, () =>
   openedCv(async ({ guest, cv, shown }) => {
     types(cv, "Teacher");

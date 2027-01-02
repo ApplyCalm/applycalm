@@ -10,6 +10,7 @@ import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-dr
 /**
  * What the person has to know about their last press:
  * - `saved`: the computer has the form.
+ * - `made`: this is the CV the computer just made from a file of this phone.
  * - `savedMade`: as `saved`, and employers get ApplyCalm's PDF from now on, and not the person's file.
  * - `changedSince`: the CV is another than they read, so nothing changed.
  * - `notRemoved`: as `changedSince`, for a removal, which nothing may repeat unseen.
@@ -24,6 +25,7 @@ import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-dr
  */
 export type CvTold =
   | "saved"
+  | "made"
   | "savedMade"
   | "changedSince"
   | "notRemoved"
@@ -241,6 +243,9 @@ export class OpenCv {
 
   /** The person has read what was said about their last press. */
   readonly heard = (): void => this.#show({ told: undefined });
+
+  /** The person saved it from the review of a file, and sees it next. */
+  readonly made = (): void => this.#show({ told: "made" });
 
   /** Opens the form on the CV as it is on show. One with unsaved words goes on, as when the person came
    * here by My profile from that very form. */

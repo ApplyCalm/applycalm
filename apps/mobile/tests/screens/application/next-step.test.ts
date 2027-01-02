@@ -3,7 +3,7 @@ import assert, { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
-import { limitWords, stepsAfter } from "../../../src/screens/application/next-step.ts";
+import { limitWords, needsCv, stepsAfter } from "../../../src/screens/application/next-step.ts";
 import { wordsIn } from "../../../src/words.ts";
 
 const NOW = new Date(2026, 11, 27, 9, 30).getTime();
@@ -23,6 +23,10 @@ void test("another stop, or one this phone does not know, has no step of its own
 
 void test("a stop for want of a CV leads on to a new one", () => {
   deepEqual(stepsAfter("noCv"), { cv: true });
+});
+
+void test("once there is a CV, the stop asks for none", () => {
+  deepEqual([undefined, [], [{ id: "4" }]].map(needsCv), [true, true, false]);
 });
 
 void test("a card that asks for a CV leaves the place to the button or the line under it", () => {

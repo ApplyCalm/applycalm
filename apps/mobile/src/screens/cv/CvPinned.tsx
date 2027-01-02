@@ -14,6 +14,8 @@ import { Clash } from "../Clash.tsx";
 import { isOutdated, OldBanner, OutdatedBanner } from "../Unreached.tsx";
 import { whyNoFile } from "./file-words.ts";
 
+const GOOD: readonly CvTold[] = ["saved", "made", "savedMade", "fileAdded"];
+
 function toldWords(t: TFunction, told: CvTold, { cv, draft, file }: CvNow): string {
   if (told === "notRemoved") {
     const own = cv?.file?.name;
@@ -22,6 +24,7 @@ function toldWords(t: TFunction, told: CvTold, { cv, draft, file }: CvNow): stri
       : t("cvs.told.notRemovedFile", { file: isolated(own) });
   }
   if (told === "saved") return t("cvs.told.saved");
+  if (told === "made") return t("newCv.made");
   if (told === "savedMade") return t("cvs.told.savedMade");
   if (told === "changedSince") {
     return draft === undefined ? t("cvs.told.changedSince") : t("cvs.told.nothingLeft");
@@ -80,7 +83,7 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   const slow = useHeld(presses && connection === "open", QUIET_MS);
   const told = whyNoFile(t, now.told) === undefined ? now.told : undefined;
   const lost = told === "lost";
-  const saved = told === "saved" || told === "savedMade" || told === "fileAdded";
+  const saved = told !== undefined && GOOD.includes(told);
   const away = connection === "away";
   // The CV is gone, and what the person typed is all that is left of it.
   if (onForm && now.end === "gone")
