@@ -5,9 +5,9 @@
 The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
 1. The end-to-end tests are done (#762, #763), and so is what they led to: the words of a longer Arabic CV for a screen reader on the phone (#764), and a CV whose language was saved by its name (#765).
-2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (`feat/other-at-server`). Nobody has tried that part with the real server or between two real networks.
-3. The open boxes of the roadmap that need nothing from the owner. Written, and with the council: a closed part of a form that the agent opens (`fix/closed-parts`, Next 460 and 461), and one press that sends one application (`fix/send-once`, Next 414, 419 and 1138).
-4. The first trial on a real Windows PC, which the owner allowed on 2027-01-01 (`fix/windows-trial`).
+2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (#766). Nobody has tried that part with the real server or between two real networks.
+3. The open boxes of the roadmap that need nothing from the owner. On `main` since #768: dates and kept-out lines in My profile, answers and forms through a quit and a crash, a quit on a busy Mac, closed parts of a form and one press for one application (#772). In work: boxes that a page draws itself (`fix/drawn-boxes`, Next 1203 and 1204), a start on a damaged workspace (`fix/damaged-start`, Next 450 and 1445) and a waiting line whose account is signed out (`fix/line-signed-out`, Next 1301). Then Next 554 with 551, 787 and 879, and the first part of 1193.
+4. The first trials on a real Windows PC (`fix/windows-trial`) and on a real Linux desktop (`fix/linux-trial`, which stands on the first), as the owner asked on 2027-01-01.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
 
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A test build on Windows refuses the folder of the installed app, whose sign-ins it would delete, and the tests' own clean-up goes through no linked folder there, as the council asked.
 - 2027-01-02 The check that a test removes its temporary folder knows the app's own removal, which goes through no linked folder on Windows.
 - 2027-01-02 The linter refuses `rmSync` in the code the app ships, as it empties the folder a Windows junction leads to.
 - 2027-01-02 The privacy page names the copy of the installer that Windows keeps, and Next lists what the trial on a Windows PC left open.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A CV whose language an AI saved by its name, such as "Arabic", counts as one in that language. It was printed from left to right under English headings, and a form got its PDF before the Word file (Next 1451).
 - 2027-01-01 The first page of a long Arabic CV says to a screen reader that it has the words of the whole CV, and a CV of more than 200,000 characters sends none, as the council asked. A CV whose language is saved by its name is Next 1451.
 - 2027-01-01 A screen reader on the phone hears every line of an Arabic CV of two pages or more. PDF.js misreads Arabic, so the first page carries the CV's own lines, and each later page says that they are there. ApplyCalm on another computer does the same (Next 1450).
-- 2027-01-01 The council's second round on the sidebar and the kept tabs found four more points, now fixed. A phone that lets a page go tells the waiting line too, and two end-to-end tests find Working on again.

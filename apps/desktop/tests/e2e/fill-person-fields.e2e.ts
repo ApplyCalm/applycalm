@@ -23,6 +23,7 @@ import {
 } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { isShut } from "./unseen.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -92,6 +93,15 @@ const filesUnder = (folder: string, except: string): string[] =>
     return entry.isFile() && path !== except ? [path] : [];
   });
 
+/** The files of `app` that hold a value of the person's, but for the agent's own script. */
+const keeping = ({ userData }: { readonly userData: string }, runs: boolean): string[] =>
+  filesUnder(userData, fakeHarnessFile(userData))
+    .filter((file) => !(runs && isShut(file)))
+    .filter((file) => {
+      const bytes = readFileSync(file);
+      return [SECRET, PASSPORT, CARD].some((value) => bytes.includes(value));
+    });
+
 void test(
   "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, one asked beside its field, a card's number and keys that would reach a field past a line of text, a frame's body, a shadow root or a frame are refused",
   LIMIT,
@@ -129,16 +139,12 @@ void test(
         "acted",
         REFUSAL,
       ]);
+      // Nothing ApplyCalm keeps or sends holds them, also for a moment.
+      assert.deepEqual(keeping(app, true), []);
     } finally {
       await app.close();
     }
-    // The agent's own script names the values; nothing ApplyCalm keeps or sends holds them. Windows
-    // keeps files of Chromium's shut while the app runs.
-    const kept = filesUnder(app.userData, fakeHarnessFile(app.userData)).filter((file) => {
-      const bytes = readFileSync(file);
-      return [SECRET, PASSPORT, CARD].some((value) => bytes.includes(value));
-    });
-    assert.deepEqual(kept, []);
+    assert.deepEqual(keeping(app, false), []);
   },
 );
 

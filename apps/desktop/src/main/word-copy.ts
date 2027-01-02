@@ -7,7 +7,7 @@ import { cvDocx } from "@applycalm/resume-engine/docx";
 import { Option, Schema } from "effect";
 import { sameFile } from "./cv-approval.ts";
 import { SAVED, SavedSchema } from "./cv-saved.ts";
-import { isLoop, isMissing, isRefused } from "./file-errors.ts";
+import { isBusy, isFolder, isLoop, isMissing, isRefused } from "./file-errors.ts";
 
 const readSaved = Schema.decodeUnknownOption(SavedSchema);
 
@@ -44,7 +44,8 @@ export async function wordCopyIn(at: string): Promise<WordCopy> {
     if (!(await holds(join(at, MADE_DOCX), cvDocx(printed)))) return "none";
     return needsWordCopy(printed.language) ? "first" : "last";
   } catch (error) {
-    if (isMissing(error) || isLoop(error) || isRefused(error)) return "none";
+    const unread = [isMissing, isLoop, isRefused, isBusy, isFolder];
+    if (unread.some((is) => is(error))) return "none";
     throw error;
   }
 }

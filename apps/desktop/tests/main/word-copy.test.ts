@@ -69,6 +69,9 @@ void test("a saved record that cannot be read stops no fill, and its Word file g
   const at = approved("ar", cvDocx(printedIn("ar")));
   writeFileSync(join(at, "resume.json"), '{"printed":{"language":"ar"');
   assert.equal(await wordCopyIn(at), "none");
+  rmSync(join(at, "resume.json"));
+  mkdirSync(join(at, "resume.json"));
+  assert.equal(await wordCopyIn(at), "none");
 });
 
 void test("a folder, a link to one and a link to nothing in the Word file's place are no Word copy", async () => {
