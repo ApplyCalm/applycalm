@@ -3,14 +3,15 @@
 // hears as a person's, so Electron sends these. A window that never shows passes none on to its
 // page, so the page then does what the key would have it do.
 import { once } from "node:events";
-import type { SendEnd } from "@applycalm/browser-engine/send-watch";
+import { endSends, pendingSends, type SendEnd } from "@applycalm/browser-engine/send-watch";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { WebContents } from "electron";
 import { takesFind } from "../../src/main/page-find.ts";
 import { menuOnly, noUse, takenByApp } from "../../src/main/page-keys.ts";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
+import { until } from "./until.ts";
 
-const ends: ((end: SendEnd) => void)[] = [];
+const ends: ((end: SendEnd) => void | Promise<void>)[] = [];
 const nextEnd = () => new Promise<SendEnd>((done) => ends.push(done));
 
 /** The person presses `key`, or keeps it down when `held`, after which the page runs `then`. */
@@ -37,15 +38,22 @@ async function shortcut(page: WebContents, key: string): Promise<void> {
   await heard;
 }
 
+const APPLICATION = 1;
+
 let opened = 0;
 
-/** Opens the form `form` names on a page of its own, runs `send`, and gives how the form ended. */
-async function endOf({ page, reader, run }: Tab, form: string, send: () => Promise<void>) {
+/** Opens the form `form` names on a page of its own. */
+async function opens({ page, reader, run }: Tab, form: string): Promise<void> {
   // One address twice in a row would stay on the page whose form left.
   opened += 1;
   const address = `${run.page}?form=${opened}#${form}`;
   await navigateTab(page, reader, address, { kind: "job-link" });
   page.focus();
+}
+
+/** Opens the form `form` names, runs `send`, and gives how the form ended. */
+async function endOf(tab: Tab, form: string, send: () => Promise<void>) {
+  await opens(tab, form);
   const end = nextEnd();
   await send();
   return (await end).outcome;
@@ -60,6 +68,23 @@ const BESIDE_LOADED =
   'new Promise((done) => { const inside = document.querySelector("#inside"); const ready = () => inside.contentDocument.querySelector("[name=find]") !== null; if (ready()) done(true); else inside.addEventListener("load", () => done(true)); })';
 
 const SENDS = 'document.querySelector("form:not([hidden])").requestSubmit()';
+
+/** Opens the form `form` names, runs `send`, and quits. Gives what was told by the end of that. */
+async function quits(tab: Tab, form: string, send: () => Promise<void>) {
+  await opens(tab, form);
+  let told: SendEnd["outcome"] | undefined;
+  ends.push(async ({ outcome }) => {
+    // The app saves it meanwhile, which takes a moment as an answer of the page does.
+    await inPage(tab.page, "null");
+    told = outcome;
+  });
+  await send();
+  await endSends();
+  return told;
+}
+
+/** Waits until the form is on its way. */
+const leaves = () => until("form on its way", async () => (await pendingSends(APPLICATION)).at(0));
 
 async function sendsIn(tab: Tab) {
   const { page } = tab;
@@ -107,12 +132,25 @@ async function sendsIn(tab: Tab) {
       await presses(page, "Enter", SENDS);
       await presses(page, "o", 'document.querySelector("#older").click()');
     }),
+    // The last step's button may send the form, whatever its name says.
+    quits: await quits(tab, "continues=/sent/slow", async () => {
+      await inPage(page, 'document.querySelector("#goes").focus()');
+      await presses(page, "Enter", 'document.querySelector("#goes").click()');
+      await leaves();
+    }),
+    // The app still saves how the form ended.
+    quitsSaving: await quits(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+      await leaves();
+      await presses(page, "o", "null");
+    }),
   };
 }
 
 export const sendKeysOfTab = (run: Run): Promise<void> =>
   pressesOf(run, sendsIn, {
-    sends: { begins: () => ({ application: 1, tell: (end) => ends.shift()?.(end) }) },
+    sends: { begins: () => ({ application: APPLICATION, tell: (end) => ends.shift()?.(end) }) },
     takesKey: (input) => findKey(input) || takenByApp(input, MAC) !== undefined,
     menuOnly: (input) => menuOnly(input, process.platform),
     noUse: (input) => noUse(input, process.platform),
