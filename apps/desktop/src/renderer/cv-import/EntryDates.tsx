@@ -2,11 +2,11 @@
 // the agent shows it for every entry, and the review of files where it asks the person for an end.
 // An end they were asked about shows as they answered it.
 import { useTranslation } from "react-i18next";
-import type { ReviewEntry, ReviewGroup } from "../../shared/import-review.ts";
+import type { ReviewEntry, ReviewGroup } from "@applycalm/core/import-review";
 import { monthYear } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { type Fields, isYear } from "@applycalm/core/profile-forms";
-import { endOf } from "./live.ts";
+import { endOf } from "@applycalm/core/import-read";
 
 /** An end as Save writes it: null for now, or undefined before the person gave it. */
 type End = string | null | undefined;

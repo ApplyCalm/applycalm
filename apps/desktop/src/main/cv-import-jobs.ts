@@ -2,7 +2,7 @@
 // the save both use it, so the save writes nothing the review did not show (ARCHITECTURE §7, step 1).
 import type { StoredEntry } from "@applycalm/core/profile";
 import type { ProposedEntry } from "@applycalm/harness-bridge/tools/import";
-import { endsEarly } from "../shared/import-review.ts";
+import { endsEarly } from "@applycalm/core/import-review";
 
 /** Two names that differ only in case or spacing are one name. */
 export const same = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();

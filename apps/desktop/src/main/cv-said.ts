@@ -6,7 +6,7 @@ import type {
   ProposedCv,
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
-import { endsEarly } from "../shared/import-review.ts";
+import { endsEarly } from "@applycalm/core/import-review";
 import { datesIn } from "./cv-dates.ts";
 import { same } from "./cv-import-jobs.ts";
 import { plain, saysEmail, saysPhone, standsWhole } from "./cv-plain.ts";

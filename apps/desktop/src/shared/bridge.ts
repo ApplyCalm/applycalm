@@ -16,7 +16,8 @@ import type { CvEditInput, CvRow, CvSaved, CvToEdit } from "./cvs.ts";
 import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
-import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
+import type { ImportSave } from "@applycalm/core/import-review";
+import type { FindResult, SaveResult } from "./import-review.ts";
 import type { BuildBridge } from "./cv-build.ts";
 import type { ImportBridge, StartFrom } from "./import-state.ts";
 import type {

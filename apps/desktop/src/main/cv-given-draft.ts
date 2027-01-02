@@ -2,7 +2,7 @@
 // (ARCHITECTURE §7, step 1).
 import { ProposedCv, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
 import { Schema } from "effect";
-import { IMPORT_ENTRIES_MAX } from "../shared/cv-sheet.ts";
+import { IMPORT_ENTRIES_MAX } from "@applycalm/core/import-review";
 import { GivenNotesSchema, GivenTextSchema } from "./cv-given.ts";
 
 const upTo = <S extends Schema.Top>(item: S) =>

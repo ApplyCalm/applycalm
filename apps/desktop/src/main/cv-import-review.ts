@@ -10,7 +10,7 @@ import {
   type ImportReview,
   type ReviewEntry,
   type ReviewGroup,
-} from "../shared/import-review.ts";
+} from "@applycalm/core/import-review";
 import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { type GivenNotes, type GivenText, joinedBy } from "./cv-given.ts";
 

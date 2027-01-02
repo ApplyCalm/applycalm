@@ -1,7 +1,7 @@
 import { Check, Files, FileText, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { ReviewEntry } from "../../shared/import-review.ts";
+import type { ReviewEntry } from "@applycalm/core/import-review";
 import { type Fields, skillsKept } from "@applycalm/core/profile-forms";
 import {
   Button,
@@ -12,9 +12,9 @@ import {
   PAGE_ICON,
   TextField,
 } from "@applycalm/ui";
-import { FIELD } from "../../shared/import-fields.ts";
+import { FIELD } from "@applycalm/core/import-fields";
 import { EntryDates } from "./EntryDates.tsx";
-import { agentsEnd, endCheck, linesUnder, type ProblemsByField } from "./live.ts";
+import { agentsEnd, endCheck, linesUnder, type ProblemsByField } from "@applycalm/core/import-read";
 import { useProblemWords } from "./problem-words.ts";
 import { count, isolated, listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";

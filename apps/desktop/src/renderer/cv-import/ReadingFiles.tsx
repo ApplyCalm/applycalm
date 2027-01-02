@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
+import { CV_FILES_MAX } from "@applycalm/core/import-review";
+import { CV_FILE_BYTES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";

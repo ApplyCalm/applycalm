@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIELD } from "../../../src/shared/import-fields.ts";
-import { IMPORT_MAX, type ImportReview } from "../../../src/shared/import-review.ts";
+import { FIELD } from "@applycalm/core/import-fields";
+import { IMPORT_MAX, type ImportReview } from "@applycalm/core/import-review";
 import { FIELD_KEPT_MAX } from "../../../src/shared/import-state.ts";
 import { notKept, tooLongNow } from "../../../src/renderer/cv-import/too-long.ts";
 

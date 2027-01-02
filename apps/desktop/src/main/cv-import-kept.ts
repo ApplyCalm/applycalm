@@ -2,15 +2,9 @@
 // running agent end at quit. A restart restores the last saved page or answers and any review edits.
 import type { CvFileRow } from "../shared/import.ts";
 import { sameFallback } from "../shared/fallback.ts";
-import { fieldNames } from "../shared/import-fields.ts";
-import type {
-  FindAnswer,
-  FindResult,
-  ImportReview,
-  ImportSave,
-  Saved,
-  SaveResult,
-} from "../shared/import-review.ts";
+import { fieldNames } from "@applycalm/core/import-fields";
+import type { ImportReview, ImportSave } from "@applycalm/core/import-review";
+import type { FindAnswer, FindResult, Saved, SaveResult } from "../shared/import-review.ts";
 import type {
   ImportField,
   ImportFor,

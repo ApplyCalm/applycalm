@@ -1,7 +1,7 @@
 // Made-up data for the CV import pages (AGENTS.md, rule 8): Maya adds an older design CV, in English
 // and in Arabic, and a scan that holds only pictures of text.
 
-import type { ImportReview } from "../../../shared/import-review.ts";
+import type { ImportReview } from "@applycalm/core/import-review";
 import type { ImportFile } from "../../cv-import/view.ts";
 
 const ENGLISH_FILE = "maya-haddad-design.pdf";

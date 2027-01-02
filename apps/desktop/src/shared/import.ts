@@ -3,8 +3,6 @@
 import { CV_FILE_BYTES_MAX, FILE_NAME_MAX } from "@applycalm/core/phone-link/cvs";
 import { Schema } from "effect";
 
-/** The most CVs one import takes, as many as the agent's proposal may hold. */
-export const CV_FILES_MAX = 10;
 /** The largest file read. A CV of text is far smaller, and a scan is refused anyway. */
 export { CV_FILE_BYTES_MAX };
 

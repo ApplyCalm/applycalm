@@ -2,7 +2,8 @@
 // on, with what the buttons do to it (ARCHITECTURE §7, step 1).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultAgent } from "../../shared/fallback.ts";
-import type { ImportSave, Saved } from "../../shared/import-review.ts";
+import type { ImportSave } from "@applycalm/core/import-review";
+import type { Saved } from "../../shared/import-review.ts";
 import type { ImportFor, ImportState } from "../../shared/import-state.ts";
 import type { Agent } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";

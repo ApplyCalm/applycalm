@@ -17,7 +17,8 @@ import { toApprove } from "../../src/main/cv-approval.ts";
 import { listCvRows } from "../../src/main/cvs-view.ts";
 import { cvToEdit, saveCvEdit, saveCvForm, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
-import { CV_ENTRIES_MAX, IMPORT_ENTRIES_MAX } from "../../src/shared/cv-sheet.ts";
+import { IMPORT_ENTRIES_MAX } from "@applycalm/core/import-review";
+import { CV_ENTRIES_MAX } from "../../src/shared/cv-sheet.ts";
 import {
   type CvEditInput,
   CvEditInputSchema,
