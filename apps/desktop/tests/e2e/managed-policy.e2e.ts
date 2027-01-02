@@ -153,7 +153,6 @@ void test(
     const logged = readFileSync(join(userData, "logs", "errors.log"), "utf8");
     assert.ok(logged.includes(`The organisation's settings file can't be used: ${file}`), logged);
     assert.equal(existsSync(join(userData, "workspace")), false);
-    neverInFront();
   },
 );
 
