@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Phones can have a new CV made from a file they send: six calls take the file, say how far the import is, have the AI read it, stop that, remove it and save it. They join the computer's one import. Of two Saves at once one counts, and nothing is saved of a review that is another than the phone showed. The phone's screens follow.
 - 2027-01-02 The review of a CV file from a phone shows all that its Save writes: each new contact detail, the links, the summary, every new job and the dates, with a way to leave out each. The computer's review of its own files stays as it is, and Next 1530 asks about it. No phone sends such a file yet (Next 1160).
 - 2027-01-02 The review of a CV import, its fields and what its Save sends stand in core, where the phone app can read them too, as the forms of My profile do. Nothing changes on the page.
 - 2027-01-02 A page that asks its site about a date the agent typed, gives its form's last answer itself and sends the form seconds after the key that follows now waits for the person too.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 While the agent fills a form, the person can copy from the page, zoom it or minimize the window, and the agent goes on. Each of these ended its turn before, as Take control does. They begin no form in a page either (Next 1497). Next 552 is closed too: a bare "Pincode" stays the person's on purpose.
 - 2027-01-02 Fix a test of the iPhone's status that failed on GitHub only: the phone's first language decides the side in a small function with a test of its own
 - 2027-01-02 The iPhone's Back arrow points the right way also when a tap on the lock screen starts the app in a language that reads the other way than the phone's.
-- 2027-01-02 The council read the fixes of the iPhone trial a second time. A tap on the iPhone's lock screen opens its application also where the app was started behind the lock, choices that a phone locked again could not give are read once more, "You marked it as applied" goes as soon as the person takes the application back, and `applycalm show` names that step too.

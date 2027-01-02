@@ -1,0 +1,305 @@
+// A new CV from a file on a phone (ARCHITECTURE §8). The file joins the one import of the app, whose
+// run, review and Save are the computer's own (cv-import-kept.ts). A phone goes on with an import
+// alone whose file came from a phone, and each press names the import it is about.
+import { createHash, randomUUID } from "node:crypto";
+import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
+import {
+  CvImportPress,
+  type CvImportPressed,
+  type CvImportSaved,
+  type CvImportTold,
+  type ImportNow,
+  type NewCvAnswer,
+  type PhoneCvImport,
+  ReadCvImport,
+  SaveCvImport,
+} from "@applycalm/core/phone-link/cv-import";
+import type { ImportReview } from "@applycalm/core/import-review";
+import { Schema } from "effect";
+import type { ImportState } from "../shared/import-state.ts";
+import { shownAgentOf, startsWithAgent } from "../shared/shown-agent.ts";
+import { type Asker, checkStill, Refused } from "./asker.ts";
+import { kindOf, mayBeCv, type ReadCvFile } from "./cv-files.ts";
+import type { KeptImport } from "./cv-import-kept.ts";
+import type { PhoneSave } from "./cv-import-press.ts";
+import { readCvText } from "./document-reader.ts";
+import { FilePart, inTime } from "./phone-file.ts";
+import { type RunAgent, shownAgent } from "./run-agent.ts";
+import { stillShown } from "./stand-in.ts";
+
+const { id: _id, mark: _mark, ...part } = FilePart.fields;
+const NewCvPart = Schema.Struct(part);
+
+/** What each call takes. */
+export const PhoneImportInputs = {
+  give: NewCvPart,
+  read: ReadCvImport,
+  press: CvImportPress,
+  save: SaveCvImport,
+};
+type Input<Call extends keyof typeof PhoneImportInputs> = (typeof PhoneImportInputs)[Call]["Type"];
+
+export interface PhoneImportOptions {
+  readonly kept: KeptImport;
+  /** The agent that new applications start with, which reads the files of an import. */
+  readonly agentOf: () => RunAgent;
+  readonly failed: (error: unknown) => void;
+}
+
+/** A file is of no CV yet, so it names none as the parts of one for a CV do. */
+const NO_CV = { id: "", mark: "" };
+
+/** The file as the import keeps it, or why it is turned away. It comes from outside this computer, so
+ * it is read apart from the app. Its text may be as long as that of the computer's own files. */
+async function readSent(
+  name: string,
+  bytes: Uint8Array,
+  over: AbortSignal,
+): Promise<ReadCvFile | Extract<NewCvAnswer, "tooBig" | "notCv" | "unopened" | "pictures">> {
+  const kind = kindOf(bytes);
+  if (kind === undefined) return "notCv";
+  const read = await readCvText(kind, bytes, over);
+  if ("text" in read) return { name, kind, bytes, text: read.text, phone: true };
+  if (read.reason === "expanded") return "tooBig";
+  return read.reason === "noText" ? "pictures" : "unopened";
+}
+
+const markOf = (key: string, review: ImportReview, values: Readonly<Record<string, string>>) => {
+  const changed = Object.entries(values).toSorted(([one], [other]) => (one < other ? -1 : 1));
+  return createHash("sha256")
+    .update(JSON.stringify([key, review, changed]))
+    .digest("hex");
+};
+
+/** Why the last run brought nothing, or undefined where none ended so. */
+function endedIn({ phase }: ImportState) {
+  if (phase.kind === "failed") return { why: "failed" };
+  if (phase.kind !== "answered") return undefined;
+  const { result } = phase;
+  if (result.kind !== "refused") return { why: result.kind };
+  const { reason: why, resetsAt } = result;
+  return { why, ...(resetsAt === undefined ? {} : { resetsAt }) };
+}
+
+/** Whether every file of the import is a phone's. One that was added at the computer makes it the
+ * computer's own, whose review does not show all it saves. */
+const isPhones = ({ files }: Pick<ImportState, "files">): boolean =>
+  files.length > 0 && files.every((file) => file.phone === true);
+
+interface SentFile {
+  readonly name: string;
+  readonly digest: string;
+}
+
+/** The phone whose press the import goes by now, and the import it was. */
+interface By {
+  readonly at: number;
+  readonly still: () => boolean;
+}
+
+/** What a phone has of the import: its file, and whether it may go on with what there is. */
+function handOf(kept: KeptImport) {
+  // The numbers of the imports begin again with each start of the app.
+  const born = randomUUID();
+  const keyOf = (at: number) => `${born}.${at}`;
+  let sent: SentFile | undefined;
+  /** The import whose file is being opened. */
+  let opening: number | undefined;
+  let by: By | undefined;
+  const isOpening = (at = kept.at()) => opening === at;
+  const isOurs = () => isOpening() || isPhones({ files: kept.list() });
+  const goesBy = (asker: Asker) => {
+    by = { at: kept.at(), still: asker.still };
+  };
+
+  return {
+    keyOf,
+    isOpening,
+    isOurs,
+    goesBy,
+    sent: () => sent,
+    /** Whether the import `key` is the one there is, of a phone's file, and nothing of it is being saved. */
+    stands: (key: string) => key === keyOf(kept.at()) && isOurs() && kept.settled() === undefined,
+    /** Whether a phone's file may take the place of what the import has. */
+    isFree: () => {
+      const { kind, underWay } = kept.standing();
+      if (kept.settled() !== undefined || kind === "reading" || kind === "review") return false;
+      // Of two files that come at once, the second would join the first.
+      return !underWay || (isOurs() && !isOpening());
+    },
+    /** Takes `file` in the place of a phone's file before it, and holds it as being opened until `opens` is over. */
+    takes: async (file: SentFile, asker: Asker, opens: () => Promise<unknown>) => {
+      if (kept.list().length > 0) kept.startOver("files");
+      const at = kept.at();
+      opening = at;
+      sent = file;
+      goesBy(asker);
+      try {
+        await opens();
+      } finally {
+        if (opening === at) opening = undefined;
+      }
+    },
+    /** Whether the phone it goes by is allowed no more. */
+    isLost: () => by !== undefined && by.at === kept.at() && !by.still(),
+  };
+}
+type Hand = ReturnType<typeof handOf>;
+
+/** How far the import is, as a phone reads it. */
+function nowOf(hand: Hand, state: ImportState, agent: () => RunAgent): ImportNow {
+  const { id, phase, files, opening, stopping } = state;
+  if (files.length === 0 && phase.kind === "files" && !opening) return { kind: "none" };
+  const file = hand.sent();
+  if (file === undefined || !(hand.isOpening(id) || isPhones(state))) return { kind: "other" };
+  const made = { import: hand.keyOf(id), file };
+  if (phase.kind === "reading") return { kind: "reading", ...made, since: phase.since };
+  if (phase.kind === "review") {
+    const { review, values, saving } = phase;
+    const mark = markOf(made.import, review, values);
+    return { kind: "review", ...made, review, values, mark, ...(saving && { saving }) };
+  }
+  const reads = agent();
+  const ended = endedIn(state);
+  return {
+    kind: "file",
+    ...made,
+    agent: reads.removed ? null : shownAgentOf(startsWithAgent(shownAgent(reads))),
+    ...(hand.isOpening(id) && { opening: true }),
+    ...(stopping && { stopping: true }),
+    ...(ended === undefined ? {} : { ended }),
+  };
+}
+
+/** The file on its way from a phone. */
+function givesOf(kept: KeptImport, hand: Hand) {
+  /** Opens the whole file, and takes it into the import. */
+  const opens = async (name: string, whole: Uint8Array, asker: Asker): Promise<NewCvAnswer> => {
+    const file = { name, digest: createHash("sha256").update(whole).digest("hex") };
+    let came: NewCvAnswer = "here";
+    await hand.takes(file, asker, () =>
+      kept.change(async (files) => {
+        const read = await inTime((over) => readSent(name, whole, over));
+        checkStill(asker);
+        if (typeof read === "string") came = read;
+        else files.keepSent(read);
+        return files.list();
+      }),
+    );
+    return came;
+  };
+
+  /** Takes one part of the file, and opens it once all of it is here. */
+  return async (given: Input<"give">, asker: Asker): Promise<NewCvAnswer> => {
+    const { parts } = asker;
+    if (parts === undefined) throw new Refused("Only a phone sends a file in parts.");
+    checkStill(asker);
+    const { from, size, bytes } = given;
+    // What can be told from the first part is told then, so no large file is sent for nothing.
+    const refuses = size > CV_FILE_BYTES_MAX ? "tooBig" : mayBeCv(bytes) ? undefined : "notCv";
+    const answer = hand.isFree() ? (from === 0 ? refuses : undefined) : "busy";
+    if (answer !== undefined) {
+      parts.drop();
+      return answer;
+    }
+    const whole = parts.take({ ...given, ...NO_CV });
+    return typeof whole === "string" ? whole : opens(given.name, whole, asker);
+  };
+}
+
+/** The presses that go on with the import. */
+function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
+  return {
+    /** Has the AI the phone names read the file. It answers at once, as a run takes longer than a
+     * phone waits for an answer. */
+    read: async (given: Input<"read">, asker: Asker): Promise<CvImportPressed> => {
+      checkStill(asker);
+      const { kind } = kept.standing();
+      const isReady = hand.stands(given.import) && !hand.isOpening() && kind !== "reading";
+      if (!isReady || kind === "review") return "changedSince";
+      const agent = agentOf();
+      if (agent.removed || !stillShown(agent, given.to)) return "agentChanged";
+      void kept.find(shownAgent(agent)).catch(failed);
+      hand.goesBy(asker);
+      return "done";
+    },
+
+    /** Ends the run at work, which then keeps nothing. */
+    stop: async (given: Input<"press">, asker: Asker): Promise<CvImportPressed> => {
+      checkStill(asker);
+      if (!hand.stands(given.import) || kept.standing().kind !== "reading") return "changedSince";
+      kept.stop();
+      return "done";
+    },
+
+    /** Removes the file, and what was found in it. */
+    drop: async (given: Input<"press">, asker: Asker): Promise<CvImportPressed> => {
+      checkStill(asker);
+      if (!hand.stands(given.import) || kept.standing().kind === "reading") return "changedSince";
+      if (kept.standing().kind === "review") kept.startOver("review");
+      kept.startOver("files");
+      return "done";
+    },
+
+    /** Saves what the phone showed, or nothing once the review or My profile is another by then. */
+    save: async (given: Input<"save">, asker: Asker): Promise<CvImportSaved> => {
+      checkStill(asker);
+      // Once another Save is under way, what this phone showed is as good as over.
+      if (!hand.stands(given.import) || kept.standing().kind !== "review") return "changedSince";
+      const agrees: PhoneSave["agrees"] = (review, values) => {
+        checkStill(asker);
+        return markOf(given.import, review, values) === given.mark;
+      };
+      const result = await kept.saveFor(given.kept, { by: asker.phone, agrees });
+      if (result.kind === "changedSince") return result.kind;
+      if (result.kind !== "saved")
+        throw new Refused("The Save names what the review did not offer.");
+      const [cv] = result.cvs;
+      if (cv === undefined) throw new Error("The import of a phone's file made no CV.");
+      return { saved: String(cv) };
+    },
+  };
+}
+
+export function phoneImport(options: PhoneImportOptions) {
+  const { kept, agentOf } = options;
+  const hand = handOf(kept);
+  return {
+    ...pressesOf(options, hand),
+    give: givesOf(kept, hand),
+
+    /** The import as it stands, set beside My profile as that is now. */
+    look: async (_: undefined, asker: Asker): Promise<PhoneCvImport> => {
+      const state = await kept.look();
+      checkStill(asker);
+      const last = kept.lastSaved();
+      const now = nowOf(hand, state, agentOf);
+      if (last === undefined) return { now, saved: null };
+      const [cv] = last.cvs;
+      const here = last.by !== undefined && last.by === asker.phone;
+      return {
+        now,
+        saved: { import: hand.keyOf(last.at), cv: cv === undefined ? null : String(cv), here },
+      };
+    },
+
+    /** What a phone hears of it with what waits, after `changes` since the app started. */
+    told: (changes: number): typeof CvImportTold.Type | undefined => {
+      const { kind, underWay } = kept.standing();
+      if (!underWay) return undefined;
+      const file = hand.sent();
+      if (file === undefined || !hand.isOurs()) return { at: changes, kind: "other" };
+      const step = kind === "reading" || kind === "review" ? kind : "file";
+      return { at: changes, file: file.name, kind: step };
+    },
+
+    /** Ends the run of a phone the person allows no more, and drops its file. A review stays for the
+     * person to check at the computer. */
+    phonesChanged: (): void => {
+      // With a file of the computer it is the computer's own.
+      if (!hand.isLost() || !hand.isOurs() || kept.standing().kind === "review") return;
+      kept.stop();
+      kept.startOver("files");
+    },
+  };
+}

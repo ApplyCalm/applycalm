@@ -32,7 +32,7 @@ import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, failedFill, ORCHARD } from "./approved-fill.ts";
 import { CV_CALLS } from "./phone-cvs-setup.ts";
-import { FIND_CALLS, givesList, PHONE_ONLY } from "./phone-find-setup.ts";
+import { FIND_CALLS, givesList, PHONE_ONLY, IMPORT_CALLS } from "./phone-find-setup.ts";
 import { PROFILE_CALLS } from "./phone-profile-setup.ts";
 import {
   type Desk,
@@ -70,6 +70,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   ...CV_CALLS,
   ...PROFILE_CALLS,
   ...FIND_CALLS,
+  ...IMPORT_CALLS,
   answerQuestion: CHANNELS.answerQuestion,
   answerSite: CHANNELS.answerSite,
   approveCv: CHANNELS.approveCv,

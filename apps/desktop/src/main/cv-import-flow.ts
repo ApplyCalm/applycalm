@@ -30,7 +30,7 @@ import {
   toolTurn,
   type Unfound,
 } from "./cv-import-run.ts";
-import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
+import { ChangedSince, ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import { cvFileSteps } from "./one-at-a-time.ts";
 import {
@@ -77,7 +77,8 @@ export interface ImportFlow {
   readonly find: (files: readonly ReadSource[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
   readonly confirmProvider: (files: readonly ReadSource[], agent: RunAgent) => Promise<FindResult>;
-  readonly save: (input: ImportSave) => Promise<FlowSaved>;
+  /** Saves what the person kept. A phone's Save tells whether the review `agrees` with the one it showed. */
+  readonly save: (input: ImportSave, agrees?: Agrees) => Promise<FlowSaved>;
   /** What the last run found, set beside My profile as it is now, or undefined with nothing. */
   readonly review: () => Promise<ImportReview | undefined>;
   /** What the last run found, or undefined with nothing. */
@@ -218,8 +219,11 @@ async function readEntries(
   return { kind: "found", found, review } as const;
 }
 
+type Agrees = (offered: ImportReview) => boolean;
+
 /** What a Save came to. Which files gave no CV is for the import that holds them to say. */
 type FlowSaved =
+  | { readonly kind: "changedSince" }
   | Exclude<SaveResult, { kind: "saved" }>
   | Pick<Extract<SaveResult, { kind: "saved" }>, "kind" | "cvs">;
 
@@ -268,14 +272,16 @@ async function saveFound(
   { workspace, folder }: Pick<ImportFlowOptions, "workspace" | "folder">,
   found: Found,
   input: ImportSave,
+  agrees: Agrees | undefined,
 ): Promise<FlowSaved> {
   const { proposal, files } = found;
   const given = givenOf(found);
   const own = files.filter(isFile).map((file) => ({ ...file, hasText: true }));
-  const originals = { folder, files: own, given };
+  const originals = { folder, files: own, given, agrees };
   const saving = Effect.result(saveImport(proposal, input, originals));
   const saved = await cvFileSteps.inTurn(() => workspace(saving));
   if (Result.isSuccess(saved)) return { kind: "saved", cvs: saved.success };
+  if (saved.failure instanceof ChangedSince) return { kind: "changedSince" };
   if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
   if (saved.failure instanceof NoName) return { kind: "noName" };
   throw saved.failure;
@@ -326,10 +332,10 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     );
   };
 
-  const save = async (input: ImportSave): Promise<FlowSaved> => {
+  const save = async (input: ImportSave, agrees?: Agrees): Promise<FlowSaved> => {
     const of = found;
     if (of === undefined) return { kind: "refused" };
-    const result = await saveFound(options, of, input);
+    const result = await saveFound(options, of, input, agrees);
     if (result.kind === "saved" && found === of) found = undefined;
     return result;
   };

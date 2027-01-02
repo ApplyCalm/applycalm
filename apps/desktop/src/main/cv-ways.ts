@@ -7,7 +7,11 @@ import { type ServedImport, serveCvImport } from "./cv-import-ipc.ts";
 import type { FindTabs } from "./find-tabs.ts";
 import type { TabUsers } from "./job-readers.ts";
 
-type ImportOptions = Parameters<typeof serveCvImport>[2];
+type ImportOptions = Omit<Parameters<typeof serveCvImport>[2], "phonesNow">;
+type PhonesNow = Parameters<typeof serveCvImport>[2]["phonesNow"];
+
+/** What the rest of the app asks of the import. */
+export type ServedWays = Omit<ServedImport, "kept" | "tell" | "goesOnWith">;
 
 interface WaysOptions extends ImportOptions {
   readonly find: Pick<FindTabs, "onShow">;
@@ -19,24 +23,24 @@ export async function serveCvWays(
   window: BrowserWindow,
   text: i18n,
   { jobs: atWork, ...options }: WaysOptions,
-): Promise<Pick<ServedImport, "quit" | "loses" | "settled">> {
-  const imports = await serveCvImport(window, text, options);
+  phonesNow: PhonesNow,
+): Promise<ServedWays> {
+  const imports = await serveCvImport(window, text, { ...options, phonesNow });
   const readOnce: TabUsers["readOnce"] = async (page, use) => {
     const jobs = atWork();
     if (jobs === undefined) throw new Error("A page was read before the app had started");
     return jobs.readOnce(page, use);
   };
-  const { kept, tell: told, loses, settled } = imports;
+  const { kept, tell: told, goesOnWith, ...served } = imports;
   const build = await serveCvBuild(window, text, {
     ...options,
     jobs: { readOnce },
     imports: kept,
     told,
   });
-  imports.goesOnWith(build);
+  goesOnWith(build);
   return {
-    loses,
-    settled,
+    ...served,
     quit: async () => {
       await Promise.all([imports.quit(), build.quit()]);
     },

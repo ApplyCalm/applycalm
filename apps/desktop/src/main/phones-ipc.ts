@@ -10,6 +10,7 @@ import { hostname } from "node:os";
 import { Schema } from "effect";
 import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phones.ts";
 import type { ServedBrowser } from "./browser.ts";
+import type { ServedImport } from "./cv-import-ipc.ts";
 import type { ServedFinds } from "./find-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
@@ -41,6 +42,8 @@ interface PhonesOptions extends Pick<
   readonly turned: () => void;
   /** The searches for jobs, once they are served. */
   readonly finds: () => Pick<ServedFinds, "newJobs" | "phonesChanged"> | undefined;
+  /** The import of a CV, once it is served. */
+  readonly imports: () => Pick<ServedImport, "cvImport" | "phonesChanged"> | undefined;
   readonly browser: Pick<ServedBrowser, "liveTabs">;
   readonly runs: Pick<JobRuns, "tabActivity" | "takeControl" | "ownSetupWorks" | "line">;
 }
@@ -57,7 +60,7 @@ const liveOf = ({ browser, runs, settings }: PhonesOptions) =>
 
 export interface ServedPhones extends Pick<
   PhoneAccess,
-  "allowed" | "isHere" | "needs" | "tabsChanged" | "looksChanged"
+  "allowed" | "isHere" | "needs" | "tabsChanged" | "listChanged"
 > {
   /** Tells the phones that `application` changed, or else the settings. */
   readonly jobChanged: (application?: number) => void;
@@ -93,6 +96,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     live: liveOf(options),
     waits,
     newJobs: async () => finds()?.newJobs(),
+    cvImport: () => options.imports()?.cvImport(),
     line: async () => line?.view(),
     removed: async (phone) => {
       await Promise.all([line?.leaveOf(phone), notices?.sweep()]);
@@ -104,6 +108,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     changed: () => {
       turned();
       finds()?.phonesChanged();
+      options.imports()?.phonesChanged();
       if (!window.isDestroyed()) window.webContents.send(PHONE_CHANNELS.phonesChanged);
     },
   });
@@ -134,7 +139,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     isHere: (phone) => access.isHere(phone),
     needs: () => access.needs(),
     tabsChanged: () => access.tabsChanged(),
-    looksChanged: () => access.looksChanged(),
+    listChanged: () => access.listChanged(),
     quit: () => access.quit(),
   };
 }

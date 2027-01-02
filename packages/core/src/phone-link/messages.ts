@@ -2,6 +2,7 @@
 // checks what it hears with these schemas, and both sides trust nothing that fails them.
 import { Option, Schema } from "effect";
 import type { Packed } from "./channel.ts";
+import { CvImportTold } from "./cv-import.ts";
 import { Application, Between, Id } from "./fields.ts";
 import { NewJobs } from "./find-jobs.ts";
 import { FromWatcher, type Picture, readPicture, ToWatcher, writePicture } from "./live-tab.ts";
@@ -188,6 +189,8 @@ export const NeedsYou = Schema.Struct({
   ),
   /** What is new in the searches for jobs. Left out until something is. */
   newJobs: Schema.optionalKey(NewJobs),
+  /** The import of a CV that is open. Left out while none is. */
+  cvImport: Schema.optionalKey(CvImportTold),
 });
 export type NeedsYou = typeof NeedsYou.Type;
 
@@ -271,6 +274,12 @@ export const CallName = Schema.Literals([
   "chooseCvSent",
   "addCvOwnFile",
   "removeCv",
+  "addNewCvFile",
+  "getCvImport",
+  "readCvImport",
+  "stopCvImport",
+  "dropCvImport",
+  "saveCvImport",
   "getProfile",
   "profileRow",
   "saveContact",

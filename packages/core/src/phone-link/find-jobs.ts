@@ -96,12 +96,12 @@ const Job = Schema.Struct({
 
 /** Who gets what an application of the search tells its agent. A phone that can't name one asks for
  * an update, so it never names another. */
-const Agent = Schema.Struct({
+export const PhoneAgent = Schema.Struct({
   provider: Schema.Literals(["codex", "claude", "antigravity", "opencode", "grok", "kiro", "pi"]),
   model: Schema.NullOr(Schema.String),
   account: Schema.optionalKey(Schema.String),
 });
-export type PhoneAgent = typeof Agent.Type;
+export type PhoneAgent = typeof PhoneAgent.Type;
 
 /** One search with its jobs, or null when it is not there any more. */
 export const PhoneLook = Schema.NullOr(
@@ -172,7 +172,7 @@ export const PhoneLook = Schema.NullOr(
     /** At most `JOBS_ON_PHONE`, group by group, the new ones of each first. */
     jobs: Schema.Array(Job),
     /** The agent its applications start with, or null while its account is gone. */
-    agent: Schema.NullOr(Agent),
+    agent: Schema.NullOr(PhoneAgent),
   }),
 );
 export type PhoneLook = NonNullable<typeof PhoneLook.Type>;

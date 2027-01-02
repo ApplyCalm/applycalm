@@ -58,6 +58,8 @@ export const CvFileRowSchema = Schema.Struct({
   /** Null for a file that was never opened. */
   size: Schema.NullOr(Schema.Number),
   state: CvFileStateSchema,
+  /** It came from a phone, whose import the person can go on with there and here. */
+  phone: Schema.optionalKey(Schema.Literal(true)),
 });
 export type CvFileRow = typeof CvFileRowSchema.Type;
 

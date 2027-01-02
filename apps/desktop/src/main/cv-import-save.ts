@@ -25,13 +25,21 @@ import type {
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
 import { Data, Effect } from "effect";
-import { endsAsked, endsEarly, type ImportSave } from "@applycalm/core/import-review";
+import {
+  endsAsked,
+  endsEarly,
+  type ImportReview,
+  type ImportSave,
+} from "@applycalm/core/import-review";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { joinedBy } from "./cv-given.ts";
 import { CONTACT_FIELDS, type Given, reviewOf } from "./cv-import-review.ts";
 
 /** The page sent a choice, an entry or a file the review did not offer. Nothing is saved. */
 export class ChoiceRefused extends Data.TaggedError("ChoiceRefused")<{ readonly what: string }> {}
+
+/** The review is another than a phone showed, as My profile or a field changed. Nothing is saved. */
+export class ChangedSince extends Data.TaggedError("ChangedSince")<{}> {}
 
 /** No file and no profile gives the person's name, which every CV starts with. */
 export class NoName extends Data.TaggedError("NoName")<{}> {}
@@ -214,6 +222,8 @@ export interface Originals {
   readonly files: readonly GivenCvFile[];
   /** What a review that shows all it saves was made from. */
   readonly given?: Given | undefined;
+  /** Whether the review is still the one a phone showed. The computer's own page names none. */
+  readonly agrees?: ((offered: ImportReview) => boolean) | undefined;
 }
 
 /** Shows the new entries of `rows` at the end of CV `cv`, or nothing once the person removed it. */
@@ -330,6 +340,7 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       const before = yield* loadProfile;
       const held = yield* listEntries;
       const offered = reviewOf(proposal, before, held, originals.given);
+      if (originals.agrees?.(offered) === false) return yield* new ChangedSince();
       yield* check(input, proposal, offered);
       const profile = yield* mergedProfile(before, proposal, input);
       yield* saveFilledProfile(profile);

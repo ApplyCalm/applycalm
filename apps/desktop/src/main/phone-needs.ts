@@ -50,6 +50,8 @@ export interface NeedsOptions {
   readonly tabLocked: () => boolean;
   /** What is new in the searches for jobs, or nothing while nothing is. */
   readonly newJobs?: (() => Promise<NeedsYou["newJobs"]>) | undefined;
+  /** How far the import of a CV is, or nothing while none is open. */
+  readonly cvImport?: (() => NeedsYou["cvImport"]) | undefined;
 }
 
 /** What an application waits on, and since when, where its events say so. */
@@ -150,12 +152,14 @@ export class PhoneNeeds {
     }
     const lined = lineOf(line, names);
     const newJobs = await this.#options.newJobs?.();
+    const cvImport = this.#options.cvImport?.();
     return {
       type: "needsYou",
       waiting,
       ...lined,
       ...(atWork.length === 0 ? {} : { atWork }),
       ...(newJobs === undefined ? {} : { newJobs }),
+      ...(cvImport === undefined ? {} : { cvImport }),
     };
   }
 

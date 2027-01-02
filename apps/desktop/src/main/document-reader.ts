@@ -1,5 +1,4 @@
 import { Worker } from "node:worker_threads";
-import { DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
 import { oneAtATime } from "./one-at-a-time.ts";
 
@@ -8,7 +7,7 @@ const READER = new URL(
   import.meta.url,
 );
 const Reply = Schema.Union([
-  Schema.Struct({ text: Schema.String.check(Schema.isMaxLength(DOCUMENT_TEXT_MAX)) }),
+  Schema.Struct({ text: Schema.String }),
   Schema.Struct({ reason: Schema.Literals(["unreadable", "expanded", "noText", "longText"]) }),
 ]);
 const decode = Schema.decodeUnknownSync(Reply);
@@ -18,9 +17,11 @@ const reads = oneAtATime();
 const READ_MS = 15_000;
 const HEAP_MB = 256;
 
-async function read(kind: "pdf" | "docx", bytes: Uint8Array): Promise<typeof Reply.Type> {
+type Kind = "pdf" | "docx";
+
+async function read(kind: Kind, bytes: Uint8Array, whole: boolean): Promise<typeof Reply.Type> {
   const worker = new Worker(READER, {
-    workerData: { kind, bytes },
+    workerData: { kind, bytes, whole },
     resourceLimits: { maxOldGenerationSizeMb: HEAP_MB },
   });
   const answer = Promise.withResolvers<unknown>();
@@ -43,9 +44,14 @@ async function read(kind: "pdf" | "docx", bytes: Uint8Array): Promise<typeof Rep
   }
 }
 
-/** Reads the document once those before it were read. One whose `over` ended by then is not read. */
-export const readAttachment = (kind: "pdf" | "docx", bytes: Uint8Array, over?: AbortSignal) =>
+const readInTurn = (whole: boolean) => (kind: Kind, bytes: Uint8Array, over?: AbortSignal) =>
   reads.inTurn(async () => {
     over?.throwIfAborted();
-    return read(kind, bytes);
+    return read(kind, bytes, whole);
   });
+
+/** Reads the document once those before it were read. One whose `over` ended by then is not read. */
+export const readAttachment = readInTurn(false);
+
+/** As `readAttachment`, with all of its text, for the import of a CV. */
+export const readCvText = readInTurn(true);

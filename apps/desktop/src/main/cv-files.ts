@@ -32,6 +32,8 @@ export interface CvImport {
   readonly addTooBig: (file: TooBigFile) => Promise<CvFileRow[]>;
   /** Keeps a file that could not be read, or one of a held name, unread, and gives every file. */
   readonly addUnread: (name: string, size: number | null) => CvFileRow[];
+  /** Takes the file of a phone, which was read apart from the app. */
+  readonly keepSent: (file: ReadCvFile) => void;
   /** Takes the page or the answers a CV is built from, which an import holds alone. */
   readonly give: (given: GivenText) => void;
   /** Whether the import holds a file of this name. */
@@ -131,6 +133,11 @@ export function openCvImport(): CvImport {
     addUnread: (name, size) => {
       keep({ name, size, state: held(name) ? "added" : "unopened" });
       return rows();
+    },
+    keepSent: (file) => {
+      const { name, kind, bytes } = file;
+      const phone = { phone: true as const };
+      keep({ name, kind, size: bytes.byteLength, state: "read", ...phone }, { ...file, ...phone });
     },
     give: (given) => {
       keep({ name: given.name, kind: given.kind, size: null, state: "read" }, given);

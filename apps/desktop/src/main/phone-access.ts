@@ -36,7 +36,7 @@ const PORTS_TRIED = 20;
 
 export interface PhoneAccessOptions extends Pick<
   GuestsOptions,
-  "makeCall" | "live" | "waits" | "line" | "removed" | "newJobs"
+  "makeCall" | "live" | "waits" | "line" | "removed" | "newJobs" | "cvImport"
 > {
   /** The app's data folder, which holds this computer's key. */
   readonly data: string;
@@ -306,9 +306,9 @@ export class PhoneAccess {
     this.#guests.jobChanged(application);
   }
 
-  /** Tells the phones connected now that a search for jobs changed. */
-  looksChanged(): void {
-    this.#guests.looksChanged();
+  /** Tells the phones connected now that a search for jobs or the import of a CV changed. */
+  listChanged(): void {
+    this.#guests.listChanged();
   }
 
   /** The tabs, whose they are or the settings changed. */

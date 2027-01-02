@@ -244,8 +244,8 @@ export class PhoneGuests {
     void this.#tellNeeds();
   }
 
-  /** Tells every phone that something of the searches for jobs changed, with what waits. */
-  looksChanged(): void {
+  /** Tells every phone that a search for jobs or the import of a CV changed, with what waits. */
+  listChanged(): void {
     if (this.#welcomed().length > 0) void this.#tellNeeds();
   }
 
