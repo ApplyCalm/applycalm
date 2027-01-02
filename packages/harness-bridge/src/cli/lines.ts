@@ -73,10 +73,39 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
   };
 }
 
+/**
+ * The output of a turn's tool. A program the tool left behind can hold it open, so from STOP_MS after
+ * the tool's exit this ends where no more is there. What the tool wrote is there by then.
+ */
+async function* turnOutput(child: ChildProcessWithoutNullStreams) {
+  const chunks = child.stdout.setEncoding("utf8").iterator();
+  let late = false;
+  let none = Promise.withResolvers<undefined>();
+  let timer: NodeJS.Timeout | undefined;
+  const end = () => {
+    late = true;
+    // A timer that is due runs before output that came is read, so that has its turn first.
+    setImmediate(none.resolve, undefined);
+  };
+  child.once("exit", () => (timer = setTimeout(end, STOP_MS)));
+  try {
+    for (;;) {
+      none = Promise.withResolvers();
+      if (late) timer = setTimeout(end, 0);
+      const next = await Promise.race([chunks.next(), none.promise]);
+      if (next === undefined || next.done) return;
+      yield String(next.value);
+    }
+  } finally {
+    clearTimeout(timer);
+    child.stdout.destroy();
+  }
+}
+
 // Only LF ends an event. A CV can contain Unicode line separators.
-async function* linesOf(child: ChildProcessWithoutNullStreams) {
+async function* linesOf(output: AsyncIterable<unknown>) {
   let part = "";
-  for await (const chunk of child.stdout.setEncoding("utf8")) {
+  for await (const chunk of output) {
     part += String(chunk);
     const lines = part.split("\n");
     part = lines.pop() ?? "";
@@ -114,7 +143,7 @@ const withTool = <A>(
 export const readTool = (provider: CliProvider, command: CliCommand) =>
   withTool(provider, command, async (child) => {
     const lines: string[] = [];
-    for await (const line of linesOf(child)) lines.push(line);
+    for await (const line of linesOf(child.stdout.setEncoding("utf8"))) lines.push(line);
     return lines;
   }).pipe(
     Effect.timeoutOrElse({
@@ -208,8 +237,10 @@ export const runLines = (
       if (heard.kind === "started") steers.open();
       return end;
     };
+    // With the person's own setup the wait has its end above.
+    const output = asks ? child.stdout.setEncoding("utf8") : turnOutput(child);
     const ended = async () => {
-      for await (const line of linesOf(child)) {
+      for await (const line of linesOf(output)) {
         if (!stopped.aborted && asks?.hear(line)) continue;
         for (const heard of read(line)) {
           if (stopped.aborted) break;
