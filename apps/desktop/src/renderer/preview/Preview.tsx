@@ -293,6 +293,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           sites={<PreviewSites first={first} />}
           phones={
             <Phones
+              visible
               view={phonesView(phonesState, first)}
               codeEnded={phonesState === "ended"}
               actions={MADE_UP_PHONES}

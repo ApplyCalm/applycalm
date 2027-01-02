@@ -7,7 +7,7 @@ export type GuideStep = (typeof GUIDE_STEPS)[number];
 
 /** A phone keeps this computer's address on Tailscale, so it can come that way. */
 export const keepsAddress = (phones: readonly Phone[]): boolean =>
-  phones.some(({ tailscale }) => tailscale !== "notYet");
+  phones.some(({ tailscale }) => tailscale === "kept" || tailscale === "came");
 
 export interface GuideNow {
   readonly done: ReadonlySet<GuideStep>;
@@ -47,9 +47,37 @@ export function stopsNow({
   return tailscale ? undefined : "tailscaleOff";
 }
 
-/** The names of the phones that can do `step` now, each of which is enough. */
-export const waitsFor = (
-  step: Exclude<GuideStep, "computer">,
-  phones: readonly Phone[],
-): readonly string[] =>
-  phones.filter(({ tailscale }) => step === "home" || tailscale === "kept").map(({ name }) => name);
+/** The names of the phones that still have the step at home before them, by what each needs. */
+interface AtHome {
+  /** It is connected, and has not said yet that it keeps the address. */
+  readonly saving: readonly string[];
+  /** It has to connect first. */
+  readonly awaited: readonly string[];
+  /** It knows this computer at another port, so it can't connect before it is added again. */
+  readonly addAgain: readonly string[];
+}
+
+const namesOf = (phones: readonly Phone[]): readonly string[] => [
+  ...new Set(phones.map(({ name }) => name)),
+];
+
+/** An old entry of a phone that was added again since is left out, as nothing waits for it. */
+export function atHome(phones: readonly Phone[]): AtHome {
+  const notYet = phones.filter(({ tailscale }) => tailscale === "notYet");
+  const known = new Set(namesOf(phones.filter(({ tailscale }) => tailscale !== "addAgain")));
+  return {
+    saving: namesOf(notYet.filter(({ here }) => here)),
+    awaited: namesOf(notYet.filter(({ here }) => !here)),
+    addAgain: namesOf(phones.filter(({ tailscale }) => tailscale === "addAgain")).filter(
+      (name) => !known.has(name),
+    ),
+  };
+}
+
+/** The names of the phones that can come over Tailscale next, while this computer can hear them. */
+export const canTry = ({ access, phones }: Pick<PhonesView, "access" | "phones">) =>
+  access.state === "on" ? namesOf(phones.filter(({ tailscale }) => tailscale === "kept")) : [];
+
+/** The names of the phones that came over Tailscale. */
+export const cameNames = (phones: readonly Phone[]) =>
+  namesOf(phones.filter(({ tailscale }) => tailscale === "came"));

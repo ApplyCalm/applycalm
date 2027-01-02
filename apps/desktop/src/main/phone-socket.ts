@@ -12,8 +12,14 @@ export interface Caller {
   readonly wire: Wire;
   /** Ends the caller's five seconds, once it is known or the person is asked about it. */
   readonly known: () => void;
-  /** It called this computer's address on Tailscale. */
-  readonly overTailscale: boolean;
+  /** This computer's own address and port that it called, or undefined through ApplyCalm's own
+   * server. */
+  readonly at: CameTo | undefined;
+}
+
+export interface CameTo {
+  readonly host: string;
+  readonly port: number;
 }
 
 /** What a connection does with what its caller sends. */

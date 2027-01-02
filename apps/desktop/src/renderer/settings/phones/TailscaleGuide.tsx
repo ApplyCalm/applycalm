@@ -5,17 +5,28 @@ import { Button, Dialog, Icon } from "@applycalm/ui";
 import { CircleCheck } from "lucide-react";
 import { type RefObject, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { count } from "../../format.ts";
-import { useLocale } from "../../i18n.ts";
+import { count, isolated, listed } from "../../format.ts";
+import { useLanguage, useLocale } from "../../i18n.ts";
 import { usePageShown } from "../../page-shown.ts";
+import type { PhonesView } from "../../../shared/phones.ts";
 import { PhoneWays } from "./Away.tsx";
-import { ComputerHelp, type HelpProps, HomeHelp, InTheWay, PhoneHelp } from "./TailscaleHelp.tsx";
-import { Step, Waits } from "./TailscaleStep.tsx";
 import {
+  ComputerHelp,
+  type HelpProps,
+  HomeHelp,
+  InTheWay,
+  OffHelp,
+  PhoneHelp,
+  useOffWords,
+} from "./TailscaleHelp.tsx";
+import { Step } from "./TailscaleStep.tsx";
+import {
+  cameNames,
   GUIDE_STEPS,
   type GuideNow,
   guideNow,
   type GuideStep,
+  keepsAddress,
   stopsNow,
 } from "./tailscale-steps.ts";
 
@@ -31,38 +42,55 @@ function Progress({ view, now }: Pick<HelpProps, "view"> & { readonly now: Guide
     done: count(now.done.size, locale),
     all: count(GUIDE_STEPS.length, locale),
   });
-  const off = stops === "tailscaleOff" ? t("settings.phones.guide.off") : null;
+  const offWords = useOffWords();
+  const off = stops === "tailscaleOff" ? offWords : null;
+  const phones = listed(cameNames(view.phones).map(isolated), useLanguage());
   return (
     <div role="status" className="text-small text-pretty empty:hidden">
       {now.current !== undefined ? <p className="font-medium">{progress}</p> : off}
       {now.current === undefined && stops === undefined ? (
         <div className="flex items-start gap-2">
           <Icon icon={CircleCheck} className="mt-0.5 text-success" />
-          <p className="max-w-prose">{t("settings.phones.guide.allDone")}</p>
+          <p className="max-w-prose wrap-anywhere">
+            {t("settings.phones.guide.allDone", { phones })}
+          </p>
         </div>
       ) : null}
     </div>
   );
 }
 
-/** Under the word that the person is through: what it takes, or what is off or in the way now. */
-function Through(props: HelpProps) {
-  const { view } = props;
+/** Under the word that the person is through: what it takes, which phones still miss something, or
+ * what is off or in the way now. */
+function Through({ view, actions }: Pick<HelpProps, "view" | "actions">) {
   const { t } = useTranslation();
   const stops = stopsNow(view);
+  const others = view.phones.filter(({ tailscale }) => tailscale !== "came");
   return (
     <div className="flex flex-col items-start gap-3 text-small text-pretty text-ink-muted [&_p]:max-w-prose">
-      {stops === undefined ? <p>{t("settings.phones.guide.awake")}</p> : null}
-      {stops === "tailscaleOff" ? <Waits>{t("settings.phones.guide.computer.waits")}</Waits> : null}
-      {stops === undefined || stops === "tailscaleOff" ? null : <InTheWay {...props} />}
-      {stops === undefined && view.phones.length > 1 ? <PhoneWays phones={view.phones} /> : null}
+      {stops === undefined ? (
+        <>
+          <p>{t("settings.phones.guide.awake")}</p>
+          <PhoneWays phones={others} />
+        </>
+      ) : null}
+      {stops === "tailscaleOff" ? <OffHelp /> : null}
+      {stops === undefined || stops === "tailscaleOff" ? null : (
+        <InTheWay {...{ view, actions }} main />
+      )}
     </div>
   );
 }
 
-interface TailscaleGuideProps extends Omit<HelpProps, "current" | "failed"> {
-  /** The person's last press here did not work. */
-  readonly failed: boolean;
+/** What Tailscale is, in full for a person who has it still before them. */
+function useAbout(view: PhonesView): string {
+  const { t } = useTranslation();
+  const isNew = guideNow(view).current === "computer" && !keepsAddress(view.phones);
+  if (!isNew) return t("settings.phones.guide.aboutShort");
+  return [t("settings.phones.guide.about"), t("settings.phones.guide.ticks")].join(" ");
+}
+
+interface TailscaleGuideProps extends Omit<HelpProps, "current"> {
   /** Reads again what the steps know. */
   readonly look: () => void;
   readonly focusAfter: RefObject<HTMLButtonElement | null>;
@@ -70,8 +98,9 @@ interface TailscaleGuideProps extends Omit<HelpProps, "current" | "failed"> {
 }
 
 export function TailscaleGuide(props: TailscaleGuideProps) {
-  const { view, look, actions, run } = props;
+  const { view, look, actions } = props;
   const { t } = useTranslation();
+  const about = useAbout(view);
   const shown = usePageShown();
   useEffect(() => {
     if (!shown) return undefined;
@@ -81,30 +110,18 @@ export function TailscaleGuide(props: TailscaleGuideProps) {
   }, [look, shown]);
   const now = guideNow(view);
   const through = now.current === undefined;
-  const failed = props.failed ? (
-    <p role="alert" className="text-small text-danger">
-      {t("settings.phones.failed")}
-    </p>
-  ) : null;
-  const help = (step: GuideStep) => {
-    const current = step === now.current;
-    return { view, actions, run, current, failed: current ? failed : null };
-  };
-  const about = [
-    t("settings.phones.guide.about"),
-    ...(through ? [] : [t("settings.phones.guide.ticks")]),
-  ];
+  const help = (step: GuideStep) => ({ view, actions, current: step === now.current });
   return (
     <Dialog
       open
       title={t("settings.phones.guide.title")}
-      description={<span className="block max-w-prose text-pretty">{about.join(" ")}</span>}
+      description={<span className="block max-w-prose text-pretty">{about}</span>}
       focusAfter={props.focusAfter}
       onClose={props.onClose}
       footer={<Button onClick={props.onClose}>{t("settings.phones.close")}</Button>}
     >
       <Progress view={view} now={now} />
-      {through ? <Through {...help("phone")} current failed={failed} /> : null}
+      {through ? <Through {...{ view, actions }} /> : null}
       <ol className={`flex flex-col gap-4 ${through ? "pt-2" : ""}`}>
         <Step step="computer" now={now} title={t("settings.phones.guide.computer.title")}>
           <ComputerHelp {...help("computer")} />

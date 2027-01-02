@@ -25,12 +25,14 @@ interface CopyProps {
   /** The button's name where several say the same word. */
   readonly name?: string;
   readonly kind?: "main" | "quiet";
+  readonly size?: "usual" | "small";
   /** The clipboard refused it, so the person needs to see what to select. */
   readonly onFailed?: () => void;
 }
 
 /** Copies `text`, and says so on the button for a moment, or what to do when that failed. */
-export function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyProps) {
+export function useCopy(props: CopyProps) {
+  const { text, words, name, kind = "quiet", size = "small", onFailed } = props;
   const { t } = useTranslation();
   const [came, setCame] = useState<{ readonly text: string; readonly how: "copied" | "failed" }>();
   // What the button said holds for the text it copied, which Revoke and another port change.
@@ -62,7 +64,7 @@ export function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyPro
   const button = (
     <>
       <Button
-        size="small"
+        size={size}
         kind={kind}
         icon={ICONS[state]}
         aria-label={copied === undefined ? name : undefined}

@@ -3,7 +3,18 @@
 // addresses that the test gives Phone access, and every socket is on this computer's own. Made-up
 // data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { type FileHandle, open } from "node:fs/promises";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -92,6 +103,26 @@ void test("what a phone keeps is known while Tailscale is off here, and is of on
     assert.deepEqual(await knownOf(desk), ["kept"], "With Phone access off it is no other");
   }));
 
+void test("phones from before another connection have to be added again, and Settings says so", () =>
+  at([HERE, THERE], async (desk) => {
+    const { phone, invite } = await paired(desk, PHONE);
+    await confirms(phone, { hosts: [HERE, THERE], port: invite.port });
+    await paired(desk, "Rana’s tablet");
+    await desk.access.turn(false);
+    const other = createServer().unref();
+    other.listen(invite.port, "::1");
+    await once(other, "listening");
+    desk.addresses = [HERE, "::1", THERE];
+    await desk.access.turn(true);
+    assert.deepEqual(new Set(await knownOf(desk)), new Set(["kept", "notYet"]));
+    await desk.access.otherPort();
+    assert.deepEqual(await knownOf(desk), ["addAgain", "addAgain"]);
+    await paired(desk, "Omar’s phone");
+    const { phones } = await desk.access.view();
+    assert.equal(phones.find(({ name }) => name === "Omar’s phone")?.tailscale, "notYet");
+    other.close();
+  }));
+
 void test("a phone speaks for itself alone, of addresses alone, and the page for none", () =>
   at([HERE, THERE], async (desk) => {
     const { phone: other } = await paired(desk, "Rana’s tablet");
@@ -175,28 +206,93 @@ async function record(desk: Desk) {
 }
 
 const PLACE = { hosts: [HERE, THERE], port: 23_456 };
+const CAME = { host: THERE, port: PLACE.port };
 
 void test("a phone that came over Tailscale once is known to, also after it came home", async () => {
   const { begin, one, other } = await record(await deskOn());
   const known = begin();
-  await known.heard(one, PLACE, true);
+  await known.came(one, { host: HERE, port: PLACE.port });
+  assert.equal(await known.of(one, PLACE), "notYet", "It came at home");
+  await known.came(one, CAME);
   assert.equal(await known.of(one, PLACE), "came");
   assert.equal(await known.of(other, PLACE), "notYet");
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   assert.equal(await begin().of(one, PLACE), "came", "A restart forgets nothing");
   // Another address is that of another account, which the phone may not be in.
   const moved = { ...PLACE, hosts: [HERE, ELSEWHERE] };
   assert.equal(await known.of(one, moved), "notYet");
-  await known.heard(one, moved, false);
+  await known.keeps(one, moved);
   assert.equal(await known.of(one, moved), "kept");
-  assert.equal(await known.of(one, { ...moved, port: 23_457 }), "notYet");
+});
+
+void test("a phone that knows an older port is to be added again, and a new one is not", async () => {
+  const { begin, one, other } = await record(await deskOn());
+  const [known, now] = [begin(), { ...PLACE, port: 23_457 }];
+  await known.keeps(one, PLACE);
+  await known.leaves(PLACE.port);
+  // Until the new port is there, nothing has changed for them.
+  assert.deepEqual([await known.of(one, PLACE), await known.of(other, PLACE)], ["kept", "notYet"]);
+  const off = { hosts: [], port: PLACE.port };
+  assert.equal(await known.of(other, off), "notYet", "It never said that it keeps one");
+  for (const each of [known, begin()])
+    for (const phone of [one, other]) assert.equal(await each.of(phone, now), "addAgain");
+  // Through the server it hears the new port, and keeps it.
+  await known.came(other, { port: now.port });
+  assert.equal(await known.of(other, now), "notYet");
+  await known.keeps(one, now);
+  assert.equal(await known.of(one, now), "kept");
+});
+
+void test("a file that could not be read stays as it is, and is read again once it can be", async () => {
+  const { begin, one, other, keys, file, faults, inFile } = await record(await deskOn());
+  await begin().keeps(one, PLACE);
+  const before = inFile();
+  // A folder in its place, which no read opens.
+  renameSync(file, `${file}.away`);
+  mkdirSync(file);
+  const known = begin();
+  assert.equal(faults.length, 1);
+  await known.sweep();
+  await known.keeps(other, PLACE);
+  assert.equal(await known.of(other, PLACE), "kept");
+  assert.equal(faults.length, 1, "Nothing was written or removed");
+  rmdirSync(file);
+  renameSync(`${file}.away`, file);
+  await known.sweep();
+  assert.equal(await known.of(one, PLACE), "kept");
+  assert.ok(inFile().includes(keys.one) && inFile().includes(keys.other));
+  assert.ok(before.includes(keys.one));
+  assert.equal(faults.length, 1);
+});
+
+void test("a start with nothing new writes nothing", async () => {
+  const { begin, one, file } = await record(await deskOn());
+  await begin().keeps(one, PLACE);
+  const { ino } = statSync(file, { bigint: true });
+  await begin().sweep();
+  assert.equal(statSync(file, { bigint: true }).ino, ino);
+});
+
+void test("the new file is on the disk before it takes the place of the one before", async () => {
+  const { begin, one, file, faults } = await record(await deskOn());
+  const handle = await open(import.meta.filename);
+  const files: FileHandle = Object.getPrototypeOf(handle);
+  await handle.close();
+  const replaced: boolean[] = [];
+  const sync = mock.method(files, "sync", async () => void replaced.push(existsSync(file)));
+  try {
+    await begin().keeps(one, PLACE);
+  } finally {
+    sync.mock.restore();
+  }
+  assert.deepEqual([replaced, existsSync(file), faults], [[false], true, []]);
 });
 
 void test("nothing is left of the last phone that goes, also of a write that broke off", async () => {
   const desk = await deskOn();
   const { begin, one, keys, file, faults, inFile } = await record(desk);
   const known = begin();
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   // The app ended between its two steps of a write.
   writeFileSync(`${file}.next`, inFile());
   assert.ok(inFile().includes(keys.one));
@@ -214,13 +310,13 @@ void test("a removed phone goes from the file also as another one is noted", asy
     await held;
     return desk.workspace(effect);
   });
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   await desk.workspace(removePhone(one));
   const { promise, resolve } = Promise.withResolvers<void>();
   held = promise;
   const swept = known.sweep();
   held = Promise.resolve();
-  const noted = known.heard(other, PLACE, false);
+  const noted = known.keeps(other, PLACE);
   // The same look in the store, begun later, has ended by then.
   await Promise.race([noted, desk.workspace(keyOfPhone(other)).then(() => setImmediate())]);
   resolve();
@@ -234,11 +330,11 @@ void test("a write that failed is tried again with the phone's next word", async
   const known = begin();
   // A folder where the file is written first.
   mkdirSync(`${file}.next`);
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   assert.equal(faults.length, 1);
   assert.equal(await known.of(one, PLACE), "kept");
   rmdirSync(`${file}.next`);
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   assert.ok(inFile().includes(keys.one));
   assert.equal(faults.length, 1);
 });
@@ -249,7 +345,7 @@ void test("a damaged file is said to the log, and is written anew", async () => 
   const known = begin();
   assert.equal(faults.length, 1);
   assert.equal(await known.of(one, PLACE), "notYet");
-  await known.heard(one, PLACE, false);
+  await known.keeps(one, PLACE);
   assert.equal(await begin().of(one, PLACE), "kept");
   assert.ok(!inFile().includes("no longer"));
   assert.equal(faults.length, 1);

@@ -169,7 +169,7 @@ export class MeetingLine {
         clearTimeout(late);
         if (this.#next === next) this.#joined();
       };
-      return this.#options.meet({ wire: wireOf(socket), known, overTailscale: false });
+      return this.#options.meet({ wire: wireOf(socket), known, at: undefined });
     };
     const receive = (frame: Uint8Array) => (visit ??= comes()).receive(frame);
     const gone = () => {

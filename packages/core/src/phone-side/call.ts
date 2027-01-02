@@ -210,16 +210,17 @@ export class ComputerCall {
   }
 }
 
-/** Answers how to tell the computer, on `call`, what the phone keeps of it: the key at the server,
- * which the computer waits with only then, and its address on Tailscale, which its Settings waits
- * for. Both are said on each connection, as a word can get lost. */
+/** Answers how to tell the computer, on `call`, what the phone's safe holds of it, if it took it: the
+ * key at the server, which the computer waits with only then, and its address on Tailscale, which
+ * its Settings waits for. Both are said on each connection, as a word can get lost. */
 export function saysKept(
   link: Pick<PhoneLink, "ask" | "carries">,
   call: ComputerCall | undefined,
   { meet: key }: Pick<Said, "meet">,
-): (kept: Kept | undefined) => void {
-  return (kept) => {
-    const [hosts, port] = [kept?.hosts ?? [], kept?.port ?? 0];
+): (held: Kept | undefined) => void {
+  return (held) => {
+    if (held === undefined) return;
+    const { hosts, port } = held;
     if (hosts.some(isTailscaleAddress) && link.carries("confirmPlace"))
       void link.ask("confirmPlace", { hosts, port });
     if (key === undefined || key === null) return;

@@ -102,6 +102,19 @@ void test("a phone is met at an IPv6 address, whose origin holds it in brackets"
   return listening(met, meet, undefined, "::1");
 });
 
+void test("a phone is met with this computer's own address and port that it called", async () => {
+  for (const host of [HERE, "::1"]) {
+    const { meet, caller } = noted();
+    const met = async ({ port }: { readonly port: number }) => {
+      const phone = new WebSocket(`ws://${host === HERE ? host : `[${host}]`}:${port}`);
+      await once(phone, "open");
+      assert.deepEqual((await caller()).at, { host, port });
+      phone.terminate();
+    };
+    await listening(met, meet, undefined, host);
+  }
+});
+
 void test("the addresses are given in the order asked for, also one that came later", () => {
   const both = [HERE, "::1"];
   const later = async ({ port, listener }: { port: number; listener: PhoneListener }) => {

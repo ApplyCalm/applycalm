@@ -6,17 +6,19 @@ import { pairPhone } from "@applycalm/core/paired-devices";
 import type { Invite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { PhoneEnd } from "@applycalm/core/phone-link/link";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
+import type { FromComputer, Place } from "@applycalm/core/phone-link/messages";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { PhoneGuests } from "../../src/main/phone-guests.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
+import type { Caller } from "../../src/main/phone-socket.ts";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import {
   asking,
   type Desk,
   deskOn,
+  HERE,
   isAllowed,
   isRefused,
   liveWith,
@@ -301,9 +303,11 @@ void test("a phone that cancels while Allow is being saved is off the list again
   }));
 
 const nothing = () => undefined;
+/** This computer's address on Tailscale, as a socket that arrived there has it. */
+const THERE = { host: "100.64.0.9", port: 23_456 };
 
-/** The guests of one computer over the store of `desk`, and those who came over Tailscale. */
-function guestsOf({ workspace, live }: Desk, place: { hosts: string[]; port: number }) {
+/** The guests of one computer over the store of `desk`, and where each of them came to. */
+function guestsOf({ workspace, live }: Desk, place: () => Place) {
   const came: (readonly [number, unknown])[] = [];
   const faults: unknown[] = [];
   const guests = new PhoneGuests({
@@ -316,12 +320,12 @@ function guestsOf({ workspace, live }: Desk, place: { hosts: string[]; port: num
       changed: nothing,
     }),
     line: async () => undefined,
-    place: () => place,
+    place,
     makeCall: async () => undefined,
     meeting: undefined,
     live: liveWith(live),
     changed: nothing,
-    cameOverTailscale: async (phone, at) => {
+    cameTo: async (phone, at) => {
       came.push([phone, at]);
       throw new Error("A made-up fault of the disk");
     },
@@ -339,7 +343,11 @@ const wire = (sent: Uint8Array[]) => ({
 
 /** The phone that holds `own` calls `guests`, with both ends of its connection in the test's hands
  * in place of a network. It gives what the phone hears until nothing more is under way. */
-async function callsOver(guests: PhoneGuests, own = nodeCrypto.newKeyPair(), overTailscale = true) {
+async function callsOver(
+  guests: PhoneGuests,
+  own = nodeCrypto.newKeyPair(),
+  at: Caller["at"] = THERE,
+) {
   const computer = nodeCrypto.newKeyPair();
   const heard: FromComputer["type"][] = [];
   const fromPhone: Uint8Array[] = [];
@@ -352,7 +360,7 @@ async function callsOver(guests: PhoneGuests, own = nodeCrypto.newKeyPair(), ove
   const visit = guests.meet(computer, {
     wire: wire(fromComputer),
     known: () => undefined,
-    overTailscale,
+    at,
   });
   await phone.start();
   while (fromPhone.length + fromComputer.length > 0) {
@@ -364,16 +372,28 @@ async function callsOver(guests: PhoneGuests, own = nodeCrypto.newKeyPair(), ove
 
 void test("a phone that came over Tailscale is let in though that cannot be noted", async () => {
   const desk = await deskOn();
-  const place = { hosts: ["127.0.0.1", "100.64.0.9"], port: 23_456 };
-  const { guests, came, faults } = guestsOf(desk, place);
+  const { guests, came, faults } = guestsOf(desk, () => ({
+    hosts: [HERE, THERE.host],
+    port: 23_456,
+  }));
   const own = nodeCrypto.newKeyPair();
   const id = await desk.workspace(pairPhone({ name: "Rana’s phone", publicKey: own.publicKey }));
   assert.deepEqual(await callsOver(guests, own), ["pair", "needsYou"]);
-  assert.deepEqual(came, [[id, place]]);
+  assert.deepEqual(came, [[id, THERE]]);
   assert.equal(faults.length, 1, "The log says it");
   assert.equal(guests.isHere(id), true);
-  // A stranger there is no phone of the person's, and neither is one at home a phone that came so.
+  // A stranger there is no phone of the person's.
   assert.deepEqual(await callsOver(guests), []);
-  assert.deepEqual(await callsOver(guests, own, false), ["pair", "needsYou"]);
   assert.equal(came.length, 1);
+});
+
+void test("a phone is noted where it came, also as the computer's place changes right then", async () => {
+  const desk = await deskOn();
+  // The phone hears the first. By the time it is noted, Tailscale is off and the port another one.
+  const places = [{ hosts: [HERE, THERE.host], port: THERE.port }];
+  const { guests, came } = guestsOf(desk, () => places.shift() ?? { hosts: [HERE], port: 23_457 });
+  const own = nodeCrypto.newKeyPair();
+  const id = await desk.workspace(pairPhone({ name: "Rana’s phone", publicKey: own.publicKey }));
+  await callsOver(guests, own);
+  assert.deepEqual(came, [[id, THERE]]);
 });
