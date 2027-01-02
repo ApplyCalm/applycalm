@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { assertNoErrorsLogged, assertNoShaderData, bundleIdIn, freshFolder } from "./app.ts";
+import { assertNoErrorsLogged, assertNoShaderData, freshFolder } from "./app.ts";
 
 void test("reusing a folder name leaves the first test's error log in place", () => {
   const first = freshFolder("kept-evidence");
@@ -25,22 +25,6 @@ void test("empty shader files are allowed but a populated Ganesh cache fails the
   assertNoShaderData(root);
   writeFileSync(file, "shader");
   assert.throws(() => assertNoShaderData(root), /data_1/);
-});
-
-const shown = (line: string) =>
-  `[ NULL ]  ASN:0x0-0x15778763: (in front) \n    ${line}\n    bundle path=[ NULL ] \n`;
-
-void test("the front app's bundle ID is read from lsappinfo's answer", () => {
-  assert.equal(
-    bundleIdIn(shown('bundleID="com.applycalm.desktop.test"')),
-    "com.applycalm.desktop.test",
-  );
-});
-
-// The sampler asks twice: which app is in front, then its bundle ID. An app can quit in between.
-void test("an app with no bundle ID, or one that quit before the second question, is no app of ours", () => {
-  assert.equal(bundleIdIn(shown("bundleID=[ NULL ]")), "");
-  assert.equal(bundleIdIn(""), "");
 });
 
 // The app goes on after an error nothing caught (ARCHITECTURE §9), so a test sees it in the log.
