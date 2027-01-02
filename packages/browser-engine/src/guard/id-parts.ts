@@ -2,6 +2,7 @@
 // that names the ID (heads.ts; ARCHITECTURE §4.4). A change here is the owner's to read line by
 // line (AGENTS.md, rule 28).
 import { isPart } from "../answer-words.ts";
+import { asksANumber, FILLING, foldAsked, MOST_WORDS, NUMBERS } from "./fill-words.ts";
 import { fold } from "./fold.ts";
 import { LANGUAGES } from "./languages/all.ts";
 import { phrasesOf } from "./languages/shape.ts";
@@ -182,16 +183,14 @@ const withParticles = (lists: readonly string[]) =>
   );
 /** Whether `text` holds no more than words of asking, as "your" and "please enter" are. */
 export const isAsking = onlyOf(ASKING, []);
-/** The phrases of the other languages, each also after Arabic's "and" and with no word of asking. */
-const inWords = (lists: readonly string[]) =>
+/** The phrases of the other languages, each also after Arabic's "and" and with no word `isSmall` knows. */
+const inWords = (lists: readonly string[], isSmall = isAsking) =>
   phrases(lists, false).flatMap(({ text, unspaced }) => {
-    const kept = text.split(" ").filter((word) => !isAsking(fold(word)));
+    const kept = text.split(" ").filter((word) => !isSmall(fold(word)));
     const forms = [text, ...(kept.length === 0 ? [] : [kept.join(" ")])];
     const joined = /\p{sc=Arabic}/u.test(text) ? forms.map((form) => `و${form}`) : [];
     return [...new Set([...forms, ...joined])].map((form) => ({ text: form, unspaced }));
   });
-// More words than a name of these has in any of the languages, those that ask for it among them.
-const MOST_WORDS = 9;
 const isOnlyParts = onlyOf(
   [...inWords(PARTS), ...withParticles(RUN_PARTS), ...LANGUAGES.flatMap(numbersOf)],
   ASKING,
@@ -207,7 +206,7 @@ export const namesATopic = (words: string): boolean => holdsATopic(fold(words));
 // A longer name is a sentence.
 const LONGEST = 80;
 // What a page puts in brackets after a name says how to write it, as "(as printed)" does.
-const IN_BRACKETS = /\([^()]*\)|\[[^[\]]*\]/g;
+const IN_BRACKETS = /\([^()]*\)|\[[^[\]]*\]|（[^（）]*）|［[^［］]*］/g;
 
 /** `name` without what a page puts in brackets after it, or nothing where it is no short name. */
 function shortOf(name: string): string | undefined {
@@ -241,6 +240,33 @@ export function isPartOfId(name: string): boolean {
   if (own === undefined) return false;
   if (isBareDate(name) || isBareNumber(name) || isOnlyParts(fold(own))) return true;
   return wordsOf(own).every(isPart);
+}
+
+// The same three once more, without every word that only tells to fill a field in (fill-words.ts).
+const ALL_ASKING = [...ASKING.filter(({ text }) => text !== "number"), ...FILLING];
+const isFilling = onlyOf(ALL_ASKING, []);
+const isAskedDate = onlyOf(
+  [...inWords(DATES, isFilling), ...withParticles(RUN_DATES)],
+  ALL_ASKING,
+  MOST_WORDS,
+);
+const isAskedPart = onlyOf(
+  [...inWords(PARTS, isFilling), ...withParticles(RUN_PARTS), ...NUMBERS],
+  ALL_ASKING,
+  MOST_WORDS,
+);
+
+/**
+ * What `name` asks for of an ID in words that only tell to fill it in, as "Write the date here"
+ * does, for the search for a heading alone: a word of them may be an answer on a list's button.
+ */
+export function askedOfId(name: string): "bare" | "number" | "part" | undefined {
+  const own = shortOf(name);
+  if (own === undefined) return undefined;
+  const words = foldAsked(own);
+  if (isAskedDate(words)) return "bare";
+  if (asksANumber(own)) return "number";
+  return isAskedPart(words) ? "part" : undefined;
 }
 
 // Over a group of fields this alone is the person's own, while a job, an employee and an

@@ -5,6 +5,7 @@
 
 import { lessEmptyBrackets } from "./brackets.ts";
 import { asksByKind } from "./field-kind.ts";
+import { asksANumber } from "./fill-words.ts";
 import { lessOthers } from "./other-meanings.ts";
 import { asksInTables, holdsADocument, isBrief, saysANumber } from "./private-words.ts";
 import { waysOf, waysOfField } from "./readings.ts";
@@ -456,7 +457,7 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
         around.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
     ) ||
     // Whether a document is named is read once, as a slash may part a name into thousands.
-    (names.some((name) => NUMBER_NAME.test(name.plain)) &&
+    (names.some(({ written, plain }) => NUMBER_NAME.test(plain) || asksANumber(written)) &&
       [...around, ...own.filter(namesNoOtherNumber), ...own.flatMap(bracketed)].some(namesDocument))
   );
 }
@@ -523,6 +524,8 @@ export const isShortName = (name: string): boolean =>
 
 const numbers = (name: string): boolean =>
   saysANumber(name) || shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
+/** The same in any words that only tell to fill it in, as "Enter the number" does. */
+const asksItsNumber = (name: string): boolean => numbers(name) || asksANumber(name);
 const documents = (group: string): boolean =>
   holdsADocument(group) || groupForms(wordsOf(group)).some(namesDocument);
 
@@ -576,7 +579,7 @@ function asksInALanguage({ name, placeholder = "", groups = [], ...field }: Fiel
     groups.some((text) => asks(text, false)) ||
     // A choice named "No." is an answer.
     (!option && own.some(saysANumber) && all.some(documents)) ||
-    (!option && all.some(holdsADocument) && own.some(numbers))
+    (!option && all.some(holdsADocument) && own.some(asksItsNumber))
   );
 }
 
