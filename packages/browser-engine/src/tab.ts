@@ -43,7 +43,7 @@ import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { followStarted, visitOf } from "./page-started.ts";
 import { refusePost } from "./posts.ts";
 import { FIRST_PROFILE } from "./profile-id.ts";
-import { mayPost, watchPresses } from "./presses.ts";
+import { mayPost, type MenuOnly, watchPresses } from "./presses.ts";
 import { giveKeys, keepKeys, keepMouse, type KeyOptions, type KeyTab } from "./tab-keys.ts";
 import { watchKeys } from "./keys.ts";
 import { followForPhone } from "./remote-frames.ts";
@@ -148,6 +148,8 @@ export interface TabOptions extends KeyOptions, SiteTabOptions {
    * not the person's, so a box a page opens there is the agent's (ARCHITECTURE §4.3).
    */
   readonly agentHas: (tabId: number) => boolean;
+  /** Which presses are the app menu's alone, and so count for no form a page sends. */
+  readonly menuOnly?: MenuOnly;
   /** Called once the page of tab `tabId` crashed. */
   readonly onCrash?: (tabId: number) => void;
   /** Who shows a form the guard refused, held for the person's Send it (ARCHITECTURE §4.4). */
@@ -419,7 +421,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   keepKeys(page, tabs.options.takesKey);
   keepMouse(page, tabs);
   watchSent(page, tabs.options.forms, tabs.options.sends);
-  watchPresses(page, Date.now);
+  watchPresses(page, Date.now, tabs.options.menuOnly);
   followForPhone(page);
   followHands(page);
   // The agent uses the first tab alone, so another one on show is where the person looks.

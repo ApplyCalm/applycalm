@@ -5,7 +5,9 @@ import {
   ADDRESS,
   AGENT_PICKER,
   asksNewApplication,
+  type Chord,
   EFFORT,
+  FIND,
   type KeyPress,
   NEW_TAB,
   NEXT_APPLICATION,
@@ -52,6 +54,37 @@ export const pressOf = (input: Keys): KeyPress => ({
 /** Whether `input` is the menu's key for Quit, which a page hears first and which does nothing there. */
 export const quitsApp = (input: Keys, mac: boolean): boolean =>
   pressedChord(pressOf(input), mac, QUIT);
+
+// The menu's shortcuts that change nothing in the page (menu.ts): copy, select all, the zoom and
+// minimize. A plus is typed with Shift or without, and "=" is the same key on many keyboards.
+const MENU_ONLY: readonly Chord[] = [
+  { letter: "c", shift: false },
+  { letter: "a", shift: false },
+  { letter: "0", shift: false, place: "Digit0" },
+  { letter: "-", shift: false },
+  { letter: "+", shift: false },
+  { letter: "+", shift: true },
+  { letter: "=", shift: false },
+  { letter: "m", shift: false },
+];
+/** Hide on a Mac, and with Option held Hide Others. */
+const HIDE: Chord = { letter: "h", shift: false };
+
+/**
+ * Whether `input` is a shortcut of the menu that only asks the app for something. A page hears it
+ * too, but undo, redo, cut and each paste can change a field there, so they are none of these.
+ */
+export function menuOnly(input: Keys, mac: boolean): boolean {
+  const press = pressOf(input);
+  if (quitsApp(input, mac) || MENU_ONLY.some((chord) => pressedChord(press, mac, chord)))
+    return true;
+  const { ctrlKey, metaKey, altKey, shiftKey } = press;
+  if (!mac) return press.key === "F11" && !ctrlKey && !metaKey && !altKey && !shiftKey;
+  return (
+    pressedChord({ ...press, altKey: false }, mac, HIDE) ||
+    (ctrlKey && pressedChord({ ...press, ctrlKey: false }, mac, FIND))
+  );
+}
 
 /** The press the app takes from the page, or undefined for a key that is the page's. */
 export function takenByApp(input: Keys, mac: boolean): KeyPress | undefined {

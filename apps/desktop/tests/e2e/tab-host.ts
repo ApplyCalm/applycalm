@@ -105,6 +105,12 @@ async function pressRun(name: "steps" | "closed-parts", at: { page: string; resu
   return (await import("./tab-closed-parts.ts")).closedPartsOfTab(at);
 }
 
+/** The runs of the person's keys in a page that sends a form. */
+async function keyRun(name: "send-keys" | "menu-keys", at: { page: string; result: string }) {
+  if (name === "send-keys") return (await import("./tab-send-keys.ts")).sendKeysOfTab(at);
+  return (await import("./tab-menu-keys.ts")).menuKeysOfTab(at);
+}
+
 /** The runs of a form the person submits themselves. */
 async function submitsRun(name: "hold-gaps" | "acts-apart", at: { page: string; result: string }) {
   if (name === "hold-gaps") return (await import("./tab-hold-gaps.ts")).gapsOfTab(at);
@@ -171,8 +177,7 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
       if (run === "holds") return (await import("./tab-holds.ts")).holdsOfTab({ page, result });
       if (run === "hold-gaps" || run === "acts-apart") return submitsRun(run, { page, result });
-      if (run === "send-keys")
-        return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
+      if (run === "send-keys" || run === "menu-keys") return keyRun(run, { page, result });
       if (run === "steps" || run === "closed-parts") return pressRun(run, { page, result });
       if (run === "more" || run === "more-turns")
         return (await import("./tab-more.ts")).moreOfTab(run, { page, result });

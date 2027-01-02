@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { leavesPage, quitsApp, takenByApp } from "../../src/main/page-keys.ts";
+import type { MenuItemConstructorOptions } from "electron";
+import { startMainI18n } from "../../src/main/main-i18n.ts";
+import { menuTemplate } from "../../src/main/menu.ts";
+import { leavesPage, menuOnly, quitsApp, takenByApp } from "../../src/main/page-keys.ts";
 import { WIDE } from "../../src/shared/browser.ts";
 
 const input = (
@@ -106,4 +109,76 @@ void test("the menu's key for Quit is told from the keys that type in the page",
   assert.equal(quitsApp(input("q", "KeyQ", { control: true }), false), true);
   assert.equal(quitsApp(input("q", "KeyQ"), true), false);
   assert.equal(quitsApp(input("v", "KeyV", { meta: true }), true), false, "a paste fills a field");
+});
+
+type Press = ReturnType<typeof input>;
+const CMD = { meta: true };
+const CTRL = { control: true };
+const mod = (mac: boolean) => (mac ? CMD : CTRL);
+
+// What each item of the menu does to a page that hears its shortcut, which Electron gives its role.
+const NOTHING: Readonly<Record<string, (mac: boolean) => Press>> = {
+  copy: (mac) => input("c", "KeyC", mod(mac)),
+  selectAll: (mac) => input("a", "KeyA", mod(mac)),
+  resetZoom: (mac) => input("0", "Digit0", mod(mac)),
+  zoomIn: (mac) => input("+", "Equal", { ...mod(mac), shift: true }),
+  zoomOut: (mac) => input("-", "Minus", mod(mac)),
+  togglefullscreen: (mac) => (mac ? input("f", "KeyF", { ...CMD, ...CTRL }) : input("F11", "F11")),
+  minimize: (mac) => input("m", "KeyM", mod(mac)),
+  hide: () => input("h", "KeyH", CMD),
+  hideOthers: () => input("˙", "KeyH", { ...CMD, alt: true }),
+  quit: (mac) => input("q", "KeyQ", mod(mac)),
+};
+const CHANGES: Readonly<Record<string, (mac: boolean) => Press>> = {
+  undo: (mac) => input("z", "KeyZ", mod(mac)),
+  redo: (mac) => input("Z", "KeyZ", { ...mod(mac), shift: true }),
+  cut: (mac) => input("x", "KeyX", mod(mac)),
+  paste: (mac) => input("v", "KeyV", mod(mac)),
+  "Shift+Cmd+V": () => input("V", "KeyV", { ...CMD, shift: true }),
+};
+const NO_KEY = ["about", "services", "unhide", "delete", "zoom", "front", "windowMenu"];
+
+/** The role of each item of `template`, or its own shortcut. One with neither has no key. */
+const keysOf = (template: readonly MenuItemConstructorOptions[]): string[] =>
+  template.flatMap(({ role, accelerator, submenu }) => [
+    ...((role ?? accelerator) ? [String(role ?? accelerator)] : []),
+    ...(Array.isArray(submenu) ? keysOf(submenu) : []),
+  ]);
+
+void test("a shortcut of the menu that changes nothing in the page is told from one that can", async () => {
+  const { t } = await startMainI18n("en");
+  const presses = { inline: () => undefined, update: () => undefined };
+  for (const platform of ["darwin", "win32", "linux"] as const) {
+    const mac = platform === "darwin";
+    for (const key of keysOf(menuTemplate(t, platform, presses))) {
+      if (NO_KEY.includes(key)) continue;
+      const pressed = NOTHING[key] ?? CHANGES[key];
+      assert.ok(pressed, `Say what ${key} of the menu does to a page`);
+      assert.equal(menuOnly(pressed(mac), mac), key in NOTHING, `${key} on ${platform}`);
+    }
+  }
+});
+
+void test("the zoom and copy are told on other keyboards, and a key the page alone gets is none of them", () => {
+  for (const shortcut of [
+    input("+", "BracketRight", CMD),
+    input("=", "Equal", CMD),
+    input("à", "Digit0", CMD),
+    input("ؤ", "KeyC", CMD),
+  ])
+    assert.equal(menuOnly(shortcut, true), true, shortcut.key);
+  for (const other of [
+    input("Enter", "Enter"),
+    input("Enter", "Enter", CMD),
+    input(" ", "Space"),
+    input("c", "KeyC"),
+    input("c", "KeyC", CTRL),
+    input("C", "KeyC", { ...CMD, shift: true }),
+    input("ß", "Minus", CMD),
+    input("f", "KeyF", CTRL),
+    input("F11", "F11"),
+  ])
+    assert.equal(menuOnly(other, true), false, other.key);
+  assert.equal(menuOnly(input("F11", "F11", CTRL), false), false);
+  assert.equal(menuOnly(input("h", "KeyH", CTRL), false), false);
 });
