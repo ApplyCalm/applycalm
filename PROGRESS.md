@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 Copy and the zoom no longer end the reading of a job list, nor the wait for a site's thanks after the person sent a form (Next 1509, 1510).
 - 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.
 - 2027-01-02 Settings says when the phones on show may be out of date, and Phone access can still be turned off then. The guide to Tailscale offers Add a phone beside one that was added before, and an old entry says that a newer one has its name (council on the guide, round 1).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 After Submit the phone says on both screens that the person applied for the job, where it sent them to the computer to look. The page of a computer that is not connected has Connect again.
 - 2027-01-02 The iPhone app started by a press on a notification while the phone is locked waits for the unlock before it reads what it kept. It took the computer, the language and the lock screen for lost, so it was in English, not connected and had no status on the lock screen. Found in the first trial on a real iPhone.
 - 2027-01-02 A part of a calendar that shows nothing is no arrow, also where it has a name for a screen reader. A press goes only to a part that still stands in its calendar, and the lists beside a day have to show the words they showed. A date in numbers beside the name of another month is a wrong day (Next 1193, the last points on #778).
-- 2027-01-02 A page that asks for something slow as the agent turns or picks in a calendar can no longer send the form without the person once the answer is in. This holds for calendars with lists too, where it was so before. The second press is on what the calendar proves then, a listed calendar gets its click only in the month of the day, and a part with a name of more than 200 letters leaves the calendar to the person. A box that names another month is a wrong day wherever the word stands (Next 1193, after the last reading of #778).

@@ -130,13 +130,13 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
 
 /**
  * Tells `watch` how each form the person sends from `page` ended, from now on. `holds` tells which
- * pages hold something back. A key that is the menu's alone, such as copy, ends no watch.
+ * pages hold something back. A key of `noUse`, such as copy, ends no watch.
  */
 export function watchSends(
   page: WebContents,
   watch: SendWatch,
   holds: Holds,
-  menuOnly: MenuOnly = () => false,
+  noUse: MenuOnly = () => false,
 ): void {
   watches.set(page, { ...watch, holds });
   keepPresses(page);
@@ -160,7 +160,7 @@ export function watchSends(
     const { type, key, isAutoRepeat } = pressed;
     // One the app takes never reaches the page. One held down is one press. Shift alone is none.
     if (defaultPrevented || type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
-    if (menuOnly(pressed)) return;
+    if (noUse(pressed)) return;
     goesOn();
     const sends = key === "Enter" || key === " ";
     const press = sends ? pressLands(page) : undefined;
@@ -260,11 +260,18 @@ async function during(sending: Sending, work: Promise<void>) {
   }
 }
 
+/** The forms on their way, and those whose answer is being read or saved. */
+const live = () => new Set([...byRequest.values(), ...[...deciding].map(({ sending }) => sending)]);
+
+/** Ends every watch, as the app quits, so each form that may be an application asks at its next start. */
+export async function endSends(): Promise<void> {
+  await Promise.all([...live()].map((sending) => endAs(sending, "goesOn")));
+}
+
 /** The presses for this application that may have sent a form and have no saved answer yet. */
 export async function pendingSends(application: number): Promise<number[]> {
-  const live = new Set([...byRequest.values(), ...[...deciding].map(({ sending }) => sending)]);
   const pressed: number[] = [];
-  for (const sending of live) {
+  for (const sending of live()) {
     if (sending.application !== application) continue;
     const seen = await saidAt(sending.before);
     const before = together(seen, countsIn(sending, seen));

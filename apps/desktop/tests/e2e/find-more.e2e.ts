@@ -41,7 +41,8 @@ import { newWorkspace, opens } from "./profile-steps.ts";
 import { until } from "./until.ts";
 
 const EXACT = { exact: true } as const;
-const neverInFront = watchFront();
+// The test that presses keys starts Electron's own app.
+const neverInFront = [watchFront(), watchFront("com.github.Electron")];
 const forms = await startFormServer();
 after(() => forms.close());
 const LIST = forms.pageUrl("jobs-more").replace("127.0.0.1", SITE);
@@ -136,13 +137,13 @@ async function goesOn(way: Way, does: "readingMore" | "readingNext", jobs: strin
 /** Runs `steps` in an app whose AI gives `turns`, with a saved person and an open window. */
 async function inApp(
   name: string,
-  { language, turns }: { language: Language; turns: readonly object[] },
+  { language, turns, keys }: { language: Language; turns: readonly object[]; keys?: typeof MAIN },
   steps: (way: Way) => Promise<void>,
 ): Promise<void> {
   const userData = freshFolder(`find-more-${name}`);
   scriptTurns(userData, turns);
   const appearance = language === "en" ? "light" : "dark";
-  const app = await startApp(userData, { language, appearance }, { ...MAIN, siteHere: SITE });
+  const app = await startApp(userData, { language, appearance }, { ...keys, siteHere: SITE });
   const { page } = app;
   const picture = (shot: string) => attachmentShot(page, join(shots, `${name}-${shot}.png`));
   try {
@@ -165,7 +166,7 @@ void test("Load more is pressed until the list ends", LIMIT, async () => {
     partTurn("en", { from: 7, to: 7 }),
     judged("en", { from: 1, to: 7 }),
   ];
-  await inApp("load-en", { language: "en", turns }, async (way) => {
+  await inApp("load-en", { language: "en", turns, keys: MAIN }, async (way) => {
     const { app, page, say, picture } = way;
     await reads(way, "way=load&each=3&total=7&waits=2");
     // The site first says that it loads, which is no sign that its list ends.
@@ -440,5 +441,5 @@ for (const hops of ["", "&hops=1"])
   );
 
 after(() => {
-  neverInFront();
+  for (const check of neverInFront) check();
 });

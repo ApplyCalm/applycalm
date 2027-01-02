@@ -165,7 +165,8 @@ export const openApart = (tab: Tab, address: string) => openFrom(tab.page, addre
 export async function pressesOf(
   run: Run,
   body: (tab: Tab) => Promise<unknown>,
-  more: Pick<TabOptions, "sends" | "takesKey"> & Partial<Pick<TabOptions, "onState">> = {},
+  more: Pick<TabOptions, "menuOnly" | "noUse" | "sends" | "takesKey"> &
+    Partial<Pick<TabOptions, "onState">> = {},
 ): Promise<void> {
   const window = new BrowserWindow({
     show: false,

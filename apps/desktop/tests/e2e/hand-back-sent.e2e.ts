@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import type { HandBackChoice } from "@applycalm/core/phone-link/live-tab";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
   approveCv,
   browserBar,
@@ -142,6 +142,25 @@ void test(
     }
   },
 );
+
+void test("a quit while a form is on its way keeps that it may have been sent", LIMIT, async () => {
+  const waiting = `${forms.pageUrl("person-sends")}#script=/silent`;
+  const { app, page, id, tab } = await sent("hand-back-quit", waiting);
+  try {
+    await shown(tab.getByText("Sending your application"), { timeout: STEP_MS });
+    assert.equal(await page.locator('[data-part="sent-form"]').count(), 0);
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(app.userData, { language: "en", appearance: "light" });
+  try {
+    await again.page.goto(`applycalm://app/index.html#workspace/${id}`);
+    await shown(again.page.locator('[data-part="sent-form"]').last(), { timeout: STEP_MS });
+    await questionFor(again.page, id);
+  } finally {
+    await again.close();
+  }
+});
 
 void test(
   "a site answered but the page has yet to say whether the form arrived",

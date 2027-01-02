@@ -35,16 +35,16 @@ const shown = new WeakMap<object, Set<string>>();
 
 /**
  * Shows what `page` may not send by itself through `watch`, from now on, and tells `ends` how each
- * form the person sends ended, which a key that is the menu's alone leaves as it is.
+ * form the person sends ended, which a key of `noUse`, such as copy, leaves as it is.
  */
 export function watchSent(
   page: WebContents,
   watch: FormWatch,
   ends?: SendWatch,
-  menuOnly?: MenuOnly,
+  noUse?: MenuOnly,
 ): void {
   watching.set(page, watch);
-  if (ends !== undefined) watchSends(page, ends, holdsAny, menuOnly);
+  if (ends !== undefined) watchSends(page, ends, holdsAny, noUse);
   watchReach(page);
   const origins = new Set<string>();
   shown.set(page, origins);
