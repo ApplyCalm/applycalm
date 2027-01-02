@@ -116,6 +116,7 @@ void test("no other answer, day or month is taken for the one asked for", LIMIT,
     clears: "",
     turns: "",
     unset: "",
+    downs: 0,
     open: [],
   });
 });

@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { saysTitle, titled as read, titleIn } from "../src/calendar-title.ts";
+import { saysTitle, titleIn } from "../src/calendar-title.ts";
 
 /** The month and the year a title says over so many days. */
-const titled = (said: string, days: number) => {
-  const title = read(said, days);
-  return title && { year: title.year, month: title.month };
-};
+const titled = (said: string, days: number) => titleIn([[said]], days)?.title;
 
 void test("a title says one month and one year, in words or in numbers", () => {
   const december = { year: 2026, month: 12 };
@@ -55,6 +52,10 @@ void test("what may be a day, a sentence or two months is no title", () => {
     // The days of a week in Spanish, whose Tuesday reads as "March".
     "glorp 2026 lun mar mié jue vie sáb dom",
     "Available from December 2026",
+    "Pay now December 2026",
+    "Save December 2026",
+    "Week 1 2027",
+    "Q4 2026",
     "1 2 3 4 5 6 7",
   ])
     assert.equal(titled(said, 31), undefined, said);
@@ -73,34 +74,25 @@ void test("a title says nothing while the days drawn are another month's", () =>
   // The days of January still stand there.
   assert.equal(titled("February 2027", 31), undefined);
   assert.equal(titled("فبراير 2028", 28), undefined);
-  // Months in numbers may be another calendar's, as the Ethiopian one counts in near years.
-  assert.deepEqual(titled("2/2019", 30), { year: 2019, month: 2 });
-});
-
-void test("a month is one of our calendar when it has the days that month has", () => {
-  assert.equal(read("December 2026", 31)?.ours, true);
-  assert.equal(read("2026年12月", 31)?.ours, true);
-  // An Ethiopian month, a Hijri one and a Thai year.
-  assert.equal(read("2/2019", 30)?.ours, false);
-  assert.equal(read("رجب 1448", 30)?.ours, false);
-  assert.equal(read("ธันวาคม 2569", 31)?.ours, false);
 });
 
 void test("the title is the smallest part that says one, and two that differ say nothing", () => {
   const head = ["2026", "December 2026", "‹ December 2026 ›"];
-  assert.deepEqual(titleIn([head], 31), {
-    title: { year: 2026, month: 12, ours: true },
-    places: [[0, 1]],
-  });
+  const title = { year: 2026, month: 12 };
+  assert.deepEqual(titleIn([head], 31), { title, places: [[0, 1]] });
   // The same once more, as a line for a screen reader, and a part that tells of today.
-  const live = ["December 2026"];
+  const live = ["12/2026"];
   const today = ["Today: 2 January 2027"];
-  assert.deepEqual(titleIn([head, today, live], 31)?.places, [
-    [0, 1],
-    [2, 0],
-  ]);
-  // A month that slides in beside the one that leaves.
+  assert.deepEqual(titleIn([head, today, live], 31), {
+    title,
+    places: [
+      [0, 1],
+      [2, 0],
+    ],
+  });
+  // A month that slides in beside the one that leaves, also one with another number of days.
   assert.equal(titleIn([head, ["January 2027"]], 31), undefined);
+  assert.equal(titleIn([head, ["February 2027"]], 31), undefined);
   assert.equal(titleIn([["2026", "Su Mo 2026"]], 31), undefined);
 });
 

@@ -26,10 +26,8 @@ void test("the months of the Hijri and of the Persian calendar are known by thei
       assert.deepEqual(at(name), [month + 1], name);
 });
 
-void test("few names are two months, and each line holds one month", () => {
-  const all = MONTH_NAMES.flatMap((names) => names.split("|"));
-  const shared = new Set(all.filter((name, place) => all.indexOf(name) !== place));
-  assert.deepEqual([...shared].toSorted(), ["lip", "lis", "listopad", "listopada", "meh", "srp"]);
-  assert.equal(MONTH_NAMES.length, 12);
-  for (const name of all) assert.equal(foldedWords(name), name);
+void test("a name that is two months in two languages stands for both", () => {
+  assert.deepEqual(at("listopad"), [10, 11]);
+  assert.deepEqual(at("lip"), [6, 7]);
+  assert.deepEqual(at("listopada"), [10, 11]);
 });

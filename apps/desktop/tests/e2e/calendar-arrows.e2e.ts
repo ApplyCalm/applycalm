@@ -1,6 +1,6 @@
 // Read-only date boxes whose calendar turns its month by arrows alone, on a real Chromium tab: each
-// drawn as its library draws it, and then those that must not be turned, or whose page does something
-// for a press.
+// drawn as its library draws it, and then those whose page draws or writes something of its own. The
+// ones that may not be turned are in calendar-proof.e2e.ts.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -17,7 +17,6 @@ const type = (name: string, text: string) => ({
   text,
 });
 const ACTED = { acted: true };
-const left = (shownYear: number) => ({ refused: "read_only", shownYear });
 
 void test(
   "a day is picked in the calendars of each library, over a year's end",
@@ -64,86 +63,39 @@ void test(
   },
 );
 
-void test("a calendar that may not or can't be turned goes to the person", LIMIT, async () => {
-  const day = "2027-01-09";
-  const from = forms.requests.length;
-  const { answers, kept } = await actsInHost(
-    freshFolder("calendar-stands"),
-    forms.pageUrl("calendar-arrows"),
-    [
-      type("Date of birth", day),
-      type("End date", day),
-      type("Third day", day),
-      type("Leaving date", day),
-      type("Last date", day),
-      type("Entry date", day),
-    ],
-  );
-  assert.deepEqual(answers, [
-    { refused: "sensitive_field" },
-    left(2026),
-    left(2026),
-    left(2026),
-    left(2026),
-    left(1448),
-  ]);
-  assert.partialDeepStrictEqual(kept, {
-    born: "",
-    stays: "4 May 2026",
-    submits: "",
-    links: "",
-    foot: "",
-    far: "",
-    presses: { born: 0, stays: 1, submits: 0, links: 0, foot: 0, far: 0 },
-  });
-  const sent = forms.requests.slice(from).filter(({ submit }) => submit);
-  assert.deepEqual(sent, []);
-});
-
-void test("a day counts in its own month alone, and a send ends the act", LIMIT, async () => {
-  const from = forms.typed.length;
+void test("a day counts in its own month alone, however its page draws it", LIMIT, async () => {
   const { answers, kept } = await actsInHost(
     freshFolder("calendar-right"),
     forms.pageUrl("calendar-arrows"),
     [
       type("Free day", "2026-12-09"),
       type("Second day", "2027-02-09"),
+      type("Notice date", "1448-08-15"),
       type("Visit date", "2027-02-09"),
       type("Trip date", "2027-02-09"),
-      type("Final day", "2027-03-09"),
+      type("Second date", "2027-02-09"),
+      type("Other date", "2027-01-09"),
     ],
   );
   assert.deepEqual(answers, [
     ACTED,
     ACTED,
     ACTED,
+    ACTED,
     // The box says the ninth of January.
     { refused: "answer_not_kept" },
-    { handoff: "button_needs_human", pagePosted: true, kept: false },
+    ACTED,
+    ACTED,
   ]);
   assert.partialDeepStrictEqual(kept, {
     shown: "2026-12-09",
     late: "2027-02-09",
+    lags: "١٤٤٨/٠٨/١٥",
     slow: "2027-02-09",
     writes: "9 يناير 2027",
-    asks: "",
-    presses: { late: 2, slow: 2, writes: 2, asks: 1 },
-    // The box is not even left once its page sent something.
-    focus: "asks",
+    follows: "2027-02-09",
+    // Nothing is pressed again once the page marked the day.
+    marks: "2027-01-09",
+    presses: { late: 2, lags: 1, slow: 2, writes: 2, follows: 2, marks: 1 },
   });
-  // Only what the page saved by itself as it opened went out.
-  assert.deepEqual(
-    forms.typed.slice(from).map(({ words }) => words),
-    ["opened"],
-  );
-});
-
-void test("nothing is pressed on a page that talks over a socket", LIMIT, async () => {
-  const { answers, kept } = await actsInHost(
-    freshFolder("calendar-socket"),
-    `${forms.pageUrl("calendar-arrows")}?live`,
-    [type("First day", "2027-01-09"), type("Free day", "2026-12-09")],
-  );
-  assert.deepEqual(answers, [left(2026), left(2026)]);
-  assert.partialDeepStrictEqual(kept, { react: "", shown: "", presses: { react: 0, ups: 0 } });
 });
