@@ -149,6 +149,8 @@ void test("the parts of an ID are asked for so in English too, and an ordinary f
     "Date out",
     "Viet Nam",
     "Việt Nam",
+    "Việt\u00A0Nam",
+    "Vie\u0323\u0302t  Nam",
     "اكتب عدد الأطفال هنا",
   ])
     assert.deepEqual([name, isTheirs(name)], [name, false]);

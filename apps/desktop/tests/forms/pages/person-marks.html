@@ -3,10 +3,11 @@
      "Next" renames each, then draws the first again as another element, then moves it to a frame.
      The page holds what the person gave: an ID number whose name the guard has no words of, a
      passport number and a password it then shows, and four more in text boxes the page builds
-     itself: one with a button in it, one with lines, one whose name holds what stands in it and that
-     turns into a note later, and one with no name of its own that ends as plain text. One input is
-     empty when it goes on to ask for a town, and so is a built box that goes on to ask for hobbies,
-     though it keeps a hidden hint. A city is the agent's. "?framed" is the frame. -->
+     itself: one that draws its text and a button in a shadow root, one with lines, one whose name
+     holds what stands in it and that turns into a note later, and one with no name of its own that
+     ends as plain text. One input is empty when it goes on to ask for a town, and so is a built box
+     that goes on to ask for hobbies, though it keeps a hidden hint. A city is the agent's.
+     "?framed" is the frame. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -22,7 +23,9 @@
       <label><span id="reused">Date of birth</span> <input name="reused" /></label>
       <p id="permit">Residence permit number</p>
       <div role="textbox" contenteditable="true" aria-labelledby="permit">
-        RP-3391-08<button type="button">RP</button>
+        <template shadowrootmode="open">
+          <span style="display: contents">RP-3391-08</span><button type="button">RP</button>
+        </template>
       </div>
       <p id="lines">Tax identification number</p>
       <div role="textbox" contenteditable="true" aria-labelledby="lines"><p>QK-2281-66</p></div>

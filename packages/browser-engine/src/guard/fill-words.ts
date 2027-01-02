@@ -67,10 +67,10 @@ export const FILLING = [
 // "Out" belongs to the verb here, and after "date" it would say which one.
 const FILL_OUT = /\b(fill|fyll) (?:out|ut)\b/giu;
 // The country's two words read "write" and "year" in its language once their accents go.
-const VIET_NAM = /\bvi[eệ]t nam\b/giu;
+const VIET_NAM = /\bvi[eệ]t\s+nam\b/giu;
 /** `name` folded, as it is read without these words. */
 export const foldAsked = (name: string) =>
-  fold(name.replaceAll(FILL_OUT, "$1").replaceAll(VIET_NAM, "Vietnam"));
+  fold(name.normalize("NFC").replaceAll(FILL_OUT, "$1").replaceAll(VIET_NAM, "Vietnam"));
 
 // English and Arabic have no table, so their words for a document's number stand here.
 export const NUMBERS = [
