@@ -10,8 +10,11 @@ import {
   sameRules,
 } from "../../shared/background.ts";
 import { daysLong, type Locale } from "../format.ts";
+import { onMac, onWindows } from "../shortcuts.ts";
 
 export type System = "mac" | "windows" | "other";
+
+export const systemHere = (): System => (onMac() ? "mac" : onWindows() ? "windows" : "other");
 
 export const tellsLowPower = (system: System): boolean => system !== "windows";
 

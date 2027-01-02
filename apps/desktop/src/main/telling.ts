@@ -38,7 +38,7 @@ export interface Notice {
 
 /**
  * Draws a notification with these words. It calls `press` when the person presses it, and `failed`
- * when the system says it could not show it, which Linux never says.
+ * when the system says it could not show it.
  */
 export type DrawBanner = (
   notice: Notice,

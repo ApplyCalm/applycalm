@@ -6,10 +6,12 @@ import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts"
 import { dayAndClock, isolated } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
 import { onWindows } from "../../shortcuts.ts";
+import { systemHere } from "../background-words.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { AddPhone } from "./AddPhone.tsx";
 import { PhoneAway, ServerRow, TailscaleRow } from "./Away.tsx";
+import { awakeWords } from "./awake-words.ts";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
 export type PhoneActions = Omit<PhonesBridge, "getPhones" | "onPhonesChanged">;
@@ -122,7 +124,7 @@ function AccessRow({
         connected={connected}
         onOtherPort={() => run(actions.otherPhonePort())}
       />
-      <p className="text-small text-ink-muted">{t("settings.phones.awake")}</p>
+      <p className="text-small text-ink-muted">{awakeWords(t, systemHere())}</p>
     </SettingsRow>
   );
 }

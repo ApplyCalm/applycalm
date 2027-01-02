@@ -21,15 +21,18 @@ export const ABOUT = {
   author: "ApplyCalm",
   license: "MIT",
   description: "Fills in job applications with the AI agent you have. You press Submit.",
+  synopsis: "Job applications with the AI agent you have",
   arabic: "يملأ طلبات التوظيف بمساعد الذكاء الاصطناعي الذي لديك، وأنت من يضغط زر الإرسال.",
   homepage: "https://github.com/ApplyCalm/applycalm",
 } as const;
 
-// Chromium's libraries on Debian and Ubuntu, as T3 Code lists them. Ubuntu 24.04 renamed some.
+// Chromium's libraries on Debian and Ubuntu, as T3 Code lists them. Ubuntu 24.04 renamed some. The
+// gdbus that app-icon.ts and tool-secrets.ts ask with is in libglib2.0-bin.
 const DEB_LIBRARIES = [
   "libasound2t64 | libasound2",
   "libatspi2.0-0t64 | libatspi2.0-0",
   "libgbm1",
+  "libglib2.0-bin",
   "libgtk-3-0t64 | libgtk-3-0",
   "libnotify4",
   "libnss3",
@@ -111,6 +114,7 @@ const linux = {
   executableName: "applycalm",
   syncDesktopName: true,
   maintainer: ABOUT.homepage,
+  synopsis: ABOUT.synopsis,
   artifactName: "ApplyCalm-${version}-linux-${arch}.${ext}",
   desktop: { entry: { Comment: ABOUT.description, "Comment[ar]": ABOUT.arabic } },
 };

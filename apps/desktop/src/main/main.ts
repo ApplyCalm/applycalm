@@ -31,7 +31,7 @@ import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
 import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
-import { revealing } from "./reveal.ts";
+import { onceReady, revealing } from "./reveal.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { serveCvWays } from "./cv-ways.ts";
 import { serveCvs } from "./cvs-ipc.ts";
@@ -39,6 +39,7 @@ import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
 import { errorLog } from "./error-log.ts";
 import { failedToStart } from "./failed-start.ts";
+import { openIn } from "./first-appearance.ts";
 import { formWatches } from "./form-watches.ts";
 import { hearing } from "./heard-limits.ts";
 import { byTimer, lineRests } from "./line-rests.ts";
@@ -203,7 +204,7 @@ async function openWindow(): Promise<BrowserWindow> {
   caught.serve(window);
   lockDown(window);
   place.keep(window);
-  window.once("ready-to-show", () => reveal(window, place.maximized));
+  onceReady(window, () => reveal(window, place.maximized));
   jobLinks.serve(window, { toFront: () => toFront(window), failed: caught.actionFailed });
   return window;
 }
@@ -366,7 +367,7 @@ const leavingIn = (window: BrowserWindow, text: i18n, of: Omit<Leaving, "finds" 
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   const { loaded, policy, settings } = await readAtStart(policyFile, languageRead);
-  nativeTheme.themeSource = settings.current().appearance;
+  openIn(nativeTheme, settings.current().appearance, process.platform);
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
   protocol.handle(SCHEME, serveFilesOf(RENDERER, CONTENT_SECURITY_POLICY));

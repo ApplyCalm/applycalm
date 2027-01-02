@@ -136,6 +136,9 @@ void test(
       assert.equal(iconOf(folder), undefined);
       await says(page, SHUTS);
       await app.quits();
+      // Linux would else end the app in the middle of its quit.
+      const held = heldIn(folder, HAPPENED)?.split("\n").includes("holds") ?? false;
+      assert.equal(held, process.platform === "linux");
       assert.equal(boxSays(folder), undefined);
       assert.deepEqual(sent(), []);
     } finally {

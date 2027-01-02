@@ -586,6 +586,7 @@
       "access": "Phone access",
       "accessDescription": "Lets the phones and computers you add connect while ApplyCalm is running. The connection is encrypted and uses no ApplyCalm server.",
       "awake": "While Phone access is on, this computer does not go to sleep by itself, which uses more power. ApplyCalm also keeps running after you close its window. A laptop still sleeps when you close its lid, and nothing can reach it then.",
+      "awakeIcon": "If your desktop can’t show the ApplyCalm icon, closing the window quits ApplyCalm, and your devices lose the connection.",
       "on": "On",
       "off": "Off",
       "offNotSaved": "Off could not be saved. Nothing can connect now, but Phone access starts again the next time you open ApplyCalm. Choose Off again to save it, or On to let your phones and computers connect.",
