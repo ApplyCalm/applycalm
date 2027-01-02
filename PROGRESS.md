@@ -6,8 +6,8 @@ The code audit of 2027-01-01 is closed. A council of three read its 1,318 findin
 
 1. The end-to-end tests are done (#762, #763), and so is what they led to: the words of a longer Arabic CV for a screen reader on the phone (#764), and a CV whose language was saved by its name (#765).
 2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (#766). Nobody has tried that part with the real server or between two real networks.
-3. The open boxes of the roadmap that need nothing from the owner. On `main` since #768: dates and kept-out lines in My profile, answers and forms through a quit and a crash, a quit on a busy Mac, closed parts of a form and one press for one application (#772). In work: boxes that a page draws itself (`fix/drawn-boxes`, Next 1203 and 1204), a start on a damaged workspace (`fix/damaged-start`, Next 450 and 1445) and a waiting line whose account is signed out (`fix/line-signed-out`, Next 1301). Then Next 554 with 551, 787 and 879, and the first part of 1193.
-4. The first trials on a real Windows PC (`fix/windows-trial`) and on a real Linux desktop (`fix/linux-trial`, which stands on the first), as the owner asked on 2027-01-01.
+3. The open boxes of the roadmap that need nothing from the owner. On `main` since #768: dates and kept-out lines in My profile, answers and forms through a quit and a crash, a quit on a busy Mac, closed parts of a form, one press for one application (#772), a start on a damaged workspace (#774) and a waiting line whose account is signed out (#775). In work: boxes that a page draws itself and the question above a group of choices (`fix/drawn-boxes`, Next 1203, 1204 and 363), ordinary words that the guard takes for private ones (`fix/ordinary-words`, Next 554, 551, 787 and 879), and calendars that change their month by arrows (`feat/arrow-calendars`, Next 1193).
+4. The first trials on a real Windows PC (#773) and on a real Linux desktop (`fix/linux-trial`), as the owner asked on 2027-01-01.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
 
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Next says which points are done or stand in it twice, and the roadmap has the score of the last runs on the saved forms, 259 and 260 of 263.
 - 2027-01-02 Next lists the three points that the trial on Linux left open.
 - 2027-01-02 The end-to-end tests run on Linux, where a test's window shows its title bar alone and takes no click and no key. The ones that take the keyboard refuse to run on a desktop that someone may use.
 - 2027-01-02 On Linux, opening an AI tool's page asks for the key store's password only when a locked value of that tool is saved, and the privacy page says what the entry in the key store is called.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A tab of the person's with something typed in it stays while they are at its application, in any page of the app (Next 1138).
 - 2027-01-02 The agent opens a closed part of a form by the button that is its heading, one part at a time, in place of giving the tab to the person before it filled anything. What a page sends as a part opens waits for the person, as after Next. A toggle, a part that shows "Bank details" and "Give consent" stay the person's (Next 460).
 - 2027-01-02 A click on a button that opens a list, as Workday's "Country", tells the agent to use select, and the tab stays with it. Before, the tab went to the person. The read still shows such a button as any other (Next 461).
-- 2027-01-02 On a busy Mac a quit could take 25 seconds and more, as Chromium waits for small files of its own. The app saves the cookies and the page storage of every browser profile before it quits now, and ends twelve seconds after its quit at the latest when that save is done (Next 117 and 567).
