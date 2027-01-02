@@ -22,6 +22,14 @@ void test("an unsigned Mac build refuses the folder a signed one used, each time
   assert.doesNotThrow(() => keepSignIns(folder, SIGNED));
 });
 
+void test("a test build on Windows refuses the folder of the installed app", () => {
+  const folder = freshFolder();
+  keepSignIns(folder, { platform: "win32", encrypts: true });
+  const forTests = { platform: "win32", encrypts: false } as const;
+  assert.throws(() => keepSignIns(folder, forTests), SignInsEncrypted);
+  assert.doesNotThrow(() => keepSignIns(freshFolder(), forTests));
+});
+
 void test("a signed build that cannot note its use stops before it encrypts anything", () => {
   const file = join(freshFolder(), "a-file");
   writeFileSync(file, "");

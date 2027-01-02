@@ -12,6 +12,7 @@ import { toldData, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import type { Say } from "./messages.ts";
 import { pick } from "./picture-steps.ts";
+import { isShut } from "./unseen.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/composer-locked-pdf");
@@ -29,11 +30,12 @@ const pdf = (name: string, fixture: string) => ({
 });
 const LOCKED = pdf("certificate.pdf", "locked.pdf");
 
-/** Whether any file below `folder` holds `words`. */
-const holds = (folder: string, words: string): boolean =>
+/** Whether any file below `folder` holds `words`, but for those Windows keeps shut as the app `runs`. */
+const holds = (folder: string, words: string, runs: boolean): boolean =>
   readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .some((entry) => readFileSync(join(entry.parentPath, entry.name)).includes(words));
+    .map((entry) => join(entry.parentPath, entry.name))
+    .some((path) => !(runs && isShut(path)) && readFileSync(path).includes(words));
 
 /** Opens the text the unlocked file became, takes its picture to `path` and gives the text. */
 async function previewedText(page: Page, say: Say, path: string) {
@@ -104,11 +106,11 @@ for (const [language, appearance] of [
         const told: unknown = JSON.parse(toldData(app.userData).at(-1) ?? "");
         assert.ok(typeof told === "object" && told !== null && "documents" in told);
         assert.deepEqual(told.documents, [{ name: LOCKED.name, text }]);
+        assert.equal(holds(app.userData, PASSWORD, true), false);
       } finally {
         await app.close();
       }
-      // Windows keeps files of Chromium's shut until then.
-      assert.equal(holds(app.userData, PASSWORD), false);
+      assert.equal(holds(app.userData, PASSWORD, false), false);
     },
   );
 }

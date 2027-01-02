@@ -145,7 +145,7 @@ function watchFrontOnWindows(): () => void {
   }, LIMIT);
   after(() => void ended?.(), LIMIT);
   return () => {
-    const checkout = join(desktop, "..", "..").toLowerCase();
+    const checkout = join(desktop, "..", "..", sep).toLowerCase();
     const own = ended?.().filter((path) => path.toLowerCase().startsWith(checkout));
     ended = undefined;
     assert.deepEqual(own, []);

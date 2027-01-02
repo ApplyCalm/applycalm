@@ -1,15 +1,16 @@
 // The folders tests make in the computer's temp folder, for data that must stand outside the
 // repository.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
+import { removeTreeSync } from "@applycalm/core/private-file";
 import { isHeld } from "../src/main/file-errors.ts";
 
 /** Removes `folder`. Windows keeps it while a database in it is open, until its process has ended. */
 export function removeFolder(folder: string): void {
   try {
-    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    removeTreeSync(folder, 3);
   } catch (error) {
     if (process.platform !== "win32" || !isHeld(error)) throw error;
   }
