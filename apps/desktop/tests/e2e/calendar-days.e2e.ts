@@ -90,8 +90,8 @@ void test("no other answer, day or month is taken for the one asked for", LIMIT,
   );
   assert.deepEqual(answers, [
     ACTED,
-    // Its arrow does not turn it.
-    left(2026),
+    // A list of the form stands beside it.
+    { refused: "read_only" },
     ACTED,
     left(2026),
     left(2027),

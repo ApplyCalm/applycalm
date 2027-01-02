@@ -137,16 +137,33 @@ void test("a box shows the day in any order, with the month in words or a short 
     assert.equal(showsDay(shown, day), "swapped", shown);
   assert.equal(showsDay("2027.03.09", day), "yes");
   assert.equal(showsDay("19/03/2027", { ...day, day: 19 }), "yes");
-  // Tuesday the ninth of March and of April, in Spanish, whose word for it reads as "March".
-  for (const shown of ["9 مارس 2027", "9 de marzo de 2027", "mar, 9 abr 2027"])
+  for (const shown of ["9 مارس 2027", "9 آذار 2027", "9 de marzo de 2027", "9 mar 2027"])
+    assert.equal(showsDay(shown, day), "yes", shown);
+  // A word that no language is known for may be a month's, or a weekday's beside one.
+  for (const shown of ["9 glorp 2027", "martes, 9 de marzo de 2027", "mar 9 glorp 2027"])
     assert.equal(showsDay(shown, day), "unnamed", shown);
   assert.equal(showsDay("Tue, March 9th, 2027 12:00 PM", day), "yes");
   const others = ["", "2027-03-10", "2027-04-09", "10 March 2027", "2026-03-09"];
   const hours = ["March 10, 2027 09:00", "Mar 09/04/2027"];
   const months = ["9 April 2027", "2027年4月9日", "2027-04-09T00:00", "2027-09-03"];
-  for (const shown of [...others, ...hours, ...months])
+  // Tuesday the ninth of April in Spanish, whose word for the weekday reads as "March".
+  const named = [
+    "mar, 9 abr 2027",
+    "9 أبريل 2027",
+    "9 نيسان 2027",
+    "9 Nisan 2027",
+    "9 kwietnia 2027",
+  ];
+  const unknown = ["Glorp, 9 April 2027", "9 mar 2026"];
+  for (const shown of [...others, ...hours, ...months, ...named, ...unknown])
     assert.equal(showsDay(shown, day), "no", shown);
   assert.equal(showsDay("۱۴۰۵/۰۶/۰۱", { year: 1405, month: 6, day: 1 }), "yes");
+  // The ninth of Ramadan, and of the month before it.
+  assert.equal(showsDay("٩ رمضان ١٤٤٨", { year: 1448, month: 9, day: 9 }), "yes");
+  assert.equal(showsDay("٩ شعبان ١٤٤٨", { year: 1448, month: 9, day: 9 }), "no");
+  // October in Croatian and November in Polish.
+  assert.equal(showsDay("9 listopada 2027", { ...day, month: 10 }), "yes");
+  assert.equal(showsDay("9 listopada 2027", { ...day, month: 11 }), "yes");
   assert.equal(showsDay("15/05/2027 (Sat)", { year: 2015, month: 3, day: 5 }), "no");
   // The 27th of a year that ends in 27 needs both numbers.
   assert.equal(showsDay("03/27", { year: 2027, month: 3, day: 27 }), "no");

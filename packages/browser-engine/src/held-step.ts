@@ -10,6 +10,7 @@ import {
   type PressedForm,
   type PressKind,
   pressSettled,
+  talksBySocket,
   triedIn,
 } from "./agent-press.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
@@ -131,6 +132,37 @@ export async function heldChange<A>(
   state.stillAtWork();
   try {
     return await heldStep(on, () => asAgent(page, change));
+  } finally {
+    await stepHeard(page, state);
+  }
+}
+
+/** Whether `page`, or one its scripts reach, can say anything over a socket, which nothing holds. */
+export const unheld = (page: WebContents): boolean =>
+  [page, ...reachedFrom(page)].some(talksBySocket);
+
+/**
+ * Runs `press` on a part that answers nothing by itself, as an arrow of the calendar of `field`, and
+ * holds what the page sends as for a button (agent-press.ts): a send to an address of its saves waits
+ * too. Gives whether it was pressed, and presses nothing on a page that nothing holds.
+ */
+export async function heldPress(
+  field: ElementHandle,
+  { page, ...state }: Working & { readonly page: WebContents },
+  press: () => Promise<boolean>,
+): Promise<boolean> {
+  if (unheld(page)) return false;
+  // Reading the form runs in the page, which can send as it is read, so the hold starts before.
+  agentPressed(page, Date.now(), { form: null }, reachedFrom(page));
+  const last = await lastForm(page, field);
+  const own = await formOf(field, false);
+  state.stillAtWork();
+  if (unheld(page)) return false;
+  const names = [...(own?.names ?? []), ...(last?.names ?? [])];
+  const form = own === null || last === null ? null : { ...own, names };
+  agentPressed(page, Date.now(), { form }, reachedFrom(page));
+  try {
+    return await pressEnded(page, asAgent(page, press), (from) => loadHeld(page, from));
   } finally {
     await stepHeard(page, state);
   }

@@ -90,13 +90,14 @@ export async function openBox<R>(
     if (!shut) return "ready";
     if (focus === "taken") return "focus_taken";
     const day = await pick({ ...at, sent });
-    // Once the page sent something for the day, its form waits and nothing more moves.
-    if (day === "picked" && sent()) return day;
+    // Once the page sent something, its form waits and nothing more moves.
+    const stopped = typeof day === "object" && "stopped" in day;
+    if (sent()) return day === "picked" || stopped ? day : "answer_not_kept";
     const blurred = await moves(() => blur(box));
     // A page may judge the day as its box is left, and take it out again.
     if (day === "picked" && blurred !== "gone")
       return (await holdsDay(box, text)) ? day : "answer_not_kept";
-    if (typeof day === "object" && "stopped" in day) return day;
+    if (stopped) return day;
     if (typeof day === "string" || sent() || blurred === "gone") return "answer_not_kept";
     return { refused: "read_only", ...day };
   };
