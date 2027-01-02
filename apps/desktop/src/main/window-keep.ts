@@ -17,7 +17,7 @@ const SAVE_AFTER_MS = 500;
 
 export interface WindowPlace extends Opening {
   /** Puts `window` at its opening place, and saves each new place from now on. */
-  readonly keep: (window: BrowserWindow) => void;
+  readonly keep: (window: BrowserWindow, hidden: boolean) => void;
 }
 
 const displays = (): Bounds[] => screen.getAllDisplays().map((display) => display.bounds);
@@ -58,14 +58,20 @@ function placeAt(window: BrowserWindow, bounds: Bounds | typeof USUAL): void {
     );
 }
 
-function keepPlace(window: BrowserWindow, start: Opening, saves: (place: Place) => void): void {
+function keepPlace(
+  window: BrowserWindow,
+  hidden: boolean,
+  start: Opening,
+  saves: (place: Place) => void,
+): void {
   placeAt(window, start.bounds);
   // Until the window first shows, it stays maximized as it was kept: it maximizes only as it
-  // shows, and a test run never shows it.
+  // shows, and a hidden test run's never does, also where it is there unseen (reveal.ts).
   let shown = false;
-  window.once("show", () => {
-    shown = true;
-  });
+  if (!hidden)
+    window.once("show", () => {
+      shown = true;
+    });
   const now = (): Place | undefined => {
     const place = placeOf(window);
     return place === undefined || shown ? place : { ...place, maximized: start.maximized };
@@ -107,5 +113,5 @@ export async function windowPlace(
   const file = join(userData, "window.json");
   const start = await openingFrom(file, displays(), failed);
   const saves = placeSaver(file, failed);
-  return { ...start, keep: (window) => keepPlace(window, start, saves) };
+  return { ...start, keep: (window, hidden) => keepPlace(window, hidden, start, saves) };
 }

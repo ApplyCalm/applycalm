@@ -89,10 +89,11 @@ export interface RunningApp {
 
 export function appExecutable(): string {
   const pack = join(desktop, "dist", "pack-test");
-  if (WINDOWS) {
-    const program = join(pack, ...unpackedResources(process).slice(0, -1), "ApplyCalm.exe");
+  if (process.platform !== "darwin") {
+    const name = WINDOWS ? "ApplyCalm.exe" : "applycalm";
+    const program = join(pack, ...unpackedResources(process).slice(0, -1), name);
     if (!existsSync(program))
-      throw new Error("No ApplyCalm.exe. Run bun apps/desktop/scripts/build.ts --test");
+      throw new Error(`No ${name}. Run bun apps/desktop/scripts/build.ts --test`);
     return program;
   }
   const arch = existsSync(pack)
@@ -341,6 +342,15 @@ function windowsFolders(userData: string): NodeJS.ProcessEnv {
   };
 }
 
+/**
+ * The screen a Linux app opens its windows on, and how file names are written there, in which
+ * Chromium reads an Arabic one. The other systems tell both without a variable.
+ */
+const linuxDesktop = (): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(["DISPLAY", "XAUTHORITY"].map((name) => [name, env[name]])),
+  LANG: "C.UTF-8",
+});
+
 export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
@@ -356,6 +366,7 @@ export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
     APPLYCALM_PROVIDER_ROOT: providerRootOf(userData),
     APPLYCALM_LOCAL_SITES: startedSites.join(" "),
     ...(WINDOWS ? windowsFolders(userData) : {}),
+    ...(process.platform === "linux" ? linuxDesktop() : {}),
     ...cues,
   };
 }

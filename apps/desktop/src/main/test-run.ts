@@ -160,17 +160,25 @@ export function iconByFile(folder: string): ShowIcon {
 
 type Ghost = Pick<
   BrowserWindow,
-  "setFocusable" | "setIgnoreMouseEvents" | "setOpacity" | "setSkipTaskbar" | "showInactive"
+  | "setFocusable"
+  | "setIgnoreMouseEvents"
+  | "setOpacity"
+  | "setShape"
+  | "setSkipTaskbar"
+  | "showInactive"
 >;
 
 /**
- * Keeps a hidden run's window from the person. Chromium on Windows draws no tab of a window that is
- * hidden, so there the window shows with nothing to see, lets every click through and never takes
- * the keyboard.
+ * Keeps a hidden run's window from the person. Chromium on Windows and Linux draws no tab of a window
+ * that is hidden, so there the window shows with no page to see, lets every click through and never
+ * takes the keyboard. On Linux its title bar stays in sight.
  */
 export function keepUnseen(window: Ghost, platform: NodeJS.Platform = process.platform): void {
-  if (platform !== "win32") return;
-  window.setOpacity(0);
+  if (platform === "win32") window.setOpacity(0);
+  // `setOpacity` changed nothing on X11 or on Wayland. A test's window is on X11 (tests/e2e/app.ts),
+  // where a page cut to one dot still draws.
+  else if (platform === "linux") window.setShape([{ x: 0, y: 0, width: 1, height: 1 }]);
+  else return;
   window.setIgnoreMouseEvents(true);
   window.setSkipTaskbar(true);
   // Alt+Tab would else give it the keys of whoever works there.

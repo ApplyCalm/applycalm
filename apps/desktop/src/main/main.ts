@@ -203,7 +203,7 @@ async function openWindow(): Promise<BrowserWindow> {
   });
   caught.serve(window);
   lockDown(window);
-  place.keep(window);
+  place.keep(window, inBackground);
   onceReady(window, () => reveal(window, place.maximized));
   jobLinks.serve(window, { toFront: () => toFront(window), failed: caught.actionFailed });
   return window;

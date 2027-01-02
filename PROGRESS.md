@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The end-to-end tests run on Linux, where a test's window shows its title bar alone and takes no click and no key. The ones that take the keyboard refuse to run on a desktop that someone may use.
 - 2027-01-02 On Linux, opening an AI tool's page asks for the key store's password only when a locked value of that tool is saved, and the privacy page says what the entry in the key store is called.
 - 2027-01-02 On Linux ApplyCalm shows its window at the first start on Wayland, opens dark on a dark desktop, lets the phone see a form once the window is closed, and ends by itself in a shutdown. Settings says where closing the window quits, and the .deb brings the program that asks for the tray.
 - 2027-01-02 The waiting line starts nothing on an account it knows as signed out, also when the person pressed Start now at a usage limit before. A sign-in to Codex counts only for an account of the kind they chose. Setups with keys of their own are accounts of their own, and a check from before a sign-out undoes nothing.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A click on a button that opens a list, as Workday's "Country", tells the agent to use select, and the tab stays with it. Before, the tab went to the person. The read still shows such a button as any other (Next 461).
 - 2027-01-02 On a busy Mac a quit could take 25 seconds and more, as Chromium waits for small files of its own. The app saves the cookies and the page storage of every browser profile before it quits now, and ends twelve seconds after its quit at the latest when that save is done (Next 117 and 567).
 - 2027-01-02 A note of the person's press that the database refuses at a start, as on a full disk, stays in its file and is tried again, as CodeRabbit asked. No CV goes back to an application whose form may have been sent, also when the note of the press was lost.
-- 2027-01-02 After a crash or a power cut, a form that waited for Send it says "Not sent" in place of asking for a form that is gone, and a CV can go back. The application's row offers "Open form". A form that may have been sent is left as it is (Next 1431).
