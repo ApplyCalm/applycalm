@@ -18,26 +18,43 @@ interface AwayWords {
   readonly short: string;
   /** How the phone connects away from home at all. */
   readonly howTo: string;
+  /** Which of `help` and `howTo` send the person to Tailscale, and so stand over its steps. */
+  readonly steps: readonly ("help" | "howTo")[];
 }
+
+/** What sets Tailscale up, in the order of the computer's own guide (TailscaleGuide.tsx there). */
+export const tailscaleSteps = (t: TFunction): readonly string[] => [
+  t("help.tailscale.computer"),
+  t("help.tailscale.phone"),
+  t("help.tailscale.home"),
+];
 
 export function awayWords(t: TFunction, { server, canMeet, tooOld }: Ways): AwayWords {
   if (!server)
-    return { help: t("needs.awayHelp"), short: t("needs.awayShort"), howTo: t("help.awayHelp") };
+    return {
+      help: t("needs.awayHelp"),
+      short: t("needs.awayShort"),
+      howTo: t("help.awayHelp"),
+      steps: ["help", "howTo"],
+    };
   if (tooOld)
     return {
       help: t("needs.awayHelpOld"),
       short: t("needs.awayShortOld"),
       howTo: t("help.awayHelpOld"),
+      steps: [],
     };
   if (canMeet)
     return {
       help: t("needs.awayHelpServer"),
       short: t("needs.awayShortServer"),
       howTo: t("help.awayHelpServer"),
+      steps: [],
     };
   return {
     help: t("needs.awayHelpNotYet"),
     short: t("needs.awayShortNotYet"),
     howTo: t("help.awayHelpNotYet"),
+    steps: ["howTo"],
   };
 }

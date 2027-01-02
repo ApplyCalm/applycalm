@@ -1,9 +1,25 @@
 // What the phone says about being away from home, by the ways it has to its computer.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { Schema } from "effect";
 import type { TFunction } from "i18next";
-import { awayWords } from "../../src/screens/away-words.ts";
+import { awayWords, tailscaleSteps } from "../../src/screens/away-words.ts";
 import { wordsIn } from "../../src/words.ts";
+
+/** What the computer's Settings calls the button that opens its guide. */
+function desktopButton(language: "en" | "ar"): string {
+  const file = join(import.meta.dirname, "../../../desktop/locales", language, "app.json");
+  const words: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const { settings } = Schema.decodeUnknownSync(Guide)(words);
+  return settings.phones.guide.open;
+}
+const Guide = Schema.Struct({
+  settings: Schema.Struct({
+    phones: Schema.Struct({ guide: Schema.Struct({ open: Schema.String }) }),
+  }),
+});
 
 for (const [language, choice] of [
   ["en", "Away from home"],
@@ -17,6 +33,34 @@ for (const [language, choice] of [
 
   void test(`in ${language}, a build that knows no server names Tailscale`, () => {
     for (const text of said(false, false)) assert.match(text, /Tailscale/u);
+  });
+
+  void test(`in ${language}, a text that sends the person to Tailscale stands over its steps, and no other does`, () => {
+    for (const [server, canMeet, tooOld] of [
+      [false, false, false],
+      [true, false, false],
+      [true, true, false],
+      [true, false, true],
+    ] as const) {
+      const { help, howTo, steps } = awayWords(t, { server, canMeet, tooOld });
+      const named = (
+        [
+          ["help", help],
+          ["howTo", howTo],
+        ] as const
+      ).filter(([, text]) => text.includes("Tailscale"));
+      assert.deepEqual(
+        steps,
+        named.map(([at]) => at),
+      );
+    }
+  });
+
+  void test(`in ${language}, the steps name the computer's button as it reads there`, () => {
+    const [computer, phone, home] = tailscaleSteps(t);
+    assert.ok(computer?.includes(desktopButton(language)) === true, computer);
+    assert.match(phone ?? "", /Tailscale.*VPN/u);
+    assert.match(home ?? "", /ApplyCalm.*Wi-Fi/u);
   });
 
   void test(`in ${language}, a phone with no key for the server is told how it gets one`, () => {
