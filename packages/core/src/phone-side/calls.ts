@@ -7,6 +7,10 @@ import type { Clock } from "./clock.ts";
 /** How long the computer has to answer. Making the PDF of a CV takes it the longest. */
 export const CALL_MS = 30_000;
 
+/** The app asks these by itself: whether the person looks, and where it keeps the computer. It asks
+ * them again on each connection, so nobody waits for an answer. */
+const BY_ITSELF: ReadonlySet<CallName> = new Set<CallName>(["setLooking", "confirmPlace"]);
+
 export type CallEnd =
   | { readonly state: "done"; readonly value: Schema.Json | undefined }
   | { readonly state: "refused" }
@@ -37,8 +41,7 @@ export class Calls {
   ): Promise<CallEnd> {
     this.#last += 1;
     const id = this.#last;
-    // The app says by itself whether the person looks, and says it again on each connection.
-    if (name !== "setLooking") this.#persons.add(id);
+    if (!BY_ITSELF.has(name)) this.#persons.add(id);
     return new Promise((resolve) => {
       const stopWaiting = this.#clock.after(CALL_MS, () => this.#end(id, { state: "unknown" }));
       this.#waiting.set(id, (end) => {

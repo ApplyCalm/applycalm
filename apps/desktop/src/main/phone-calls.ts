@@ -3,6 +3,7 @@
 // `cvPage` and `cvPicture` draw a page of a PDF, `listApplications` says after which row its part
 // begins, `startJob` takes a link alone, so the person's own agent for new applications works on it,
 // `renamePhone` changes the name that Settings shows for the phone that asks, and for no other,
+// `confirmPlace` notes which addresses of this computer the phone that asks keeps, for Settings alone,
 // `setNotices` keeps or deletes how notifications reach that phone alone while its app is closed,
 // `getProfile` holds no line of a job or an entry, which `profileRow` gives for one of them, and
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
@@ -97,6 +98,8 @@ interface Listed {
 export const CV_PAGE = "phone:cvPage";
 export const START_LINK = "phone:startJob";
 export const RENAME_PHONE = "phone:rename";
+/** It says that the phone that asks has this computer's addresses in its safe. */
+export const CONFIRM_PLACE = "phone:confirmPlace";
 /** It keeps the way to the phone that asks, through ApplyCalm's own server (phone-notices.ts). */
 export const SET_NOTICES = "phone:setNotices";
 /** Those on the person's own CVs, which phone-cvs.ts carries out. */
@@ -226,6 +229,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ],
   ["startJob", { channel: START_LINK }],
   ["renamePhone", { channel: RENAME_PHONE }],
+  ["confirmPlace", { channel: CONFIRM_PLACE }],
   ["setNotices", { channel: SET_NOTICES }],
   [
     "listCvs",

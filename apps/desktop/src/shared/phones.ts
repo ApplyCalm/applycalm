@@ -7,9 +7,9 @@ export const PhoneIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 const PhoneNoticesSchema = Schema.Literals(["on", "failing", "outdated"]);
 export type PhoneNoticesGo = typeof PhoneNoticesSchema.Type;
 
-/** What is known of a phone's way over Tailscale: it has come that way, it was told this computer's
- * address there, or neither. Whether Tailscale is on at the phone nobody can see from here. */
-const OverTailscaleSchema = Schema.Literals(["came", "told", "notYet"]);
+/** What is known of a phone's way over Tailscale: it has come that way, it said that it keeps this
+ * computer's address there, or neither. Whether Tailscale is on at the phone nobody can see here. */
+const OverTailscaleSchema = Schema.Literals(["came", "kept", "notYet"]);
 export type OverTailscale = typeof OverTailscaleSchema.Type;
 
 const PhoneSchema = Schema.Struct({
@@ -25,8 +25,7 @@ const PhoneSchema = Schema.Struct({
   /** It can also reach this computer through ApplyCalm's own server. Null while that is off or not
    * known. */
   away: Schema.NullOr(Schema.Boolean),
-  /** Null while this computer can't be reached over Tailscale. */
-  tailscale: Schema.NullOr(OverTailscaleSchema),
+  tailscale: OverTailscaleSchema,
 });
 export type Phone = typeof PhoneSchema.Type;
 

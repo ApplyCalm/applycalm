@@ -1,6 +1,7 @@
 // IPC handlers for Settings' Phones: Phone access, a phone that asks and the phones allowed
 // (rule 26; docs/ARCHITECTURE.md §8).
 import { watchTab } from "@applycalm/browser-engine/pictures";
+import { Place } from "@applycalm/core/phone-link/messages";
 import { SetNotices } from "@applycalm/core/phone-link/notices";
 import { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { TAILSCALE_PAGES } from "@applycalm/core/phone-link/tailscale-pages";
@@ -16,7 +17,13 @@ import { opened } from "./open-link.ts";
 import { ownServer } from "./own-server.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
-import { callsListed, phoneCalls, RENAME_PHONE, SET_NOTICES } from "./phone-calls.ts";
+import {
+  callsListed,
+  CONFIRM_PLACE,
+  phoneCalls,
+  RENAME_PHONE,
+  SET_NOTICES,
+} from "./phone-calls.ts";
 import { PhoneLive } from "./phone-live.ts";
 import type { PhoneNotices } from "./phone-notices.ts";
 import { anyOwnSetup } from "./run-settings.ts";
@@ -64,6 +71,14 @@ export interface ServedPhones extends Pick<
   readonly quit: () => Promise<void>;
 }
 
+/** What only a phone asks, each for itself. */
+function servePhonesAlone(access: PhoneAccess, notices: PhoneNotices | undefined): void {
+  handlePhone(RENAME_PHONE, PhoneRenamed, (given, asker) => access.rename(given, asker));
+  handlePhone(CONFIRM_PLACE, Place, (place, asker) => access.confirmPlace(place, asker));
+  if (notices !== undefined)
+    handlePhone(SET_NOTICES, SetNotices, (given, asker) => notices.set(given, asker));
+}
+
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(window: BrowserWindow, options: PhonesOptions): ServedPhones {
   const { workspace, settings, failed, waits, addresses, turned, finds, notices } = options;
@@ -107,9 +122,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   handle(window, PHONE_CHANNELS.openTailscalePage, Schema.Undefined, () =>
     opened(TAILSCALE_PAGES.computer),
   );
-  handlePhone(RENAME_PHONE, PhoneRenamed, (given, asker) => access.rename(given, asker));
-  if (notices !== undefined)
-    handlePhone(SET_NOTICES, SetNotices, (given, asker) => notices.set(given, asker));
+  servePhonesAlone(access, notices);
   void access.start().catch(failed);
   return {
     on: () => access.on,

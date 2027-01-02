@@ -1,48 +1,55 @@
 // What the guide to Tailscale knows of each step (TailscaleGuide.tsx). It ticks what this computer
-// has seen, and it sees no more than its own address and the phones that come to it.
-import type { Phone, PhonesAway, PhonesView } from "../../../shared/phones.ts";
+// has seen, and it sees no more than its own address and what each phone says or does.
+import type { Phone, PhonesView } from "../../../shared/phones.ts";
 
-export const GUIDE_STEPS = ["computer", "signIn", "phone", "home", "outside"] as const;
+export const GUIDE_STEPS = ["computer", "home", "phone"] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
 
-/** The phone heard this computer's address on Tailscale. */
-export const hasAddress = ({ tailscale }: Phone): boolean =>
-  tailscale === "told" || tailscale === "came";
+/** A phone keeps this computer's address on Tailscale, so it can come that way. */
+export const keepsAddress = (phones: readonly Phone[]): boolean =>
+  phones.some(({ tailscale }) => tailscale !== "notYet");
 
-/** The phone has Tailscale on with the same account, as it came that way. */
-export const hasCome = ({ tailscale }: Phone): boolean => tailscale === "came";
+export interface GuideNow {
+  readonly done: ReadonlySet<GuideStep>;
+  /** The step the person is at, or undefined once they are through. */
+  readonly current: GuideStep | undefined;
+}
 
-/** The steps that are done, those of the phones once each phone did them. */
-export function stepsDone({
+/** One phone that came is through, so an unused one holds nothing open. What is off after that
+ * takes no step back: `stopsNow` tells it. */
+export function guideNow({
   tailscale,
   phones,
-}: Pick<PhonesView, "tailscale" | "phones">): ReadonlySet<GuideStep> {
-  const each = (did: (phone: Phone) => boolean) => phones.length > 0 && phones.every(did);
-  const done: Record<GuideStep, boolean> = {
-    computer: tailscale,
-    signIn: tailscale,
-    phone: each(hasCome),
-    home: each(hasAddress),
-    outside: each(hasCome),
+}: Pick<PhonesView, "tailscale" | "phones">): GuideNow {
+  const came = phones.some((phone) => phone.tailscale === "came");
+  const did: Record<GuideStep, boolean> = {
+    computer: tailscale || came,
+    home: keepsAddress(phones),
+    phone: came,
   };
-  return new Set(GUIDE_STEPS.filter((step) => done[step]));
+  return {
+    done: new Set(GUIDE_STEPS.filter((step) => did[step])),
+    current: GUIDE_STEPS.find((step) => !did[step]),
+  };
 }
 
-/** What stands under the step at home: what keeps phones from it, or how each phone stands. */
-export function homeStep({
-  access: { state },
+type Stops = "accessOff" | "noWay" | "partly" | "tailscaleOff";
+
+/** What keeps the phones from this computer now. "partly" is a port that another program holds on
+ * some networks, of which Tailscale can be one. */
+export function stopsNow({
+  access,
   tailscale,
-  phones,
-}: PhonesView): "accessOff" | "noWay" | "noPhone" | "unknown" | "phones" {
-  if (state === "off" || state === "offNotSaved") return "accessOff";
-  if (state !== "on") return "noWay";
-  if (phones.length === 0) return "noPhone";
-  return tailscale ? "phones" : "unknown";
+}: Pick<PhonesView, "access" | "tailscale">): Stops | undefined {
+  if (access.state === "off" || access.state === "offNotSaved") return "accessOff";
+  if (access.state !== "on") return "noWay";
+  if ("taken" in access) return "partly";
+  return tailscale ? undefined : "tailscaleOff";
 }
 
-/** Whether Away from home does the same without Tailscale: with one switch, or already. */
-export function serverLine(away: PhonesAway | null): "off" | "on" | undefined {
-  if (away === null) return undefined;
-  if (away.choice !== "on") return "off";
-  return away.trouble === undefined ? "on" : undefined;
-}
+/** The names of the phones that can do `step` now, each of which is enough. */
+export const waitsFor = (
+  step: Exclude<GuideStep, "computer">,
+  phones: readonly Phone[],
+): readonly string[] =>
+  phones.filter(({ tailscale }) => step === "home" || tailscale === "kept").map(({ name }) => name);

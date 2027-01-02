@@ -1,5 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import type { ReactNode, RefObject } from "react";
+import { measureEdges, useFade } from "./frame/fade.ts";
 import { useInertBehind } from "./inert-behind.ts";
 
 interface DialogProps {
@@ -17,6 +18,24 @@ interface DialogProps {
   readonly focusAfter?: RefObject<HTMLElement | null>;
   /** The width of a question, for a dialog of one field. */
   readonly narrow?: boolean;
+}
+
+/**
+ * Long content scrolls here, so the title and the buttons stay in the window, and fades at an edge
+ * that hides more. It reaches the dialog's sides, as the scrolling would cut a focus ring or a row
+ * that stands out there, and keeps the scroll bar's room in them.
+ */
+function Content({ children }: Pick<DialogProps, "children">) {
+  const part = useFade("parts");
+  return (
+    <div
+      ref={part}
+      onScroll={(event) => measureEdges(event.currentTarget)}
+      className="fades -mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto py-1 ps-5 pe-3.5 [scrollbar-gutter:stable] empty:hidden"
+    >
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -59,11 +78,7 @@ export function Dialog(props: DialogProps) {
               {props.description}
             </BaseDialog.Description>
           )}
-          {/* Long content scrolls here, so the title and the buttons stay in the window. It reaches the
-              dialog's sides, as the scrolling would cut a focus ring or a row that stands out there. */}
-          <div className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1 empty:hidden">
-            {props.children}
-          </div>
+          <Content>{props.children}</Content>
           <div className="mt-2 flex flex-wrap justify-end gap-2">{props.footer}</div>
         </BaseDialog.Popup>
       </BaseDialog.Portal>

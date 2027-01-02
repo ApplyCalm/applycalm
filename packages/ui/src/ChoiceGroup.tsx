@@ -19,6 +19,8 @@ interface ChoiceGroupProps<V extends string> {
   readonly hideLabel?: boolean;
   /** The choice stands, but does nothing now, so it takes no press. */
   readonly disabled?: boolean;
+  /** As wide as what holds it, in equal parts, such as over the picture it changes. */
+  readonly fill?: boolean;
 }
 
 /** A row of named choices with one current, all visible at once (DESIGN.md, rule 24). */
@@ -29,6 +31,7 @@ export function ChoiceGroup<V extends string>({
   onChange,
   hideLabel = false,
   disabled = false,
+  fill = false,
 }: ChoiceGroupProps<V>) {
   const labelId = useId();
   return (
@@ -44,7 +47,7 @@ export function ChoiceGroup<V extends string>({
         value={value}
         disabled={disabled}
         onValueChange={(next) => (next === null ? undefined : onChange(next))}
-        className="inline-flex min-h-9 w-fit flex-wrap gap-1 rounded-control border border-line-strong bg-surface p-0.5"
+        className={`inline-flex min-h-9 flex-wrap gap-1 rounded-control border border-line-strong bg-surface p-0.5 ${fill ? "w-full *:flex-1 *:justify-center" : "w-fit"}`}
       >
         {choices.map((choice) => (
           <Radio.Root

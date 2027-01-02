@@ -5,10 +5,10 @@ import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
 import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts";
 import { dayAndClock, isolated } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
-import { onWindows } from "../../shortcuts.ts";
 import { systemHere } from "../background-words.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
+import { AccessNote, isServed } from "./AccessNote.tsx";
 import { AddPhone } from "./AddPhone.tsx";
 import { PhoneAway, ServerRow, TailscaleRow } from "./Away.tsx";
 import { awakeWords } from "./awake-words.ts";
@@ -34,55 +34,6 @@ type Run = (action: Promise<void>, failed?: Failed) => void;
 /** On as saved. After an Off that was not saved it is neither, and the person can press both. */
 const chosenOf = ({ state }: PhonesView["access"]) =>
   state === "offNotSaved" ? null : state === "off" ? "off" : "on";
-
-/** Whether the phones that know the way can come through ApplyCalm's own server now. */
-const isServed = (away: PhonesView["away"]) => away?.choice === "on" && away.trouble === undefined;
-
-/** Why no phone can connect at home though Phone access is on, or what the firewall may ask. */
-function AccessNote({
-  access,
-  served,
-  connected,
-  onOtherPort,
-}: {
-  readonly access: PhonesView["access"];
-  readonly served: boolean;
-  /** A phone is here, so the firewall lets them in. */
-  readonly connected: boolean;
-  readonly onOtherPort: () => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  const taken = access.state === "portTaken" || "taken" in access;
-  if (access.state === "off" || (access.state === "on" && !taken && connected)) return null;
-  if (access.state === "on" && !taken)
-    return (
-      <p className="text-small text-ink-muted">
-        {onWindows() ? t("settings.phones.firewallWindows") : t("settings.phones.firewall")}
-      </p>
-    );
-  const says = {
-    offNotSaved: t("settings.phones.offNotSaved"),
-    noAddress: served ? t("settings.phones.noAddressServer") : t("settings.phones.noAddress"),
-    failed: t("settings.phones.notStarted"),
-    portTaken: served ? t("settings.phones.portTakenServer") : t("settings.phones.portTaken"),
-    on: served ? t("settings.phones.portTakenPartlyServer") : t("settings.phones.portTakenPartly"),
-  };
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="text-small text-danger">
-        {says[access.state]}
-      </p>
-      {taken ? (
-        <>
-          <Button size="small" onClick={onOtherPort}>
-            {t("settings.phones.otherPort")}
-          </Button>
-          <p className="text-small text-ink-muted">{t("settings.phones.portTakenHelp")}</p>
-        </>
-      ) : null}
-    </div>
-  );
-}
 
 function AccessRow({
   access,
@@ -371,7 +322,10 @@ export function Phones({ view, codeEnded, actions, look }: PhonesProps) {
           {...{ view, look, actions, run }}
           failed={failed !== undefined}
           focusAfter={guide}
-          onClose={() => setGuided(false)}
+          onClose={() => {
+            setFailed(undefined);
+            setGuided(false);
+          }}
         />
       ) : null}
       {pairing === null ? null : (

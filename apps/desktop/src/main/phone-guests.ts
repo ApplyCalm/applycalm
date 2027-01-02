@@ -28,8 +28,8 @@ export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   readonly meeting: Pick<PhoneMeeting, "keyFor" | "kept"> | undefined;
   readonly live: PhoneLive;
   readonly changed: () => void;
-  /** Hears that `phone` was told where this computer is, and whether it came over Tailscale. */
-  readonly welcomed: (phone: number, place: Computer, overTailscale: boolean) => Promise<void>;
+  /** Hears that `phone` came over Tailscale to this computer at `place`. */
+  readonly cameOverTailscale: (phone: number, place: Computer) => Promise<void>;
   /** Takes back what a phone the person removed still waits for. */
   readonly removed: (phone: number) => Promise<void>;
   readonly failed: (error: unknown) => void;
@@ -340,6 +340,7 @@ export class PhoneGuests {
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
     await this.#welcome(guest);
+    this.#notesWay(guest, id);
     if (!isGone(guest)) guest.beats?.start();
     this.#needs.forget();
     this.#tabLocked = this.#options.live.locked() === "ownSetup";
@@ -359,7 +360,12 @@ export class PhoneGuests {
     await guest.end.allow(welcome);
     guest.welcome = welcome;
     this.#sits(guest);
-    await this.#options.welcomed(guest.phone, here, guest.overTailscale);
+  }
+
+  /** Only Settings shows it, so the phone does not wait for it and goes on without it. */
+  #notesWay({ overTailscale }: Guest, id: number): void {
+    const { cameOverTailscale, failed, place } = this.#options;
+    if (overTailscale) void cameOverTailscale(id, place()).catch(failed);
   }
 
   /** The phone hangs up right after it asks for this, so its connection is not waited for. */
