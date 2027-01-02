@@ -132,7 +132,9 @@ void test(
       beside: held,
       // The page checks the date for longer than the typing waits, and sends the form after the key.
       late: held,
-      ups: { trial: 1, sent: 1, proof: 0, taste: 0, roast: 1, stall: 1 },
+      // It asked as the form still missed an answer, which the page then gave itself.
+      later: { answer: ACTED, held: 1 },
+      ups: { trial: 1, sent: 1, proof: 0, taste: 0, roast: 1, stall: 1, move: 1 },
     });
     assert.deepEqual(
       own.requests.filter(({ method }) => method !== "GET").map(({ path }) => path),
