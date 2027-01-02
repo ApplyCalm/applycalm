@@ -295,7 +295,7 @@ void test(
     openedNewCv(ready(), async ({ guest, cv, shown }) => {
       void cv.read();
       await answers(guest, ["readCvImport", 1], "agentChanged");
-      const claude = { provider: "claude", model: "claude/opus" } as const;
+      const claude = { ...AGENT, provider: "claude", model: "claude/opus" } as const;
       await answers(guest, ["getCvImport", 2], { now: { ...ready(), agent: claude }, saved: null });
       await shown(
         ({ now, told }) =>

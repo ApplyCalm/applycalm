@@ -16,7 +16,6 @@ import { phoneImport } from "../../src/main/phone-import.ts";
 import { BYTES, FILE, finds, importOn } from "./kept-import.ts";
 
 export const digest = createHash("sha256").update(BYTES).digest("hex");
-export const CODEX = { provider: "codex", model: null } as const;
 const wired = Schema.encodeUnknownSync(Schema.fromJsonString(PhoneCvImport));
 const heard = Schema.decodeUnknownSync(Schema.fromJsonString(PhoneCvImport));
 
@@ -41,6 +40,12 @@ export function phoneOn(harness: () => ReturnType<typeof fakeHarness> = finds) {
     const read = (await now()).now;
     return "import" in read ? read.import : assert.fail(`There is no import, but ${read.kind}`);
   };
+  /** The name of the import, and who would read its file, as a phone names both with its press. */
+  const shownTo = async () => {
+    const read = (await now()).now;
+    assert.ok(read.kind === "file" && read.agent !== null);
+    return { import: read.import, to: read.agent };
+  };
   /** The review, once the AI is done with the file. */
   const reviewed = async (asker = rana) => {
     for (;;) {
@@ -60,10 +65,11 @@ export function phoneOn(harness: () => ReturnType<typeof fakeHarness> = finds) {
     assert.ok("input" in read);
     return { import: of, mark, kept: read.input };
   };
-  const reads = async () => phones.read({ import: await keyNow(), to: CODEX }, rana);
+  const reads = async (asker = rana) => phones.read(await shownTo(), asker);
   const saved = async () => ({
     cvs: await made.workspace(listCvs),
     entries: await made.workspace(listEntries),
   });
-  return { ...made, phones, rana, faults, sends, now, keyNow, reviewed, saveOf, reads, saved };
+  const does = { sends, now, keyNow, shownTo, reviewed, saveOf, reads, saved };
+  return { ...made, ...does, phones, rana, faults };
 }

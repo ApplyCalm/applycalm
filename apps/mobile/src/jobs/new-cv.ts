@@ -4,11 +4,11 @@
 import {
   CvImportPressed,
   CvImportSaved,
+  type CvReader,
   type ImportNow,
   NewCvAnswer,
   PhoneCvImport,
 } from "@applycalm/core/phone-link/cv-import";
-import type { PhoneAgent } from "@applycalm/core/phone-link/find-jobs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import type { CallEnd } from "@applycalm/core/phone-side/calls";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
@@ -73,7 +73,7 @@ export interface NewCvShown {
 }
 
 type Press =
-  | { readonly kind: "read"; readonly import: string; readonly to: PhoneAgent }
+  | { readonly kind: "read"; readonly import: string; readonly to: CvReader }
   | { readonly kind: "stop" | "drop" | "save"; readonly import: string };
 
 /** What the next read of the import has to tell of. */

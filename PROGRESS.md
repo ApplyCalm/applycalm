@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A phone's yes to have its CV file read holds for the Codex account and the AI provider it was said for. Another account looked the same to the computer, so the file went there without a word. Now the phone asks again (Next 1160, council on `phone-new-cv`).
 - 2027-01-02 A phone's Save of a new CV that names no CV, or two of them, is refused before anything is written. It wrote the entries and contact details first and said no after that (Next 1160, council on `phone-new-cv`).
 - 2027-01-02 A phone's press to read or remove its CV file reaches that file alone. A file the computer still opens, or one that took the place of the first, is left as it is.
 - 2027-01-02 Every place on the phone where a person needs a first CV now has a button to make one from a file: an empty My profile, Prepare applications, How you fit and an application that stopped for want of a CV. Needs you no longer sends them to the computer for it, and Help says that the phone can do it. In the review a job's line is lighter than its heading, and a stopped run has the app's own stop mark.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The guide to Tailscale has three steps, of which the one the person is at stands open and says whom it waits for. A phone now says itself that it keeps the computer's address there, and one phone that came is enough.
 - 2027-01-02 The phone names the three steps that set up Tailscale, with a button to it in the App Store or Google Play: in Help, and under the notice that the computer can't be reached.
 - 2027-01-02 Settings has a guide for a person who never set up Tailscale: five numbered steps with a button each, which tick themselves. The row says whether Tailscale is on at this computer, and for each phone whether it has come that way, has the address or still has to open ApplyCalm once at home. What each phone heard is kept in phone-tailscale.json.
-- 2027-01-02 An end-to-end file asks once whether the app came to the front, in its last test, and a second question fails on every system. Two files asked more often, which failed on Windows and hardly watched the later tests on a Mac (found beside the Electron update).
