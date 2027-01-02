@@ -8,22 +8,26 @@ import type { Screens } from "../../screens.ts";
 import { WhyNot } from "../cv/FileParts.tsx";
 import { whyNoNewFile } from "./new-cv-words.ts";
 
-/** Why the computer did not take the file. No phone makes text of a scan, so that one has another way
- * on beside it. */
-export function WhyNoNewFile({ told }: { readonly told: NewCvTold | undefined }) {
+interface ToldProps {
+  readonly told: NewCvTold | undefined;
+}
+
+/** Why the computer did not take the file. */
+export function WhyNoNewFile({ told }: ToldProps) {
+  const { t } = useTranslation();
+  const why = whyNoNewFile(t, told);
+  return why === undefined ? null : <WhyNot text={why} stopped={told === "fileStopped"} />;
+}
+
+/** Another way on for a person whose only file is a scan, since no phone makes text of one. */
+export function ByHand({ told }: ToldProps) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
-  const why = whyNoNewFile(t, told);
-  if (why === undefined) return null;
+  if (told !== "filePictures") return null;
   return (
     <>
-      <WhyNot text={why} stopped={told === "fileStopped"} />
-      {told === "filePictures" ? (
-        <>
-          <Words>{t("newCv.byHand")}</Words>
-          <Button label={t("cvs.openProfile")} onPress={() => navigation.navigate("profile")} />
-        </>
-      ) : null}
+      <Words>{t("newCv.byHand")}</Words>
+      <Button label={t("cvs.openProfile")} onPress={() => navigation.navigate("profile")} />
     </>
   );
 }

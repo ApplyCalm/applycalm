@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 On the phone, a PDF that holds only pictures of text keeps Choose a file as its first button, with My profile under it. The pictures of a new CV's pages are new, in light English and dark Arabic.
 - 2027-01-02 On the phone, phone numbers, email addresses and links in the Arabic check of a new CV read from left to right.
 - 2027-01-02 On the phone, an application that stopped for want of a CV leads on with Try again once a CV is there, and a saved CV says where its facts are.
 - 2027-01-02 On the phone, a file that waits for a new CV has its row in Needs you and counts on the tab, and its row reads the same there and over the CVs.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 Copy and the zoom no longer end the reading of a job list, nor the wait for a site's thanks after the person sent a form (Next 1509, 1510).
 - 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.
-- 2027-01-02 Settings says when the phones on show may be out of date, and Phone access can still be turned off then. The guide to Tailscale offers Add a phone beside one that was added before, and an old entry says that a newer one has its name (council on the guide, round 1).
