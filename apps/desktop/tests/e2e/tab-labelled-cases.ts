@@ -93,6 +93,37 @@ async function groupsOf(on: Case) {
   return { hidden, theirs: theirsIn(tree), ticks };
 }
 
+/**
+ * Each choice of a page whose groups have no name, as the read shows it, with whether it has a ref
+ * of the search for hidden ones, and what a tick of some answers.
+ */
+async function askedOf(on: Case) {
+  await open(on, "asked");
+  const tree = await treeOf(on.reader);
+  const lines = elementLinesOf(tree).filter(({ seen }) =>
+    ["checkbox", "radio"].includes(seen.role),
+  );
+  const shown = lines.map(({ index, ref = "" }) => {
+    const line = (tree.split("\n")[index] ?? "").trim().replace(/ \[ref=\w+\]/, "");
+    return `${line.replace(/^- /, "")}${ref === "" ? " no ref" : ""}`;
+  });
+  const tick = (name: string) => {
+    const ref = lines.find(({ seen }) => seen.name === name)?.ref ?? "";
+    return actTab(on.reader, scopeOf(on), { kind: "check", ref, checked: true });
+  };
+  const ticks = [];
+  for (const name of ["February", "April", "A friend", "I agree to the rules", "Employee"])
+    ticks.push(await tick(name));
+  // The page asks something private of the same choices now.
+  await inPage(
+    on.page,
+    `for (const each of document.querySelectorAll("p"))
+      if (each.textContent.startsWith("How")) each.textContent = "Date of birth";`,
+  );
+  const now = elementLinesOf(await treeOf(on.reader)).find(({ seen }) => seen.name === "A friend");
+  return { shown, ticks, asksAnew: now?.ref ?? "no ref" };
+}
+
 async function privateOf(on: Case) {
   const hidden = await hiddenOf(on, "private");
   const tree = await treeOf(on.reader);
@@ -249,6 +280,7 @@ async function casesOf(on: Case) {
   return {
     private: await privateOf(on),
     groups: await groupsOf(on),
+    asked: await askedOf(on),
     frame: await hiddenOf(on, "frame"),
     bare: await hiddenOf(on, "bare"),
     sides: [await hiddenOf(on, "sides"), await hiddenOf(on, "sides", "&lang=ar")],

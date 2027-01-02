@@ -6,6 +6,7 @@ import { type OwnQuestion, questionIn } from "./guard/first-option.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
 import { rememberingLast } from "./last-few.ts";
+import { withQuestions } from "./over-choices.ts";
 import { partReader } from "./part-kind.ts";
 import { depthOf, elementOf, keyPartsOf, partsOf, spaced, wordsIn } from "./read-line.ts";
 import { GROUP_ROLES, LIST_ROLES } from "./read-roles.ts";
@@ -39,7 +40,8 @@ export interface Seen {
   readonly beside?: string;
   /**
    * For a field that names only a part, as "Number": the words over its group that name an ID. For a
-   * list with no name whose answer may stand beside it: the words over both that ask for it.
+   * list with no name whose answer may stand beside it: the words over both that ask for it. For a
+   * choice whose group has no name: the words over the choices beside it that only the person answers.
    */
   readonly under?: string;
   /**
@@ -267,7 +269,7 @@ function withBeside(
     asked.set(element.index, { words, groups, ...(depth === undefined ? {} : { depth }) });
     return { ...element, seen: { ...element.seen, ...seen, ...insideOf(read, element) } };
   });
-  return withUnder(read, shown);
+  return withQuestions(read, withUnder(read, shown));
 }
 
 function linesOf(tree: string, lists: ListButtons = new Map()): readonly ElementLine[] {
