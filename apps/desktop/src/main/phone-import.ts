@@ -256,6 +256,8 @@ function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
       checkStill(asker);
       // Once another Save is under way, what this phone showed is as good as over.
       if (!hand.stands(given.import) || kept.standing().kind !== "review") return "changedSince";
+      // The computer's own page can leave a file's CV out and keep its entries. A phone has the one CV.
+      if (given.kept.cvs.length !== 1) throw new Refused("A phone saves the one CV of its file.");
       const agrees: PhoneSave["agrees"] = (review, values) => {
         checkStill(asker);
         return markOf(given.import, review, values) === given.mark;
