@@ -6,6 +6,7 @@ import type { Settings } from "../shared/settings.ts";
 import type { KeptImport } from "./cv-import-kept.ts";
 import type { QuitAsk } from "./quit-ask.ts";
 import { quitBox } from "./quit-box.ts";
+import { holdsShutdown } from "./shutdown.ts";
 
 interface Asked extends Pick<KeptImport, "loses" | "settled"> {
   readonly quit: QuitAsk;
@@ -50,5 +51,8 @@ export function askBeforeQuit(window: BrowserWindow, text: i18n, asked: Asked): 
   // A shutdown waits for no box, nor does a sign-out on Windows, which tells its windows, or macOS.
   // A Linux desktop that closes each window as the person signs out looks like their own close.
   window.on("session-end", quit.signalled);
-  powerMonitor.on("shutdown", quit.signalled);
+  powerMonitor.on("shutdown", (...told: readonly unknown[]) => {
+    quit.signalled();
+    holdsShutdown(told[0], process.platform);
+  });
 }

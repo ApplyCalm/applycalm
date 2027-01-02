@@ -25,10 +25,10 @@ const FRAME_DRAWN = `new Promise((ends) => {
 /**
  * Lets a watched tab draw in a window nobody can see, or ends that: one the person closed while the
  * app goes on, one behind another window or a locked screen. Chromium on Windows stops drawing in
- * each of them, and a picture asked for then never comes. The other systems draw on.
+ * each of them and on Linux in a closed one, and a picture asked for then never comes. A Mac draws on.
  */
 export function drawsUnseen(page: WebContents, draws: boolean): void {
-  if (process.platform === "win32") page.setBackgroundThrottling(!draws);
+  if (process.platform !== "darwin") page.setBackgroundThrottling(!draws);
 }
 
 // How often to look whether a frame that has yet to answer is still there, as one that goes or

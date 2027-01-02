@@ -25,7 +25,8 @@ app.on("browser-window-created", (_event, window) => {
   const cues = new Map<string, () => unknown>([
     [DOCK, () => app.emit("activate")],
     [CLOSE, () => window.close()],
-    [SHUTS, () => powerMonitor.emit("shutdown")],
+    // Linux alone lets an app hold a shutdown, by the event that Electron hands on.
+    [SHUTS, () => powerMonitor.emit("shutdown", { preventDefault: () => happened("holds") })],
     [
       FULL,
       () => {

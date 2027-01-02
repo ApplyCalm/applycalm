@@ -14,22 +14,19 @@ import {
 import { choicesOf } from "../../shared/choices.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { useLocale } from "../i18n.ts";
-import { onMac, onWindows } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
 import {
   heldOn,
   oftenWords,
   profilesOn,
   rulesInWords,
-  type System,
+  systemHere,
   tellsLowPower,
 } from "./background-words.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { OnOffRow } from "./WhileWorking.tsx";
-
-const systemHere = (): System => (onMac() ? "mac" : onWindows() ? "windows" : "other");
 
 const chosenIn = (settings: Settings): BackgroundChoice => choicesOf(settings).background;
 
