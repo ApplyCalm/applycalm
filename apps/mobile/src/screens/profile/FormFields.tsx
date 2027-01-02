@@ -56,7 +56,10 @@ function theirPay(t: TFunction, { base }: FormDraft, language: Language): string
 }
 
 /** A part with no text field of its own, which the page moves to as it does to one. */
-function Mended({ tries, children }: Pick<FieldProps, "tries"> & { readonly children: ReactNode }) {
+export function Mended({
+  tries,
+  children,
+}: Pick<FieldProps, "tries"> & { readonly children: ReactNode }) {
   const { part, brings } = useOverKeyboard();
   useEffect(() => {
     if (tries > 0) brings();

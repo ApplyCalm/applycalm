@@ -23,6 +23,7 @@ import { ChooseFile } from "./new-cv/ChooseFile.tsx";
 import { FileThere } from "./new-cv/FileThere.tsx";
 import { NewCvPinned } from "./new-cv/NewCvPinned.tsx";
 import { Reading } from "./new-cv/Reading.tsx";
+import { Review } from "./new-cv/Review.tsx";
 import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 /** The computer has files of its own in its one import, or builds a CV with the agent. */
@@ -105,14 +106,6 @@ function TooOld() {
   );
 }
 
-/** What the AI found waits for the person. */
-function Found() {
-  const { t } = useTranslation();
-  return (
-    <Notice icon={Monitor} tone="success" title={t("newCv.found")} help={t("newCv.foundHelp")} />
-  );
-}
-
 function Inside({ now }: { readonly now: NewCvNow }) {
   const { now: at, end, sending } = now;
   if (end !== undefined) return <Ended now={now} />;
@@ -122,8 +115,8 @@ function Inside({ now }: { readonly now: NewCvNow }) {
   if (at.kind === "none") return <ChooseFile now={now} />;
   if (at.kind === "other") return <OtherOpen open={now.open} />;
   if (at.kind === "file") return <FileThere now={now} at={at} />;
-  if (at.kind === "reading") return <Reading now={now} at={at} />;
-  return <Found />;
+  // The review is a page of its own, with Save at its edge.
+  return at.kind === "reading" ? <Reading now={now} at={at} /> : null;
 }
 
 /** A new CV from a file on this phone. */
@@ -149,6 +142,8 @@ export function NewCv({ navigation }: NativeStackScreenProps<Screens, "newCv">) 
         <TooOld />
       </Page>
     );
+  if (now.draft !== undefined && end === undefined && now.sending !== "file")
+    return <Review key={now.draft.base.import} now={now} draft={now.draft} />;
   return (
     <Page pinned={<NewCvPinned now={now} />}>
       <Inside now={now} />

@@ -14,6 +14,7 @@ import { SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useComputerNow, useHeld, useLinePresses, useLink } from "../use.ts";
 import { ToldBanner } from "./application/Told.tsx";
 import { useAfterInitial } from "./ApplicationRow.tsx";
+import { NewCvRow } from "./cvs/NewCvRow.tsx";
 import { NewJobs } from "./finds/NewJobs.tsx";
 import { atWorkBeside } from "@applycalm/core/phone-side/line-rows";
 import { LineCard } from "./LineCard.tsx";
@@ -87,9 +88,11 @@ function Lists({ view, now }: ListsProps) {
   const { sending } = useLinePresses();
   const atWork = atWorkBeside(view.atWork, line);
   const fresh = view.newJobs?.fresh ?? [];
+  const isCvWaiting = view.cvImport?.kind === "review";
   return (
     <>
-      <List waiting={waiting} now={now} />
+      {isCvWaiting ? <NewCvRow /> : null}
+      {isCvWaiting && waiting.length === 0 ? null : <List waiting={waiting} now={now} />}
       {fresh.length === 0 ? null : <NewJobs fresh={fresh} />}
       {line === undefined ? null : (
         <LineCard
