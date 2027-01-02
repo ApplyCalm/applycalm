@@ -12,6 +12,7 @@ import { SettingsSection } from "../SettingsSection.tsx";
 import { AddPhone } from "./AddPhone.tsx";
 import { PhoneAway, ServerRow, TailscaleRow } from "./Away.tsx";
 import { awakeWords } from "./awake-words.ts";
+import { TailscaleGuide } from "./TailscaleGuide.tsx";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
 export type PhoneActions = Omit<PhonesBridge, "getPhones" | "onPhonesChanged">;
@@ -21,6 +22,8 @@ interface PhonesProps {
   /** The code on show is too old to use. */
   readonly codeEnded: boolean;
   readonly actions: PhoneActions;
+  /** Reads the phones again now. */
+  readonly look: () => void;
 }
 
 /** The press that did not work: Off, away from home, Remove by the name of its phone, or any other. */
@@ -269,19 +272,25 @@ function YourPhones({
 
 /** Whether phones may connect, how a new one is added, and what lets them connect away from home. */
 function AccessSection({
-  view: { access, away, tailscale, phones },
+  view,
   actions,
   run,
   add,
+  guide,
+  onGuide,
   after,
 }: {
   readonly view: PhonesView;
   readonly actions: PhoneActions;
   readonly run: Run;
   readonly add: RefObject<HTMLButtonElement | null>;
+  /** The button of the guide to Tailscale. */
+  readonly guide: RefObject<HTMLButtonElement | null>;
+  readonly onGuide: () => void;
   readonly after: ReactNode;
 }) {
   const { t } = useTranslation();
+  const { access, away, phones } = view;
   return (
     <SettingsSection
       title={t("settings.phones.section")}
@@ -316,17 +325,19 @@ function AccessSection({
           onTurn={(on) => run(actions.turnPhonesAway(on), "away")}
         />
       )}
-      <TailscaleRow tailscale={tailscale} away={away} />
+      <TailscaleRow view={view} opener={guide} onGuide={onGuide} />
     </SettingsSection>
   );
 }
 
 /** Settings' Phones: Phone access, adding a phone and the phones allowed (ARCHITECTURE §8). */
-export function Phones({ view, codeEnded, actions }: PhonesProps) {
+export function Phones({ view, codeEnded, actions, look }: PhonesProps) {
   const { t } = useTranslation();
   const { access, away, phones, pairing } = view;
   const [failed, setFailed] = useState<Failed | undefined>(undefined);
   const add = useRef<HTMLButtonElement>(null);
+  const guide = useRef<HTMLButtonElement>(null);
+  const [guided, setGuided] = useState(false);
   const run: Run = (action, what = "other") => {
     setFailed(undefined);
     action.catch(() => setFailed(what));
@@ -339,7 +350,14 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
   const trouble = inFirst ? <Trouble>{t("settings.phones.failed")}</Trouble> : null;
   return (
     <>
-      <AccessSection view={view} actions={actions} run={run} add={add} after={trouble} />
+      <AccessSection
+        {...{ view, actions, run, add, guide }}
+        onGuide={() => {
+          setFailed(undefined);
+          setGuided(true);
+        }}
+        after={trouble}
+      />
       {access.state === "off" && phones.length === 0 ? null : (
         <YourPhones
           view={view}
@@ -347,6 +365,15 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
           onRemove={({ id, name }) => run(actions.removePhone(id), { stays: name })}
         />
       )}
+      {/* A phone added from the guide brings the person back to it. */}
+      {guided && pairing === null ? (
+        <TailscaleGuide
+          {...{ view, look, actions, run }}
+          failed={failed !== undefined}
+          focusAfter={guide}
+          onClose={() => setGuided(false)}
+        />
+      ) : null}
       {pairing === null ? null : (
         <AddPhone
           // Each step is a dialog of its own, so its title is read aloud as it comes.

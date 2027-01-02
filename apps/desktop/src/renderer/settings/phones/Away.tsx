@@ -1,6 +1,7 @@
-import { CircleCheck, Unplug } from "lucide-react";
+import { Circle, CircleCheck, Unplug } from "lucide-react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { ChoiceGroup, Icon } from "@applycalm/ui";
+import { Button, ChoiceGroup, Icon } from "@applycalm/ui";
 import type { Phone, PhonesAway, PhonesView } from "../../../shared/phones.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 
@@ -53,9 +54,47 @@ export function ServerRow({
   );
 }
 
-/** Whether the phones reach this computer over Tailscale, and what that takes. */
-export function TailscaleRow({ tailscale, away }: Pick<PhonesView, "tailscale" | "away">) {
+/** What is known of each phone's way over Tailscale. Only one that came has the tick. */
+function PhoneWays({ phones }: Pick<PhonesView, "phones">) {
   const { t } = useTranslation();
+  const says = {
+    came: t("settings.phones.overCame"),
+    told: t("settings.phones.overTold"),
+    notYet: t("settings.phones.overNotYet"),
+  };
+  const known = phones.flatMap(({ id, name, tailscale }) =>
+    tailscale === null ? [] : [{ id, name, tailscale }],
+  );
+  if (known.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2 text-small">
+      {known.map(({ id, name, tailscale }) => (
+        <li key={id} className="flex items-start gap-2">
+          <Icon
+            icon={tailscale === "came" ? CircleCheck : Circle}
+            className={`mt-0.5 ${tailscale === "came" ? "text-success" : "text-ink-muted"}`}
+          />
+          <div className="flex min-w-0 flex-col items-start">
+            <bdi className="wrap-anywhere text-ink">{name}</bdi>
+            <span className="text-pretty text-ink-muted">{says[tailscale]}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface TailscaleRowProps {
+  readonly view: PhonesView;
+  /** The button that opens the guide, which takes the focus back after it. */
+  readonly opener: RefObject<HTMLButtonElement | null>;
+  readonly onGuide: () => void;
+}
+
+/** Whether Tailscale is on at this computer, what is known of each phone, and the guide to it. */
+export function TailscaleRow({ view, opener, onGuide }: TailscaleRowProps) {
+  const { t } = useTranslation();
+  const { tailscale, away, phones } = view;
   const howTo =
     away === null ? t("settings.phones.awayOff") : t("settings.phones.tailscaleInstead");
   return (
@@ -64,15 +103,22 @@ export function TailscaleRow({ tailscale, away }: Pick<PhonesView, "tailscale" |
       title={away === null ? t("settings.phones.away") : t("settings.phones.tailscale")}
       description={tailscale ? t("settings.phones.awayOn") : howTo}
       control={
-        <span className="flex items-center gap-1 text-small text-ink">
-          <Icon
-            icon={tailscale ? CircleCheck : Unplug}
-            className={tailscale ? "text-success" : "text-ink-muted"}
-          />
-          {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
-        </span>
+        <>
+          <span className="flex items-center gap-1 text-small text-ink">
+            <Icon
+              icon={tailscale ? CircleCheck : Unplug}
+              className={tailscale ? "text-success" : "text-ink-muted"}
+            />
+            {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
+          </span>
+          <Button ref={opener} size="small" onClick={onGuide}>
+            {t("settings.phones.guide.open")}
+          </Button>
+        </>
       }
-    />
+    >
+      {tailscale ? <PhoneWays phones={phones} /> : null}
+    </SettingsRow>
   );
 }
 

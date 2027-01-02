@@ -24,13 +24,15 @@ interface QrCodeProps {
   readonly text: string;
   /** What a screen reader says in place of the picture. */
   readonly name: string;
+  /** For a short text, whose squares are large enough at this size. */
+  readonly small?: boolean;
 }
 
 /**
  * `text` as a QR code. Its ground stays light in dark mode and in a contrast theme of the system,
  * as many cameras read no other.
  */
-export function QrCode({ text, name }: QrCodeProps) {
+export function QrCode({ text, name, small = false }: QrCodeProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     if (canvas.current !== null) draw(canvas.current, text);
@@ -42,7 +44,7 @@ export function QrCode({ text, name }: QrCodeProps) {
       aria-label={name}
       data-part="phone-qr"
       data-paper=""
-      className="size-60 shrink-0 self-center rounded-control border border-line bg-raised text-ink forced-color-adjust-none"
+      className={`${small ? "size-40" : "size-60"} shrink-0 self-center rounded-control border border-line bg-raised text-ink forced-color-adjust-none`}
     />
   );
 }

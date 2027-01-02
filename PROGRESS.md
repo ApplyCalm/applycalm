@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Settings has a guide for a person who never set up Tailscale: five numbered steps with a button each, which tick themselves. The row says whether Tailscale is on at this computer, and for each phone whether it has come that way, has the address or still has to open ApplyCalm once at home. What each phone heard is kept in phone-tailscale.json.
 - 2027-01-02 An end-to-end file asks once whether the app came to the front, in its last test, and a second question fails on every system. Two files asked more often, which failed on Windows and hardly watched the later tests on a Mac (found beside the Electron update).
 - 2027-01-02 Let the test of an organisation's file pass on Windows: it asked twice whether the app came to the front, and the second time got no answer
 - 2027-01-02 Update Electron from 45.7.0 to 45.8.3, which brings the security fixes of Chromium and V8 up to 2026-12-29
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 Under an ID's heading "Enter the number" and "Write the date here" stay the person's, as "Number" and "Date" do, in every language of the word lists. "Enter the number of years" and "Enter your phone number" there stay the agent's.
 - 2027-01-02 The agent chooses an ordinary option such as "Ваше мiсто", written with a Latin "i", in a list a page draws and in a list with no name after a birth date. One that is odd for another reason, such as "ВIС", stays the person's (Next 879).
 - 2027-01-02 The agent fills "Expected monthly salary in NIS (numbers only)". The words in brackets made the guard take NIS for an identity number (Next 551).
-- 2027-01-02 A text box that a page builds itself stays the person's when the page renames it while it holds text, also with no name of its own, and a read shows it as [hidden], so the agent no longer types over what they wrote there (Next 554).

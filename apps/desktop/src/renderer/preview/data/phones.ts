@@ -14,6 +14,7 @@ const ON: PhonesView = {
       here: true,
       notices: "on",
       away: null,
+      tailscale: "came",
     },
     {
       id: "2",
@@ -22,12 +23,13 @@ const ON: PhonesView = {
       here: false,
       notices: null,
       away: null,
+      tailscale: "notYet",
     },
   ],
   pairing: null,
 };
 /** Access that did not start has no phone connected. */
-const AWAY = ON.phones.map((phone) => ({ ...phone, here: false }));
+const AWAY = ON.phones.map((phone) => ({ ...phone, here: false, tailscale: null }));
 const OFF: PhonesView = {
   access: { state: "off" },
   tailscale: false,
@@ -35,12 +37,14 @@ const OFF: PhonesView = {
   phones: [],
   pairing: null,
 };
+/** The same phones while Tailscale is off at the computer. */
+const NO_TAILSCALE = ON.phones.map((phone) => ({ ...phone, tailscale: null }));
 /** A build that knows ApplyCalm's own server, where one phone has not been home since. */
 const SERVED: PhonesView = {
   ...ON,
   tailscale: false,
   away: { choice: "on" },
-  phones: ON.phones.map((phone) => ({ ...phone, away: phone.here })),
+  phones: NO_TAILSCALE.map((phone) => ({ ...phone, away: phone.here })),
 };
 const AWAY_SERVED = SERVED.phones.map((phone) => ({ ...phone, here: false }));
 const troubled = (trouble: AwayTrouble): PhonesView => ({
@@ -66,13 +70,13 @@ const VIEWS: Readonly<Record<string, PhonesView>> = {
   off: { ...ON, access: { state: "off" }, phones: AWAY },
   "notices-failing": { ...ON, phones: AWAY.map((phone) => ({ ...phone, notices: "failing" })) },
   "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
-  "away-off": { ...SERVED, away: { choice: "off" }, phones: ON.phones },
+  "away-off": { ...SERVED, away: { choice: "off" }, phones: NO_TAILSCALE },
   "away-on": SERVED,
-  "away-not-saved": { ...SERVED, away: { choice: "offNotSaved" }, phones: ON.phones },
+  "away-not-saved": { ...SERVED, away: { choice: "offNotSaved" }, phones: NO_TAILSCALE },
   "away-no-server": troubled("noServer"),
   "away-outdated": troubled("outdated"),
   "away-replaced": troubled("replaced"),
-  "away-unread": { ...troubled("unread"), phones: ON.phones },
+  "away-unread": { ...troubled("unread"), phones: NO_TAILSCALE },
   "away-no-address": { ...SERVED, access: { state: "noAddress" }, phones: AWAY_SERVED },
   "away-port-taken": { ...SERVED, access: { state: "portTaken" }, phones: AWAY_SERVED },
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },

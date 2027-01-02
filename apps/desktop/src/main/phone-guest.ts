@@ -10,6 +10,7 @@ export interface Guest {
   readonly call: number;
   readonly end: ComputerEnd;
   readonly known: () => void;
+  readonly overTailscale: boolean;
   /** Tells how old its words are, for a phone that came through ApplyCalm's own server. */
   readonly beats: Beats | undefined;
   /** The key it holds, once the connection is open. */
@@ -29,7 +30,9 @@ export interface Guest {
 }
 
 /** A caller that said nothing yet. */
-export const newGuest = (caller: Pick<Guest, "call" | "end" | "known" | "beats">): Guest => ({
+export const newGuest = (
+  caller: Pick<Guest, "call" | "end" | "known" | "overTailscale" | "beats">,
+): Guest => ({
   ...caller,
   key: undefined,
   phone: undefined,

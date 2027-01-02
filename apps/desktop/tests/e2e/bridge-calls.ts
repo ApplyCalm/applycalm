@@ -210,6 +210,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   stopPairing: true,
   answerPhone: true,
   removePhone: true,
+  openTailscalePage: true,
   onPhonesChanged: true,
   listLooks: true,
   getLook: true,
