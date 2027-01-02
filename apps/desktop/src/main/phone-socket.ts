@@ -12,6 +12,8 @@ export interface Caller {
   readonly wire: Wire;
   /** Ends the caller's five seconds, once it is known or the person is asked about it. */
   readonly known: () => void;
+  /** It called this computer's address on Tailscale. */
+  readonly overTailscale: boolean;
 }
 
 /** What a connection does with what its caller sends. */

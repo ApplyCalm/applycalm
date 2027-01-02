@@ -226,7 +226,10 @@ const MADE_UP_PHONES: PhoneActions = {
   stopPairing: () => Promise.resolve(),
   answerPhone: () => Promise.resolve(),
   removePhone: () => Promise.resolve(),
+  openTailscalePage: () => Promise.resolve(true),
 };
+/** Nothing changes in the preview, so a look finds the same. */
+const LOOKS = () => undefined;
 
 /** Outside agents' buttons in the preview, which change nothing. */
 const MADE_UP_OUTSIDE: OutsideActions = {
@@ -293,6 +296,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
               view={phonesView(phonesState, first)}
               codeEnded={phonesState === "ended"}
               actions={MADE_UP_PHONES}
+              look={LOOKS}
             />
           }
           outside={

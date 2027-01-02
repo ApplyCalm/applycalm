@@ -204,6 +204,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   stopPairing: () => done(PHONE_CHANNELS.stopPairing),
   answerPhone: (answer) => done(PHONE_CHANNELS.answerPhone, answer),
   removePhone: (id) => done(PHONE_CHANNELS.removePhone, id),
+  openTailscalePage: () => answeredTrue(PHONE_CHANNELS.openTailscalePage),
   onPhonesChanged: hears(PHONE_CHANNELS.phonesChanged),
   startJob: async (sent, to, search = null) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),

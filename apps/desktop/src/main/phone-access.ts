@@ -17,6 +17,7 @@ import { PhoneGuests, type GuestsOptions } from "./phone-guests.ts";
 import { computerKey } from "./phone-key.ts";
 import { type Opened, PhoneListener } from "./phone-listener.ts";
 import { PhoneMeeting } from "./phone-meeting.ts";
+import { PhoneTailscale } from "./phone-tailscale.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -56,6 +57,8 @@ export class PhoneAccess {
   readonly #guests: PhoneGuests;
   /** Where the phones away from home meet this computer (phone-meeting.ts). */
   readonly #meeting: PhoneMeeting | undefined;
+  /** What is known of each phone's way over Tailscale. */
+  readonly #tailscale: PhoneTailscale;
   #listener: PhoneListener;
   readonly #turns = oneAtATime();
   #key: KeyPair | undefined;
@@ -68,6 +71,7 @@ export class PhoneAccess {
   constructor(options: PhoneAccessOptions) {
     this.#options = options;
     const { server, removed } = options;
+    this.#tailscale = new PhoneTailscale(options);
     this.#meeting =
       server === undefined
         ? undefined
@@ -80,8 +84,9 @@ export class PhoneAccess {
     this.#guests = new PhoneGuests({
       ...options,
       meeting: this.#meeting,
+      welcomed: (phone, place, over) => this.#tailscale.heard(phone, place, over),
       removed: async (phone) => {
-        await Promise.all([removed(phone), this.#meeting?.sweep()]);
+        await Promise.all([removed(phone), this.#meeting?.sweep(), this.#tailscale.sweep()]);
       },
       place: () => ({
         ...this.#listener.place,
@@ -120,6 +125,8 @@ export class PhoneAccess {
   /** Listens again as the app starts, when the person had Phone access on. */
   async start(): Promise<void> {
     if (this.#saved()?.on === true) await this.#turns.inTurn(() => this.#begin());
+    // A workspace restored from a copy knows none of the phones from before.
+    await this.#tailscale.sweep();
   }
 
   turn(on: boolean): Promise<void> {
@@ -299,6 +306,7 @@ export class PhoneAccess {
           here: this.#guests.isHere(phone.id),
           notices: notices.get(phone.id) ?? null,
           away: (await this.#meeting?.knows(phone.id)) ?? null,
+          tailscale: await this.#tailscale.of(phone.id, this.#listener.place),
         })),
       ),
       pairing: this.#pairingShown(),

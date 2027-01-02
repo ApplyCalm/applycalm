@@ -7,6 +7,11 @@ export const PhoneIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 const PhoneNoticesSchema = Schema.Literals(["on", "failing", "outdated"]);
 export type PhoneNoticesGo = typeof PhoneNoticesSchema.Type;
 
+/** What is known of a phone's way over Tailscale: it has come that way, it was told this computer's
+ * address there, or neither. Whether Tailscale is on at the phone nobody can see from here. */
+const OverTailscaleSchema = Schema.Literals(["came", "told", "notYet"]);
+export type OverTailscale = typeof OverTailscaleSchema.Type;
+
 const PhoneSchema = Schema.Struct({
   id: Schema.String,
   /** What the phone calls itself. It came from outside, in any language. */
@@ -20,6 +25,8 @@ const PhoneSchema = Schema.Struct({
   /** It can also reach this computer through ApplyCalm's own server. Null while that is off or not
    * known. */
   away: Schema.NullOr(Schema.Boolean),
+  /** Null while this computer can't be reached over Tailscale. */
+  tailscale: Schema.NullOr(OverTailscaleSchema),
 });
 export type Phone = typeof PhoneSchema.Type;
 
@@ -92,6 +99,7 @@ export const PHONE_CHANNELS = {
   stopPairing: "phones:stop-pairing",
   answerPhone: "phones:answer",
   removePhone: "phones:remove",
+  openTailscalePage: "phones:open-tailscale-page",
   phonesChanged: "phones:changed",
 } satisfies Record<string, string>;
 
@@ -111,5 +119,7 @@ export interface PhonesBridge {
   readonly answerPhone: (answer: AnswerPhone) => Promise<void>;
   /** Removes an allowed phone and cuts it off at once. */
   readonly removePhone: (id: string) => Promise<void>;
+  /** Opens Tailscale's own download page in the person's browser, and answers whether it opened. */
+  readonly openTailscalePage: () => Promise<boolean>;
   readonly onPhonesChanged: (listener: () => void) => () => void;
 }

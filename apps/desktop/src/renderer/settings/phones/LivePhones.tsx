@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PhonesView } from "../../../shared/phones.ts";
 import { latestReads } from "../../latest.ts";
@@ -33,6 +33,7 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
   const { t } = useTranslation();
   const [view, setView] = useState<PhonesView | "failed" | undefined>(undefined);
   const again = useRef<() => Promise<void>>(undefined);
+  const look = useCallback(() => void again.current?.(), []);
   const pairing = view === undefined || view === "failed" ? null : view.pairing;
   const ended = useEnded(pairing?.state === "code" ? pairing.until : undefined);
   useEffect(() => {
@@ -66,5 +67,5 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
         />
       </SettingsSection>
     );
-  return <Phones view={view} codeEnded={ended} actions={window.applycalm} />;
+  return <Phones view={view} codeEnded={ended} actions={window.applycalm} look={look} />;
 }

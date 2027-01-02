@@ -28,6 +28,8 @@ export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   readonly meeting: Pick<PhoneMeeting, "keyFor" | "kept"> | undefined;
   readonly live: PhoneLive;
   readonly changed: () => void;
+  /** Hears that `phone` was told where this computer is, and whether it came over Tailscale. */
+  readonly welcomed: (phone: number, place: Computer, overTailscale: boolean) => Promise<void>;
   /** Takes back what a phone the person removed still waits for. */
   readonly removed: (phone: number) => Promise<void>;
   readonly failed: (error: unknown) => void;
@@ -94,7 +96,7 @@ export class PhoneGuests {
    * Meets a caller that knows nothing yet but this computer's address. One that came through
    * ApplyCalm's own server has to be the phone `must`, by its public key in base64url.
    */
-  meet(own: KeyPair, { wire, known }: Visitor, must?: string): Visit {
+  meet(own: KeyPair, { wire, ...caller }: Visitor, must?: string): Visit {
     // What the messages so far still wait for, such as a look in the store.
     let work = Promise.resolve();
     const step = (run: () => Promise<void>) => {
@@ -122,7 +124,7 @@ export class PhoneGuests {
             say: (number) => this.#sayTo(guest, { type: "beat", number }),
             gone: () => cut(guest),
           });
-    const guest: Guest = newGuest({ call: this.#calls, end, known, beats });
+    const guest: Guest = newGuest({ ...caller, call: this.#calls, end, beats });
     return {
       receive: async (frame) => {
         await end.receive(frame);
@@ -357,6 +359,7 @@ export class PhoneGuests {
     await guest.end.allow(welcome);
     guest.welcome = welcome;
     this.#sits(guest);
+    await this.#options.welcomed(guest.phone, here, guest.overTailscale);
   }
 
   /** The phone hangs up right after it asks for this, so its connection is not waited for. */

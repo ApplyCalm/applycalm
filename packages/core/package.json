@@ -177,6 +177,7 @@
     "./phone-link/lock-screen-texts": "./src/phone-link/lock-screen-texts.ts",
     "./phone-link/need-lines": "./src/phone-link/need-lines.ts",
     "./phone-link/app-address": "./src/phone-link/app-address.ts",
+    "./phone-link/tailscale-pages": "./src/phone-link/tailscale-pages.ts",
     "./phone-link/crypto": "./src/phone-link/crypto.ts",
     "./phone-link/codes": "./src/phone-link/codes.ts",
     "./phone-link/node-crypto": "./src/phone-link/node-crypto.ts"

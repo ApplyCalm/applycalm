@@ -3,6 +3,7 @@
 import { watchTab } from "@applycalm/browser-engine/pictures";
 import { SetNotices } from "@applycalm/core/phone-link/notices";
 import { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
+import { TAILSCALE_PAGES } from "@applycalm/core/phone-link/tailscale-pages";
 import { app, type BrowserWindow } from "electron";
 import { hostname } from "node:os";
 import { Schema } from "effect";
@@ -11,6 +12,7 @@ import type { ServedBrowser } from "./browser.ts";
 import type { ServedFinds } from "./find-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
+import { opened } from "./open-link.ts";
 import { ownServer } from "./own-server.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
@@ -101,6 +103,9 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   );
   handle(window, PHONE_CHANNELS.removePhone, PhoneIdSchema, (phone) =>
     access.remove(Number(phone)),
+  );
+  handle(window, PHONE_CHANNELS.openTailscalePage, Schema.Undefined, () =>
+    opened(TAILSCALE_PAGES.computer),
   );
   handlePhone(RENAME_PHONE, PhoneRenamed, (given, asker) => access.rename(given, asker));
   if (notices !== undefined)
