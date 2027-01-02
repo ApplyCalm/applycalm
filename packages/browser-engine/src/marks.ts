@@ -44,8 +44,11 @@ export interface Marks {
   marks: Mark[];
   /** The refs whose elements were compared with those of the marks, as a ref names one for good. */
   readonly compared: Set<string>;
-  /** The refs of boxes the page builds itself in which a person could write at some read. */
-  readonly open: Set<string>;
+  /**
+   * The most places to write in that a box the page builds itself had at a read, by its role and
+   * name, as a new connection gives it another ref.
+   */
+  readonly open: Map<string, number>;
 }
 
 /** The refs found the person's in a document, each with its role and name. */
@@ -67,7 +70,7 @@ export const noneFound = (): Found => ({
   theirs: new Map(),
   guarded: new Map(),
   captions: new Map(),
-  marked: { tab: undefined, marks: [], compared: new Set(), open: new Set() },
+  marked: { tab: undefined, marks: [], compared: new Set(), open: new Map() },
 });
 
 /** Forgets what was found the person's, as a new document comes, which took its elements along. */
@@ -155,17 +158,25 @@ const readSame = Schema.decodeUnknownSync(
 
 const readStands = Schema.decodeUnknownSync(Schema.Boolean);
 
-const wereOpen = ({ marked }: Found, { refs }: Mark): boolean =>
-  [...refs].some((ref) => marked.open.has(ref));
-/** Whether a person could write at some read in the box that `ref` names, under any ref it had. */
-export const wasOpen = (found: Found, ref: string): boolean =>
-  found.marked.open.has(ref) ||
-  found.marked.marks.some((one) => one.refs.has(ref) && wereOpen(found, one));
+/** Notes that a read shows a box the page builds itself as `seen`, with `parts` to write in. */
+export function noteOpen({ marked }: Found, seen: Seen, parts: number): void {
+  const key = keyOf(seen);
+  marked.open.set(key, Math.max(parts, marked.open.get(key) ?? 0));
+}
 
-/** What is known of a box the page builds itself: the roles it had, and `wasOpen`. */
+const mostOpen = ({ marked }: Found, shown: readonly Seen[]): number =>
+  Math.max(0, ...shown.map((seen) => marked.open.get(keyOf(seen)) ?? 0));
+/** The most places to write in that the box `ref` names had, shown as `seen` or as before. */
+export const openBefore = (found: Found, ref: string, seen: Seen): number =>
+  mostOpen(found, [
+    seen,
+    ...found.marked.marks.filter(({ refs }) => refs.has(ref)).flatMap(({ shown }) => shown),
+  ]);
+
+/** What is known of a box the page builds itself: its roles, and the places to write in it had. */
 interface Before {
   readonly roles: readonly string[];
-  readonly open: boolean;
+  readonly open: number;
 }
 
 /**
@@ -237,7 +248,7 @@ async function followElement(
     Promise.all(
       gone.map(async (one): Promise<{ one: Mark; same: boolean; now: Now }> => {
         const roles = [at[1], ...one.shown].map(({ role }) => role);
-        const before = { roles, open: wereOpen(found, one) };
+        const before = { roles, open: mostOpen(found, one.shown) };
         const { same, holds } = await compare(one.element, element, before);
         if (one.answers === undefined || !same)
           return { one, same, now: one.told && !holds ? "asksAnew" : "answers" };
@@ -316,7 +327,7 @@ export async function looseTexts(
   const texts = await Promise.all(
     (await standing(boxes)).map(async (one) =>
       (await one.element.isVisible())
-        ? textsInBox(await lookOn(one.element), ["textbox"], wereOpen(found, one))
+        ? textsInBox(await lookOn(one.element), ["textbox"], mostOpen(found, one.shown))
         : [],
     ),
   );
@@ -332,8 +343,7 @@ export async function followMarks(
   const { marked } = found;
   if (marked.tab !== tab) {
     // A new connection counts its refs again, and holds no element of the one before.
-    for (const refs of [found.theirs, found.guarded, found.captions]) refs.clear();
-    for (const refs of [marked.compared, marked.open]) refs.clear();
+    for (const refs of [found.theirs, found.guarded, found.captions, marked.compared]) refs.clear();
     for (const { refs } of marked.marks) refs.clear();
     marked.tab = tab;
   }

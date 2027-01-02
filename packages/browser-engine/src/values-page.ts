@@ -18,7 +18,8 @@ import {
   mark,
   markCaption,
   overTheirs,
-  wasOpen,
+  noteOpen,
+  openBefore,
 } from "./marks.ts";
 import { asName } from "./opens-list.ts";
 import { lookOn, mayBeBox, textsInBox } from "./text-box.ts";
@@ -186,7 +187,9 @@ async function holdsText(
 ): Promise<"text" | false | undefined> {
   const lookup = await withElement(tab, ref, lookOn);
   if (lookup.gone) return undefined;
-  return textsInBox(lookup.value, [seen.role], wasOpen(found, ref)).length > 0 ? "text" : false;
+  noteOpen(found, seen, lookup.value.openParts);
+  const texts = textsInBox(lookup.value, [seen.role], openBefore(found, ref, seen));
+  return texts.length > 0 ? "text" : false;
 }
 
 /** Whether the element `ref` names still has the role and the name the read shows. */
@@ -199,8 +202,8 @@ async function isNamedSo(tab: Page, ref: string, { role, name }: Seen): Promise<
 
 /**
  * `theirs`, each box the page builds itself with the texts in it, by which the read hides its name,
- * or nothing when one went. `boxes` holds the refs of those `found` theirs before, in any role by now,
- * and `found` gains those a person can write in.
+ * or nothing when one went. `boxes` holds the refs of those found theirs before, in any role by now,
+ * and `found` gains the places to write in of each.
  */
 async function withTexts(
   tab: Page,
@@ -219,8 +222,8 @@ async function withTexts(
           const roles = boxes.has(ref) ? [seen.role, "textbox"] : [seen.role];
           const lookup = await withElement(tab, ref, lookOn);
           if (lookup.gone) return undefined;
-          if (lookup.value.canWrite) found.marked.open.add(ref);
-          const texts = textsInBox(lookup.value, roles, wasOpen(found, ref));
+          noteOpen(found, seen, lookup.value.openParts);
+          const texts = textsInBox(lookup.value, roles, openBefore(found, ref, seen));
           if (texts.length === 0) return field;
           // Its name may hold what stood in it at the read, which the page does not tell any more.
           const isSame = await isNamedSo(tab, ref, seen);
