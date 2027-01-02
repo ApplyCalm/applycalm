@@ -12,6 +12,7 @@ import {
   entryTime,
   jobTime,
   problemWords,
+  theirWords,
 } from "../../../src/screens/new-cv/review-words.ts";
 import { wordsIn } from "../../../src/words.ts";
 import { REVIEW, review } from "../../jobs/new-cv-here.ts";
@@ -89,6 +90,17 @@ void test("each thing that keeps a field from being saved has its own words, wit
   assert.equal(new Set(all).size, all.length);
 });
 
+void test("what the computer has says a switch and a choice in words, and a text as it stands", () => {
+  assert.equal(theirWords(t, "switch", "on"), t("newCv.review.kept"));
+  assert.equal(theirWords(t, "switch", ""), t("newCv.review.leftOut"));
+  assert.equal(theirWords(t, "fact", ""), t("newCv.review.leftOut"));
+  assert.equal(theirWords(t, "fact", "rana@example.com"), "rana@example.com");
+  assert.equal(theirWords(t, "end", "now"), t("newCv.review.goesOn"));
+  assert.equal(theirWords(t, "end", "2022"), "2022");
+  assert.equal(theirWords(t, "text", "now"), "now");
+  assert.equal(theirWords(t, "text", ""), t("cvs.theirsEmpty"));
+});
+
 void test("what was changed is named once each, and an entry by its own name", () => {
   const given = review("a.2", {
     review: { ...REVIEW, whole: { links: ["https://rana.example/maps"], held: [] } },
@@ -102,4 +114,7 @@ void test("what was changed is named once each, and an entry by its own name", (
   ].reduce((now, [name = "", value = ""]) => changed(now, name, value), draftOf(given));
   const names = changedNames(t, draft, of(fieldsIn(draft)));
   assert.deepEqual(names, [t("cvs.name"), t("profile.email"), t("profile.links"), "Help centre"]);
+  // What the computer changed too is a part of it.
+  const both = { ...draft, theirs: { "entry-help-text": "Wrote more." } };
+  assert.deepEqual(changedNames(t, both, of(fieldsIn(both)), both.theirs), ["Help centre"]);
 });

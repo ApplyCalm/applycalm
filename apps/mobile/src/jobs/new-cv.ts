@@ -199,6 +199,13 @@ export class NewCv {
       this.#show({ draft: changed(draft, name, value) });
   };
 
+  /** Shows what the computer has in place of what the person changed. They said yes to that. */
+  readonly takeTheirs = (): void => {
+    const { draft, sending } = this.#shown;
+    if (draft !== undefined && sending === undefined)
+      this.#show({ draft: draftOf(draft.base), told: this.#stillLost() });
+  };
+
   /** Sends the file the person picked. */
   readonly give = async (picked: PickedFile | "unread"): Promise<void> => {
     if (this.#shown.sending !== undefined) return;

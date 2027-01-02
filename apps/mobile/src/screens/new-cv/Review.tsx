@@ -107,6 +107,7 @@ function useFields({ now: { open, sending, told }, draft }: ReviewProps) {
     off: busy,
     problems,
     first: { field: met.names[0], tries: met.tries },
+    theirs: draft.theirs,
   };
   const save = () => {
     Keyboard.dismiss();

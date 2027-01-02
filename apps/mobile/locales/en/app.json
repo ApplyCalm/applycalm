@@ -787,6 +787,7 @@
     "told": {
       "lost": "Your last press may not have arrived. This phone can’t tell yet, and asks your computer once it is reached.",
       "changedSince": "This changed on your computer or another phone, so your last press did nothing. Below is what your computer has now.",
+      "changedBoth": "This changed on your computer too, and your changes are not saved yet. Changed both here and there: {{names}}. What your computer has stands under yours. To keep yours, press Save to My profile.",
       "stopped": "You stopped the AI. It kept nothing from this file."
     },
     "now": {
@@ -802,6 +803,7 @@
       "contactNote": "These go into My profile.",
       "leaveOut": "Leave it out",
       "leftOut": "Left out",
+      "kept": "Kept",
       "nameMissing": "The file doesn’t give your name. Write it as it goes on your CVs.",
       "others": "Education and more",
       "noPlace": "Other entries",

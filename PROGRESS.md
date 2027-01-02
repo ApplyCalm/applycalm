@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 When the phone and the computer changed the same place in the check of a new CV, the phone shows both and asks. Before, it saved its own without a word.
 - 2027-01-02 The computer says so when a phone saved the new CV, and a phone's Save leads its page to no application. A phone's file that takes too long to read is no longer called damaged.
 - 2027-01-02 A look at the import that began before a press on the phone no longer gives Save and the fields back while that press waits for its answer.
 - 2027-01-02 On the phone, a look at the new CV that brings no answer in time can be made again, and a Save the person left shows nothing at the next new CV. A file added at the computer no longer reads as gone (Next 1160, council on `phone-new-cv`).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 What the computer notes of a phone's way over Tailscale changes only by the phone's own word or as it comes here. A file that could not be read is read again as Settings looks, and another port is taken also where the note of it fails (council on the guide, round 1).
 - 2027-01-02 The phone's page of its computer shows how Tailscale is set up too, under Connect again, while the computer can't be reached. Its words name Tailscale there and no longer said how to get it.
 - 2027-01-02 The phone shows the button that opens Tailscale in its store before the words on signing in to it, and under the line for a person who set Tailscale up before. Its last step says how the person sees that it works.
-- 2027-01-02 The guide to Tailscale says a press that failed right under its button, names the phones that must be added again after another connection was chosen, and closes with its section. A phone confirms only the address its safe holds, and the computer notes only the one the phone called.

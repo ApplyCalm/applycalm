@@ -20,6 +20,7 @@ import { SPACE } from "../../theme/tokens.ts";
 import { TextPart } from "../cv/TextPart.tsx";
 import { Mended } from "../profile/FormFields.tsx";
 import { entryName, entryTime, jobTime, problemWords } from "./review-words.ts";
+import { TheirPart } from "./TheirPart.tsx";
 
 /** What the fields of the review hold, how a change reaches them, and what Save can't take. */
 export interface ReviewFields {
@@ -31,6 +32,8 @@ export interface ReviewFields {
   readonly problems: ProblemsByField;
   /** The first field to mend, and how often Save met it. The page then moves there. */
   readonly first: { readonly field: string | undefined; readonly tries: number };
+  /** What the computer has in each field that was changed there and here. */
+  readonly theirs: Readonly<Record<string, string>>;
 }
 
 interface EntryProps {
@@ -95,8 +98,16 @@ function EndAsked({ entry, name: called, fields }: EntryProps & { readonly name:
           {t("newCv.review.endNeeded")}
         </Said>
       ) : null}
+      <TheirPart kind="end" there={fields.theirs[name]} />
     </Mended>
   );
+}
+
+/** What the computer has of an entry's name, lines and skills that were changed there and here. */
+function TheirFacts({ inForm, theirs }: Pick<ReviewFields, "theirs"> & { inForm: string[] }) {
+  const there = inForm.flatMap((field) => theirs[field] ?? []);
+  const text = there.filter((one) => one !== "").join("\n");
+  return <TheirPart kind="text" there={there.length === 0 ? undefined : text} />;
 }
 
 /** Every line and skill of an entry as Save writes them. */
@@ -152,6 +163,7 @@ function Entry({ entry, group, fields }: EntryProps & { readonly group: ReviewGr
         {kept ? (
           <>
             <Facts entry={entry} fields={fields} />
+            <TheirFacts inForm={inForm} theirs={fields.theirs} />
             {wrong === undefined ? null : (
               <Said size="small" tone="danger">
                 {t("newCv.review.mend", { entry: isolated(name) })}
@@ -170,6 +182,7 @@ function Entry({ entry, group, fields }: EntryProps & { readonly group: ReviewGr
             {t("newCv.review.leftOut")}
           </Words>
         )}
+        <TheirPart kind="switch" there={fields.theirs[keep]} />
         <EndAsked entry={entry} name={entry.type === "role" ? group.role : name} fields={fields} />
       </View>
     </Mended>
