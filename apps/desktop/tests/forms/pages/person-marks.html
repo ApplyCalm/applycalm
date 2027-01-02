@@ -2,8 +2,11 @@
 <!-- A made-up form that changes fields only the person fills between the agent's reads (README):
      "Next" renames each, then draws the first again as another element, then moves it to a frame.
      The page holds what the person gave: an ID number whose name the guard has no words of, a
-     passport number and a password it then shows. One input is empty when it goes on to ask for a
-     town. A city is the agent's. "?framed" is the frame. -->
+     passport number and a password it then shows, and four more in text boxes the page builds
+     itself: one with a button in it, one with lines, one whose name holds what stands in it and that
+     turns into a note later, and one with no name of its own that ends as plain text. One input is
+     empty when it goes on to ask for a town, and so is a built box that goes on to ask for hobbies,
+     though it keeps a hidden hint. A city is the agent's. "?framed" is the frame. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -17,8 +20,26 @@
       <label><span id="passport">Passport number</span> <input value="PX-5520-17" /></label>
       <label><span id="word">Lykill</span> <input type="password" value="harbor-22-quill" /></label>
       <label><span id="reused">Date of birth</span> <input name="reused" /></label>
+      <p id="permit">Residence permit number</p>
+      <div role="textbox" contenteditable="true" aria-labelledby="permit">
+        RP-3391-08<button type="button">RP</button>
+      </div>
+      <p id="lines">Tax identification number</p>
+      <div role="textbox" contenteditable="true" aria-labelledby="lines"><p>QK-2281-66</p></div>
+      <p id="stamp">Social security number</p>
+      <div id="own-name" role="textbox" contenteditable="true" aria-labelledby="stamp own-name">
+        VS-6610-43
+      </div>
+      <p id="emptied">Bank account number</p>
+      <div role="textbox" contenteditable="true" aria-labelledby="emptied">
+        <span hidden>Write it here</span>&#8203;
+      </div>
+      <div>
+        <b id="above">Driving licence number</b>
+        <span id="no-name" role="textbox" contenteditable="true">DL-7710-52</span>
+      </div>
       <label>City <input name="city" /></label>
-      <button type="button">Next</button>
+      <button id="next" type="button">Next</button>
     </form>
     <script>
       const own = document.getElementById("own");
@@ -35,9 +56,19 @@
           say("word", "Lykill sýndur");
           document.querySelector("[type=password]").type = "text";
           say("reused", "Town");
+          say("permit", "Vottað leyfi sem endar á 08");
+          say("lines", "Vottað númer");
+          say("emptied", "Hobbies");
+          say("above", "Vottað skírteini");
+          document.getElementById("own-name").setAttribute("aria-labelledby", "own-name");
         },
-        () => draw("Vottað auðkenni"),
         () => {
+          draw("Vottað auðkenni");
+          document.getElementById("own-name").setAttribute("role", "note");
+        },
+        () => {
+          const plain = document.getElementById("no-name");
+          for (const name of ["role", "contenteditable"]) plain.removeAttribute(name);
           own.innerHTML = '<iframe title="Auðkenni" src="?framed"></iframe>';
         },
       ];
@@ -45,7 +76,7 @@
         draw("Vottað auðkenni");
         document.querySelector("form").replaceChildren(own);
       } else
-        document.querySelector("button").addEventListener("click", () => {
+        document.getElementById("next").addEventListener("click", () => {
           steps.shift()();
         });
     </script>

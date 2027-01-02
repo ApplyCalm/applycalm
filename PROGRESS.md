@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A text box that a page builds itself stays the person's when the page renames it while it holds text, also with no name of its own, and a read shows it as [hidden], so the agent no longer types over what they wrote there (Next 554).
 - 2027-01-02 The test of a program that writes more than a busy app reads uses long lines, so it takes a fifth of the time and keeps its own limit on a busy computer (Next 786).
 - 2027-01-02 On Windows, Ctrl+Q in a page counts as a use of that page, as the menu has no such key there and the page alone gets it. One rule says so for the press and for the page now (Next 480, council on `small-waits`).
 - 2027-01-02 A turn keeps 8 MB of its AI tool's output at most while the app is busy, and past that the tool waits, as it did before this branch. A program that writes without a pause could fill the app's memory until then. A broken pipe is told apart from a tool that closed again (Next 786, council on `small-waits`).
@@ -70,4 +71,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The note of a kept damaged workspace takes its place before the folder moves, so nothing can leave that folder unnamed. A start also stops where the database is lost beside held notes or downloads that came whole. The boxes call only an unreadable file damaged, and Your data shows the folder's path.
 - 2027-01-02 An empty start is offered only where the workspace's file itself can't be read or is gone. Your data still shows the folder of the damaged workspace after Dismiss, a restore ends the notice, and the boxes name each step and warn against posting the files. A database that is gone while its CVs are there stops the start, where a new one would have removed them.
 - 2027-01-02 A search finds "API" beside Arabic or any other letter outside Latin-1 on a computer set to Turkish or Azerbaijani too. The agent's two searches, the search of the applications and the names of their folders now make lower case in one way everywhere (Next 1445).
-- 2027-01-02 A person whose workspace is damaged and who has no copy can start with an empty one. The damaged one moves whole to a folder with the date in its name, and a notice in the app says where it is until they dismiss it (Next 450).

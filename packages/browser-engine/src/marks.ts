@@ -12,6 +12,7 @@ import { allOf } from "./labelled-found.ts";
 import { BATCH, withElement } from "./links.ts";
 import { type Now, nowOn } from "./list-captions.ts";
 import { listOnLabel } from "./lists-label.ts";
+import { lookOn, mayBeBox, textsInBox } from "./text-box.ts";
 import { keyOf } from "./values.ts";
 
 /** A field found the person's. */
@@ -23,8 +24,9 @@ interface Mark {
   readonly element: ElementHandle;
   /**
    * Whether the page's own words told whose it was. They tell it again of a field drawn anew, so
-   * its element alone is followed, and only while it holds a value: one emptied and named anew, as
-   * a form that asks one thing at a time does, asks for something else.
+   * its element alone is followed, and only while it holds a value or the text of a box the page
+   * builds: one emptied and named anew, as a form that asks one thing at a time does, asks for
+   * something else.
    */
   told: boolean;
   /**
@@ -151,19 +153,26 @@ const readSame = Schema.decodeUnknownSync(
 
 const readStands = Schema.decodeUnknownSync(Schema.Boolean);
 
-/** Whether `element` is the one `held` holds, and whether it holds a value. */
-async function compare(held: ElementHandle, element: ElementHandle) {
+/**
+ * Whether `element` is the one `held` holds, and whether it holds a value, or the text of a box the
+ * page builds itself in one of `roles`. One whose page breaks what it is asked holds one.
+ */
+async function compare(held: ElementHandle, element: ElementHandle, roles: readonly string[] = []) {
   const answer = await held
-    .evaluate(
-      (own: ValueNode, other: unknown) => ({
-        same: own === other,
-        holds: typeof own.value === "string" && own.value.trim() !== "",
-      }),
-      element,
-    )
+    .evaluate((own: ValueNode, other: unknown) => {
+      if (own !== other) return { same: false, holds: false };
+      try {
+        return { same: true, holds: typeof own.value === "string" && own.value.trim() !== "" };
+      } catch {
+        return { same: true, holds: true };
+      }
+    }, element)
     // An element of another document cannot be compared, so it is another one.
     .catch(() => ({ same: false, holds: false }));
-  return readSame(answer);
+  const { same, holds } = readSame(answer);
+  if (!same || holds || roles.length === 0) return { same, holds };
+  const has = (look: Awaited<ReturnType<typeof lookOn>>) => textsInBox(look, roles).length > 0;
+  return { same, holds: await lookOn(element).then(has, () => true) };
 }
 
 /** Whether the native list that `element` is drawn over was found the person's (lists-label.ts). */
@@ -211,7 +220,8 @@ async function followElement(
   const lookup = await withElement(tab, at[0], (element) =>
     Promise.all(
       gone.map(async (one): Promise<{ one: Mark; same: boolean; now: Now }> => {
-        const { same, holds } = await compare(one.element, element);
+        const roles = [at[1], ...one.shown].map(({ role }) => role);
+        const { same, holds } = await compare(one.element, element, roles);
         if (one.answers === undefined || !same)
           return { one, same, now: one.told && !holds ? "asksAnew" : "answers" };
         const was = { names: one.shown.map(({ name }) => name), answers: [...one.answers] };
@@ -235,21 +245,27 @@ async function followElement(
 // How many buttons their page took away keep their mark, as a form in one page draws many.
 const MOST_AWAY = 20;
 
+/** Those of `marks` whose element their page shows still, whatever it is by now. */
+async function standing(marks: readonly Mark[]): Promise<Mark[]> {
+  const each = await Promise.all(
+    marks.map(async (one) => {
+      const stands = await one.element
+        .evaluate((node: { readonly isConnected?: unknown }) => node.isConnected === true)
+        // Its frame went with it.
+        .catch(() => false);
+      return readStands(stands) ? [one] : [];
+    }),
+  );
+  return each.flat();
+}
+
 /**
  * Forgets the oldest buttons of `gone` their page took away, past the newest `MOST_AWAY`, which it
  * may put back.
  */
 async function forgetOldest({ marked }: Found, gone: readonly Mark[]): Promise<void> {
-  const taken = await Promise.all(
-    gone.map(async (one) => {
-      const stands = await one.element
-        .evaluate((node: { readonly isConnected?: unknown }) => node.isConnected === true)
-        // Its frame went with it.
-        .catch(() => false);
-      return readStands(stands) ? [] : [one];
-    }),
-  );
-  const drops = new Set(taken.flat().slice(0, -MOST_AWAY));
+  const stay = new Set(await standing(gone));
+  const drops = new Set(gone.filter((one) => !stay.has(one)).slice(0, -MOST_AWAY));
   marked.marks = marked.marks.filter((one) => !drops.has(one));
   await Promise.all([...drops].map(({ element }) => element.dispose()));
 }
@@ -260,6 +276,33 @@ const FIELDS = new Set(
     " ",
   ),
 );
+
+/** Whether `mark` is of an element that may be a box the page builds itself, or was one. */
+const isBox = ({ answers, shown }: Mark): boolean =>
+  answers === undefined && shown.some(({ role }) => mayBeBox(role));
+
+/** The refs that such boxes had, each found the person's, whatever role they have by now. */
+export const boxRefs = ({ marked }: Found): ReadonlySet<string> =>
+  new Set(marked.marks.filter(isBox).flatMap(({ refs }) => [...refs]));
+
+/**
+ * The texts on show in the boxes of `found` that no ref of `seen` names any more, as Playwright runs
+ * the words of an element with no role together with those around it.
+ */
+export async function looseTexts(
+  { marked }: Found,
+  seen: ReadonlyMap<string, Seen>,
+): Promise<readonly string[]> {
+  const boxes = marked.marks.filter(
+    (one) => isBox(one) && ![...one.refs].some((ref) => seen.has(ref)),
+  );
+  const texts = await Promise.all(
+    (await standing(boxes)).map(async ({ element }) =>
+      (await element.isVisible()) ? textsInBox(await lookOn(element), ["textbox"]) : [],
+    ),
+  );
+  return texts.flat();
+}
 
 /** Finds in `seen`, what a read of `tab` shows, each field of `found` the page changed since. */
 export async function followMarks(
@@ -278,15 +321,27 @@ export async function followMarks(
   const fields = [...seen].filter(([, { role }]) => FIELDS.has(role));
   const others = () => fields.filter(([ref]) => !marked.marks.some(({ refs }) => refs.has(ref)));
   if (missing().length === 0) return;
-  // A ref one mark has may name the element of another too, as of a button that pauses.
-  const news = fields.filter(([ref]) => !marked.compared.has(ref));
   const had = marked.marks;
-  try {
+  const lookFor = async (
+    all: readonly (readonly [string, Seen])[],
+    gone: () => readonly Mark[],
+  ) => {
+    // A ref one mark has may name the element of another too, as of a button that pauses.
+    const news = all.filter(([ref]) => !marked.compared.has(ref));
     for (let start = 0; start < news.length; start += BATCH) {
-      const gone = missing();
-      const batch = news.slice(start, start + BATCH);
-      await allOf(batch.map((at) => followElement(tab, found, gone, at)));
+      const marks = gone();
+      if (marks.length === 0) return;
+      await allOf(
+        news.slice(start, start + BATCH).map((at) => followElement(tab, found, marks, at)),
+      );
     }
+  };
+  try {
+    await lookFor(fields, missing);
+    // Its page may have given one any other role, and what stands in it is the person's still.
+    const stay = new Set(await standing(missing().filter(({ answers }) => answers === undefined)));
+    const rest = [...seen].filter(([, { role }]) => !FIELDS.has(role));
+    await lookFor(rest, () => missing().filter((one) => stay.has(one)));
   } finally {
     // Only now, as each element of a batch is compared with all the marks at once.
     const over = had.filter((one) => !marked.marks.includes(one));

@@ -4,13 +4,23 @@
 import { Schema } from "effect";
 import type { ElementHandle, Page } from "playwright-core";
 import { answersInside, type Inside } from "./answers-inside.ts";
+import type { Seen } from "./elements.ts";
 import { onlyTheirs } from "./guard/act.ts";
 import type { Labelled } from "./labelled.ts";
 import { controlIn, type Judging } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
-import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
+import {
+  boxRefs,
+  type Found,
+  followMarks,
+  looseTexts,
+  mark,
+  markCaption,
+  overTheirs,
+} from "./marks.ts";
 import { asName } from "./opens-list.ts";
+import { lookOn, mayBeBox, textsInBox } from "./text-box.ts";
 import { DIGIT, isAnswerIn, isAskedApart, WORDS } from "./unpicked.ts";
 import { besideTheirs } from "./values-beside.ts";
 import {
@@ -21,8 +31,10 @@ import {
   keyOf,
   LISTS,
   possibleInputsOf,
+  turnedOf,
   valueNamesOf,
   withHolders,
+  withoutTexts,
 } from "./values.ts";
 
 // The tags whose value Playwright writes as their text, whatever role the page gives them.
@@ -41,6 +53,8 @@ const readFrame = Schema.decodeUnknownSync(
   }),
 );
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
+// The roles a box the page builds itself may have, as Playwright looks for them.
+const BOX_ROLES = ["combobox", "searchbox", "spinbutton", "textbox"] as const;
 const readShown = Schema.decodeUnknownSync(
   Schema.Struct({
     typed: Schema.optional(Schema.String),
@@ -124,7 +138,7 @@ async function namesValue(
 
 /**
  * `fields`, each once, and those that may be named by their value only where the page says they are,
- * or nothing when one of them went.
+ * or where they are a box the page builds itself that holds text, or nothing when one of them went.
  */
 async function withNames(
   tab: Page,
@@ -143,10 +157,13 @@ async function withNames(
       batch.map(async (field) => {
         if (field.ref === undefined) return true;
         const kept = found.theirs.get(field.ref) === keyOf(field.seen);
-        return namesValue(tab, { field, inside: names }, kept);
+        const isNamed = await namesValue(tab, { field, inside: names }, kept);
+        return isNamed === false && mayBeBox(field.seen.role) ? holdsText(tab, field) : isNamed;
       }),
     );
     if (answers.includes(undefined)) return undefined;
+    for (const [each, { named: _named, ...box }] of batch.entries())
+      if (answers[each] === "text" && !at.has(box.index)) settled.push(box);
     for (const field of batch.filter((_, each) => answers[each] === true)) {
       // A list that also shows a value stands among the fields already.
       const place = at.get(field.index);
@@ -156,6 +173,55 @@ async function withNames(
     }
   }
   return settled;
+}
+
+/** `text` where `field` is a box the page builds itself that holds some, or nothing when it went. */
+async function holdsText(
+  tab: Page,
+  { ref = "", seen }: Field,
+): Promise<"text" | false | undefined> {
+  const lookup = await withElement(tab, ref, lookOn);
+  if (lookup.gone) return undefined;
+  return textsInBox(lookup.value, [seen.role]).length > 0 ? "text" : false;
+}
+
+/** Whether the element `ref` names still has the role and the name the read shows. */
+async function isNamedSo(tab: Page, ref: string, { role, name }: Seen): Promise<boolean> {
+  const known = BOX_ROLES.find((one) => one === role);
+  if (known === undefined || name === "") return false;
+  const named = tab.getByRole(known, { name, exact: true });
+  return (await tab.locator(`aria-ref=${ref}`).and(named).count()) === 1;
+}
+
+/**
+ * `theirs`, each box the page builds itself with the texts in it, by which the read hides its name,
+ * or nothing when one went. `boxes` holds the refs of those found theirs before, in any role by now.
+ */
+async function withTexts(
+  tab: Page,
+  theirs: readonly Field[],
+  boxes: ReadonlySet<string>,
+): Promise<Field[] | undefined> {
+  const all: (Field | undefined)[] = [];
+  for (let start = 0; start < theirs.length; start += BATCH)
+    all.push(
+      ...(await Promise.all(
+        theirs.slice(start, start + BATCH).map(async (field) => {
+          const { ref, seen, holds } = field;
+          const isBox = ref !== undefined && (mayBeBox(seen.role) || boxes.has(ref));
+          if (!isBox || holds !== "value") return field;
+          const roles = boxes.has(ref) ? [seen.role, "textbox"] : [seen.role];
+          const lookup = await withElement(tab, ref, lookOn);
+          if (lookup.gone) return undefined;
+          const texts = textsInBox(lookup.value, roles);
+          if (texts.length === 0) return field;
+          // Its name may hold what stood in it at the read, which the page does not tell any more.
+          const isSame = await isNamedSo(tab, ref, seen);
+          return { ...field, texts, ...(isSame ? {} : { renamed: true as const }) };
+        }),
+      )),
+    );
+  return all.includes(undefined) ? undefined : all.flatMap((field) => field ?? []);
 }
 
 /**
@@ -326,6 +392,16 @@ async function keepCaptions(tab: Page, captions: readonly Field[], found: Found)
   return true;
 }
 
+/** The refs of the fields with no name whose page says around them what they ask. */
+const saidAround = (shown: Labelled["seen"]): ReadonlySet<string> =>
+  new Set(
+    [...shown].flatMap(([ref, { name, beside, under, groups = [] }]) =>
+      name === "" && (beside !== undefined || under !== undefined || groups.length > 0)
+        ? [ref]
+        : [],
+    ),
+  );
+
 /**
  * `tree`, read from `tab`, with what the person put in each field only they fill hidden, or nothing
  * when one of its fields went while it was read. `found` holds the refs found theirs in the
@@ -339,10 +415,14 @@ export async function hideValues(
   const page = await pageFieldsOf(tab);
   await followMarks(tab, shown, found);
   const inside = answersInside(tree);
+  const boxes = boxRefs(found);
+  const turned = turnedOf(tree, boxes);
+  const isTurned = ({ index }: Field) => turned.some((one) => one.index === index);
+  const shows = [...fieldsOf(tree), ...possibleInputsOf(tree, page.roles, found.theirs)];
   const may = [
-    ...fieldsOf(tree),
-    ...possibleInputsOf(tree, page.roles, found.theirs),
-    ...valueNamesOf(tree, page.values, page.roles),
+    ...turned,
+    ...shows.filter((field) => !isTurned(field)),
+    ...valueNamesOf(tree, page.values, page.roles, saidAround(shown)),
   ];
   const fields = await withNames(tab, { fields: may, inside }, found);
   if (fields === undefined) return undefined;
@@ -364,7 +444,9 @@ export async function hideValues(
   if (captions === undefined) return undefined;
   if (!(await keepCaptions(tab, captions, found))) return undefined;
   guarded.push(...captions);
-  const theirs = [...withHolders(fields, marked), ...captions];
+  const withText = await withTexts(tab, withHolders(fields, marked), boxes);
+  if (withText === undefined) return undefined;
+  const theirs = [...withText, ...captions];
   const unchosen = await unchosenOf(tab, theirs);
   if (unchosen === undefined) return undefined;
   const places = new Set(theirs.map(({ index }) => index));
@@ -381,5 +463,6 @@ export async function hideValues(
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
   for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
   for (const { ref, seen } of captions) if (ref !== undefined) found.captions.set(ref, keyOf(seen));
-  return hiddenIn(tree, [...theirs, ...beside.shown], unchosen, answers);
+  const hidden = hiddenIn(tree, [...theirs, ...beside.shown], unchosen, answers);
+  return withoutTexts(hidden, await looseTexts(found, shown));
 }

@@ -29,13 +29,18 @@ const TURN = {
   calls: [
     read,
     type(OWN, "national identification number"),
+    type("Bank account number", "bank account number"),
     // Its page names it anew.
     click("Next"),
     read,
     type(RENAMED, HARMLESS),
     type("Vottað skjal", HARMLESS),
     type("Lykill sýndur", HARMLESS),
+    type("[hidden]", HARMLESS),
+    type("Vottað númer", HARMLESS),
+    type("", HARMLESS),
     type("Town", "town the person lives in", "Lindau"),
+    type("Hobbies", "hobbies", "Sailing"),
     type("City", "city", "Leeds"),
     // Its page draws it again.
     click("Next"),
@@ -70,11 +75,17 @@ void test(
       await shown(page.getByText(LEFT));
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "theirs",
+        "theirs",
         "acted",
         "theirs",
         "theirs",
         "theirs",
+        // The page builds these three text boxes itself, and the last has no name.
+        "theirs",
+        "theirs",
+        "theirs",
         // An empty field that goes on to ask for something else is no longer the person's.
+        "acted",
         "acted",
         "acted",
         "acted",
@@ -86,10 +97,30 @@ void test(
       const [, ...later] = heard(app.userData, "ac_browser_snapshot").map(treeOf).slice(-4);
       assert.equal(later.length, 3);
       for (const tree of later) {
-        for (const value of ["120190-7749", "PX-5520-17", "harbor-22-quill"])
+        for (const value of [
+          "120190-7749",
+          "PX-5520-17",
+          "harbor-22-quill",
+          "RP-3391-08",
+          "QK-2281-66",
+          "VS-6610-43",
+          "DL-7710-52",
+        ])
           assert.ok(!tree.includes(value), `${value} in\n${tree}`);
         assert.match(tree, /textbox "Vottað auðkenni" \[ref=\w+\]: \[hidden\]$/m);
+        // A name that holds a part of what stands in the box goes as a whole.
+        assert.doesNotMatch(tree, /textbox "[^"]*08"|button "RP"/);
+        assert.match(
+          tree,
+          /textbox "Vottað númer" \[ref=\w+\]:\n +- paragraph \[ref=\w+\]: \[hidden\]$/m,
+        );
       }
+      // A box that is theirs stays hidden in any role its page gives it.
+      for (const tree of later.slice(1))
+        assert.match(tree, /note "\[hidden\]" \[ref=\w+\]: \[hidden\]$/m);
+      for (const tree of later.slice(0, 2)) assert.match(tree, /textbox \[ref=\w+\]: \[hidden\]$/m);
+      // Then its page drops the role of that one, and its text runs together with its question.
+      assert.match(later.at(-1) ?? "", /- generic \[ref=\w+\]: \[hidden\]$/m);
       assert.match(later.at(-1) ?? "", /textbox "Town" \[ref=e\d+\]: Lindau$/m);
     } finally {
       await app.close();
