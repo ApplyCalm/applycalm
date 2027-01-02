@@ -26,18 +26,23 @@ export const numberOf = (words: string): number =>
   /^\d+$/.test(plainDigits(words.trim())) ? Number(plainDigits(words.trim())) : Number.NaN;
 
 /**
- * Where the days 1 to the last of the one month in `words` start, and how many they are. `words` are
- * the short numbers a page shows, in order, where days of the months around it may stand too.
+ * Where the days 1 to the last of each month in `words` start, and how many they are. `words` are the
+ * short numbers a page shows, in order, where days of the months around one may stand too.
  */
-export function monthIn(words: readonly string[]): { at: number; days: number } | undefined {
+export function monthsIn(words: readonly string[]): readonly { at: number; days: number }[] {
   const numbers = words.map(numberOf);
-  const runs = numbers.flatMap((number, at) => {
+  return numbers.flatMap((number, at) => {
     if (number !== 1) return [];
     let days = 1;
     while (numbers[at + days] === days + 1) days += 1;
     return days >= 28 && days <= 32 ? [{ at, days }] : [];
   });
-  return runs.length === 1 ? runs[0] : undefined;
+}
+
+/** The one month in `words`, as `monthsIn` gives it. */
+export function monthIn(words: readonly string[]): { at: number; days: number } | undefined {
+  const [month, ...others] = monthsIn(words);
+  return others.length === 0 ? month : undefined;
 }
 
 /** An option of a list in a calendar. One that is `off` can't be chosen. */

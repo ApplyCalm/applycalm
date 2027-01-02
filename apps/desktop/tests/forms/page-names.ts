@@ -92,6 +92,7 @@ export const PAGES = {
   "read-only-boxes": { action: "/applications" },
   "calendar-days": { action: "/applications" },
   "calendar-arrows": { action: "/applications" },
+  "typed-dates": { action: "/applications" },
   rewritten: { action: "/applications" },
   "rewritten-frame": { action: "/applications" },
   "read-only-sends": { action: "/applications" },

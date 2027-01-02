@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+    <style>
+      .days {
+        display: grid;
+        grid-template-columns: repeat(7, 2em);
+      }
+      .over {
+        position: fixed;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form method="post" action="/applications" id="fields"></form>
+      <form method="post" action="/applications" id="sends"></form>
+      <div role="dialog" aria-label="Shifts" id="dialog"></div>
+      <div class="over" id="over"></div>
+    </main>
+    <script>
+      // Date boxes a person types in, whose calendar opens with the focus and takes the typed date only
+      // as a key goes up, as bootstrap-datepicker and daterangepicker do. No library is loaded, and the
+      // code is made up.
+      const TODAY = "01/02/2027";
+      const heard = {};
+      const pickers = {};
+      const days = Array.from({ length: 31 }, (_, at) => `<span>${at + 1}</span>`).join("");
+      const month = `<div><b>January 2027</b><div class="days">${days}</div></div>`;
+      const isDay = (text) => /^\d\d\/\d\d\/\d{4}$/.test(text);
+
+      /** A box in `host`, which counts the keys that go down and up in it. */
+      const box = (id, label, host = "fields") => {
+        const field = document.createElement("p");
+        field.innerHTML = `<label>${label} <input id="${id}" name="${id}" required></label>`;
+        document.getElementById(host).append(field);
+        const input = field.querySelector("input");
+        heard[id] = { down: "", ups: 0 };
+        input.addEventListener("keydown", ({ key }) => (heard[id].down += key));
+        input.addEventListener("keyup", ({ key }) => (heard[id].ups += key === "" ? 1 : 0));
+        return input;
+      };
+
+      /**
+       * Gives `input` a calendar of `months`. The date it holds is what the last key up found in the box,
+       * and its box shows that date as the calendar closes: by Tab, by Escape or by a press elsewhere.
+       */
+      const picker = (input, { holds, months = 1, reads = isDay, writes = (text) => text }) => {
+        const calendar = document.createElement("div");
+        calendar.hidden = true;
+        document.body.append(calendar);
+        const state = { holds };
+        const close = () => {
+          if (calendar.hidden) return;
+          calendar.hidden = true;
+          if (input.value !== "") input.value = writes(state.holds);
+        };
+        input.addEventListener("focus", () => {
+          calendar.innerHTML = month.repeat(months);
+          calendar.hidden = false;
+        });
+        input.addEventListener("keyup", ({ key }) => {
+          if (key !== "Tab" && key !== "Escape" && reads(input.value)) state.holds = input.value;
+        });
+        input.addEventListener("keydown", ({ key }) => {
+          if (key === "Tab" || key === "Escape") close();
+        });
+        document.addEventListener("mousedown", ({ target }) => {
+          if (target !== input && !calendar.contains(target)) close();
+        });
+        pickers[input.id] = calendar;
+      };
+
+      // One that holds no date yet empties its box, and one that starts at today writes that.
+      picker(box("starts", "Start date"), { holds: "" });
+      picker(box("from", "Available from"), { holds: TODAY });
+      // Both ends of a range stand in one box, over two months side by side.
+      picker(box("range", "Time off"), {
+        holds: `${TODAY} - ${TODAY}`,
+        months: 2,
+        reads: (text) => text.split(" - ").length === 2 && text.split(" - ").every(isDay),
+      });
+      // This one writes the day its own way as it closes.
+      picker(box("words", "First day"), {
+        holds: "",
+        writes: (text) => text.replace("02/09/2027", "9 February 2027"),
+      });
+      // No calendar opens with these two.
+      box("phone", "Phone");
+      box("city", "City");
+      // The person presses somewhere else once the agent went on.
+      document.getElementById("city").addEventListener("input", () => {
+        document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      });
+      // Sends its form as the key goes up, and again with Escape.
+      const sends = box("sent", "Joining date", "sends");
+      picker(sends, { holds: "" });
+      const send = ({ key }) => key !== "Tab" && sends.form.requestSubmit();
+      sends.addEventListener("keyup", send);
+      // Both stand in a part that Escape closes with all its answers.
+      picker(box("shift", "Shift date", "dialog"), { holds: "" });
+      picker(box("night", "Night date", "over"), { holds: "" });
+      for (const id of ["dialog", "over"]) {
+        const part = document.getElementById(id);
+        part.addEventListener("keydown", ({ key }) => {
+          if (key === "Escape") part.remove();
+        });
+      }
+
+      window.kept = () => ({
+        ...Object.fromEntries(
+          [...document.querySelectorAll("input")].map(({ id, value }) => [id, value]),
+        ),
+        heard,
+        open: Object.keys(pickers).filter((id) => !pickers[id].hidden),
+      });
+    </script>
+  </body>
+</html>

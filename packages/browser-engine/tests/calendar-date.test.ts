@@ -5,6 +5,7 @@ import {
   heldIn,
   holdsNumber,
   monthIn,
+  monthsIn,
   monthValue,
   numberOf,
   showsDay,
@@ -33,6 +34,15 @@ void test("a month is the one run of days from 1 to its end, with other months a
   assert.equal(monthIn([...run(1, 30), ...run(1, 31)]), undefined);
   assert.equal(monthIn(run(1, 27)), undefined);
   assert.equal(monthIn(run(1, 33)), undefined);
+});
+
+void test("each month of a calendar that shows two counts, with the days around them", () => {
+  const two = [...run(1, 31), ...run(1, 13), "31", ...run(1, 28), ...run(1, 13)];
+  assert.deepEqual(monthsIn(two), [
+    { at: 0, days: 31 },
+    { at: 45, days: 28 },
+  ]);
+  assert.deepEqual(monthsIn(run(1, 27)), []);
 });
 
 void test("a calendar has one year and one month, and nothing else that could be either", () => {

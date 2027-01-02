@@ -16,7 +16,7 @@ import type { Seen } from "./elements.ts";
 import { fileByButton } from "./file-button.ts";
 import { giveFocus } from "./focus.ts";
 import { addressOf, type FrameAt, framesAround, handedOver } from "./frame-site.ts";
-import { heldChange, holdOnFile, leaveForList, leftChange, typedChange } from "./held-step.ts";
+import { heldChange, holdOnFile, leaveForList, leftChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -48,6 +48,7 @@ import { pressOver, pressStep } from "./step.ts";
 import { staysClosed } from "./still-closed.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
+import { typedDate } from "./typed-date.ts";
 import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
@@ -194,15 +195,17 @@ async function pressKey(
   return ACTED;
 }
 
-/** The act the guard allowed. Text is filled with no key, so no key can press a button. */
+/**
+ * The act the guard allowed. Text is filled with no key, so no key can press a button. Only Escape
+ * follows a date whose calendar opened (typed-date.ts).
+ */
 async function perform(
   element: ElementHandle,
   control: Control,
   act: ElementAct,
   state: PerformState,
 ): Promise<ActResult> {
-  const timeout = waitOf(state);
-  const working = workingOf(state);
+  const [timeout, working] = [waitOf(state), workingOf(state)];
   if (opensDrawnList(control)) listOpens(state.page);
   if (act.kind === "select") return choose(element, control, act.option, state);
   if (act.kind === "check" && answerButton(control))
@@ -230,7 +233,7 @@ async function perform(
   if (act.kind === "check" || state.number !== undefined)
     await heldChange(element, working, change);
   else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
-  else await typedChange(element, act.text, working, change);
+  else await typedDate(element, act.text, working, change);
   if (act.kind !== "type" || !READ_BACK.has(control.tag.toLowerCase())) return ACTED;
   if (await showsTyped(element, state.number ?? act.text, { ...state, was })) return ACTED;
   // A slider writes a number in one way, so another one is another answer.
