@@ -5,6 +5,7 @@ import {
   isCliProvider,
 } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { sameFallback } from "../shared/fallback.ts";
 import type { ImportRan } from "../shared/import-state.ts";
 import type { Agent } from "../shared/job.ts";
 import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
@@ -157,6 +158,17 @@ export const shownAgent = (agent: RunAgent) => {
     ...(cli ? { cli } : {}),
   };
 };
+
+/** Tells at each save of the settings whether they name another AI than before it. */
+export function agentWatch(agent: () => RunAgent): () => boolean {
+  let before = shownAgent(agent());
+  return () => {
+    const now = shownAgent(agent());
+    const switched = !sameFallback(before, now);
+    before = now;
+    return switched;
+  };
+}
 
 /** The agent as a page shows the pick, which says when its account was removed. */
 export const pickedAgent = (agent: RunAgent) => ({

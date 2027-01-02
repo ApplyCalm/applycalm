@@ -1,7 +1,6 @@
 // The main process keeps a CV import while the person visits another page. File imports and the
 // running agent end at quit. A restart restores the last saved page or answers and any review edits.
 import type { CvFileRow } from "../shared/import.ts";
-import { sameFallback } from "../shared/fallback.ts";
 import { fieldNames } from "@applycalm/core/import-fields";
 import type { ImportReview, ImportSave } from "@applycalm/core/import-review";
 import type { FindAnswer, FindResult, Saved, SaveResult } from "../shared/import-review.ts";
@@ -26,7 +25,7 @@ import {
   type PhoneSave,
   pressesOf,
 } from "./cv-import-press.ts";
-import { ranBy, type RunAgent, shownAgent } from "./run-agent.ts";
+import { agentWatch, ranBy, type RunAgent } from "./run-agent.ts";
 
 export type Phase =
   | { readonly kind: "files" | "failed" }
@@ -63,6 +62,8 @@ export interface KeptImport {
   readonly look: () => Promise<ImportState>;
   /** How far it is, and whether it has files or is past them. */
   readonly standing: () => { readonly kind: Phase["kind"]; readonly underWay: boolean };
+  /** How many changes to its files are under way. */
+  readonly opening: () => number;
   readonly lastSaved: () => LastSaved | undefined;
   readonly status: () => ImportStatus;
   /** Hears that Settings changed. What the page says of an AI goes once they name another. */
@@ -87,6 +88,8 @@ export interface KeptImport {
   readonly list: () => Rows;
   /** Reads the files with `to`, the agent the page names, and with no other. */
   readonly find: (to?: Agent) => Promise<FindResult>;
+  /** Reads them for a phone, and none of them once one was added at the computer. */
+  readonly findSent: (to: Agent) => Promise<FindResult>;
   readonly confirmProvider: () => Promise<FindResult>;
   /** Ends the run at work, which then keeps nothing. What a run already brought stays. */
   readonly stop: () => void;
@@ -183,7 +186,7 @@ function changesOf(hand: InHand, changed: () => void) {
     add,
     /** Ends once every file added to `files` so far has been read. */
     read: (files: CvImport) => adding.get(files),
-    opening: () => changing.includes(hand.files()),
+    opening: () => changing.filter((of) => of === hand.files()).length,
   };
 }
 
@@ -255,9 +258,16 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
 
 type Reads = ReturnType<typeof readsOf>;
 
+/** The presses that have the agent read the files. */
+const findsOf = ({ run }: Reads, flow: ImportFlow) => ({
+  find: (to?: Agent) => run((files, agent) => flow.find(files, agent, to)),
+  findSent: (to: Agent) => run((files, agent) => flow.findSent(files, agent, to)),
+  confirmProvider: () => run(flow.confirmProvider),
+});
+
 /** Whether the import has files, or is past them. */
 const isUnderWay = (hand: InHand, reads: Reads): boolean =>
-  reads.opening() || hand.files().list().length > 0 || hand.phase().kind !== "files";
+  reads.opening() > 0 || hand.files().list().length > 0 || hand.phase().kind !== "files";
 
 /** Where a Save leads back to. A search that is gone says so on its own page. */
 async function backTo(
@@ -335,17 +345,6 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
 
 type Saves = ReturnType<typeof savesOf>;
 
-/** Tells at each save of the settings whether they name another AI than before it. */
-export function agentWatch(agent: () => RunAgent): () => boolean {
-  let before = shownAgent(agent());
-  return () => {
-    const now = shownAgent(agent());
-    const switched = !sameFallback(before, now);
-    before = now;
-    return switched;
-  };
-}
-
 /** Whether nobody can act on `phase` any more, as the person has just `switched` to another AI. */
 function outdated(phase: Phase, flow: ImportFlow, switched: boolean): boolean {
   if (phase.kind !== "answered") return false;
@@ -386,7 +385,7 @@ function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow) {
       id: hand.id(),
       files: hand.files().list(),
       phase,
-      opening: reads.opening(),
+      opening: reads.opening() > 0,
       stopping: reads.stopping(),
       late: hand.late(),
       saved: last === undefined ? null : { ...last, during },
@@ -452,6 +451,7 @@ export function keptImport(given: KeptOptions): KeptImport {
     },
     ...opensOf(hand, reads, saves, flow),
     standing: () => ({ kind: hand.phase().kind, underWay: isUnderWay(hand, reads) }),
+    opening: reads.opening,
     lastSaved: saves.lastSaved,
     status: () => statusIn(hand.phase(), gives.given()),
     settingsSaved: () => {
@@ -473,8 +473,7 @@ export function keptImport(given: KeptOptions): KeptImport {
     at: hand.id,
     add: reads.add,
     list: () => hand.files().list(),
-    find: (to) => reads.run((read, agent) => flow.find(read, agent, to)),
-    confirmProvider: () => reads.run(flow.confirmProvider),
+    ...findsOf(reads, flow),
     stop: () => {
       if (hand.phase().kind === "reading") hand.backToFiles();
     },

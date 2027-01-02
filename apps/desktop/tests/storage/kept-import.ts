@@ -80,6 +80,8 @@ export function importOn(
     folder: join(folder, "workspace"),
   });
   const heard: (string | null)[] = [];
+  // What a test does each time the import tells that it moved on.
+  const hears: (() => void)[] = [];
   const gone = new Set<number>();
   // What a Save waits for before it writes, when a test holds it.
   const hold: { until: Promise<unknown> } = { until: Promise.resolve() };
@@ -89,12 +91,16 @@ export function importOn(
       await hold.until;
       return !gone.has(id);
     },
-    changed: () => heard.push(kept.status()),
+    changed: () => {
+      heard.push(kept.status());
+      for (const hear of hears) hear();
+    },
     ...(draft === undefined ? {} : { draft }),
   });
   settings.onSaved(kept.settingsSaved);
   const add = (name = FILE) => kept.change((files) => files.add([{ name, bytes: BYTES }]));
-  return { kept, workspace, heard, gone, hold, add, settings, agentOf, use: settings.edit };
+  const use = settings.edit;
+  return { kept, workspace, heard, hears, gone, hold, add, settings, agentOf, use };
 }
 
 /** A harness that works until the test ends it, and tells once it is at work. */

@@ -7,6 +7,7 @@ import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Refused, THE_PAGE } from "../../src/main/asker.ts";
+import { shownAgent } from "../../src/main/run-agent.ts";
 import { BYTES, FILE, finds, LIMIT, working } from "./kept-import.ts";
 import { CODEX, digest, phoneOf, phoneOn } from "./phone-import-setup.ts";
 
@@ -48,9 +49,21 @@ void test(
     assert.deepEqual(await on.now(), { now: { kind: "none" }, saved: { ...after, here: true } });
     // Another phone hears that it was saved, and by someone else.
     assert.deepEqual((await on.now(phoneOf(2))).saved, { ...after, here: false });
+    // The next file leaves the name of the one that was saved.
+    await on.sends();
+    assert.deepEqual((await on.now()).saved, { ...after, here: true });
     assert.deepEqual(on.faults, []);
   },
 );
+
+void test("all a phone hears as its file comes in names that file", LIMIT, async () => {
+  const on = phoneOn();
+  const told: unknown[] = [];
+  on.hears.push(() => void told.push(on.phones.told(1)));
+  await on.sends();
+  const file = { at: 1, file: FILE, kind: "file" };
+  assert.deepEqual(told, [file, file]);
+});
 
 /** The bytes of the file from `from` up to `to`, as a phone sends a part. */
 const partOf = (from: number, to: number) => ({
@@ -150,6 +163,89 @@ void test(
     assert.equal(await on.phones.read({ import: of, to: CODEX }, on.rana), "changedSince");
     assert.equal(await on.phones.drop({ import: of }, on.rana), "changedSince");
     assert.equal(on.kept.list().length, 2);
+  },
+);
+
+/** A file that someone adds at the computer, which is being opened until the test lets it in. */
+function opensAtComputer(on: ReturnType<typeof phoneOn>, name = "secret.pdf") {
+  const held = Promise.withResolvers<void>();
+  const adding = on.kept.change(async (files) => {
+    await held.promise;
+    return files.add([{ name, bytes: BYTES }]);
+  });
+  return async () => {
+    held.resolve();
+    await adding;
+  };
+}
+
+void test(
+  "a file the computer still opens goes to no AI by a phone's press, and is the computer's own",
+  LIMIT,
+  async () => {
+    let runs = 0;
+    const on = phoneOn(() => {
+      runs += 1;
+      return finds();
+    });
+    let allowed = true;
+    const lost = { ...on.rana, still: () => allowed };
+    await on.sends(BYTES, FILE, lost);
+    const of = await on.keyNow();
+    const opened = opensAtComputer(on);
+    assert.deepEqual((await on.now()).now, { kind: "other" });
+    assert.deepEqual(on.phones.told(4), { at: 4, kind: "other" });
+    assert.equal(await on.phones.read({ import: of, to: CODEX }, lost), "changedSince");
+    assert.equal(await on.phones.drop({ import: of }, lost), "changedSince");
+    assert.equal(await on.sends(), "busy");
+    allowed = false;
+    on.phones.phonesChanged();
+    await opened();
+    assert.deepEqual(
+      on.kept.list().map(({ name }) => name),
+      [FILE, "secret.pdf"],
+    );
+    assert.equal(runs, 0);
+  },
+);
+
+void test(
+  "a run for a phone starts with no file of the computer's that came in before it",
+  LIMIT,
+  async () => {
+    let runs = 0;
+    const on = phoneOn(() => {
+      runs += 1;
+      return finds();
+    });
+    await on.sends();
+    const opened = opensAtComputer(on);
+    const finding = on.kept.findSent(shownAgent(on.agentOf()));
+    await opened();
+    assert.deepEqual(await finding, { kind: "cancelled" });
+    assert.deepEqual([runs, on.kept.list().length], [0, 2]);
+    // The computer's own press reads both.
+    assert.equal((await on.kept.find()).kind, "found");
+  },
+);
+
+void test(
+  "a late press reaches no file that came after the one it is about was removed at the computer",
+  LIMIT,
+  async () => {
+    const on = phoneOn();
+    await on.sends();
+    const first = await on.keyNow();
+    const [row] = on.kept.list();
+    assert.ok(row !== undefined);
+    await on.kept.change((files) => files.remove(row.id));
+    assert.deepEqual((await on.now()).now, { kind: "none" });
+    await on.sends(fixture("cv.docx"), "rana.docx");
+    assert.equal(await on.phones.read({ import: first, to: CODEX }, on.rana), "changedSince");
+    assert.equal(await on.phones.drop({ import: first }, on.rana), "changedSince");
+    const { now } = await on.now();
+    assert.ok(now.kind === "file");
+    assert.equal(now.file.name, "rana.docx");
   },
 );
 
