@@ -66,7 +66,6 @@ interface Item {
   /** Its type or its tag, and whether it shows words. */
   readonly kind: string;
   readonly said: string;
-  readonly classes: readonly string[];
 }
 
 /** The nodes of a block a person sees, in stretches that no other field, button or choice parts. */
@@ -82,20 +81,17 @@ export function itemsOnPage({ tools, others }: { tools: Tools; others: Others })
     if (type !== 1 && type !== 3) return undefined;
     const said = words(node);
     const mark = said !== "" && !/[\p{L}\p{N}]/u.test(said);
-    if (type === 3)
-      return said === "" || mark ? undefined : { node, kind: "text", said, classes: [] };
+    if (type === 3) return said === "" || mark ? undefined : { node, kind: "text", said };
     const count = others.count(node);
     const [input] = count === 1 && (said === "" || mark) ? others.choices(node) : [];
     if (input !== undefined) {
       const radio = look.is(input, '[type="radio" i]');
-      return { node, input, kind: radio ? "radio" : "checkbox", said: "", classes: [] };
+      return { node, input, kind: radio ? "radio" : "checkbox", said: "" };
     }
     if (count > 0 || others.pressed(node)) return null;
     if (mark || look.is(node, asked.message) || (said === "" && !look.laid(node))) return undefined;
-    const named = call("Element", "getAttribute", node, "class");
-    const classes = typeof named === "string" ? named.split(/\s+/).filter((each) => each) : [];
     const tag = String(call("Element", "localName", node));
-    return { node, kind: said === "" ? tag : `${tag} words`, said, classes };
+    return { node, kind: said === "" ? tag : `${tag} words`, said };
   };
   return (block) => {
     const shadow = call("Element", "shadowRoot", block) ?? null;
@@ -121,8 +117,9 @@ export type Sorted = (run: readonly Item[]) => readonly Own[];
 
 /**
  * Tells which nodes of a stretch belong to which of its choices. Each choice has as many, of the
- * same kinds, and all of them after it or all of them before it. Where both would fit, as for a
- * question or a note of the same kind, the side whose words share more classes is theirs.
+ * same kinds, and all of them after it or all of them before it. Both would fit where words of the
+ * same kind stand on either end. Then only a question before the first tells that the words after
+ * each are its own. A wrong guess would give each box the words of another.
  */
 export function sortedOnPage(): Sorted {
   return (run) => {
@@ -136,20 +133,17 @@ export function sortedOnPage(): Sorted {
     const size = after[0]?.length ?? 0;
     const behind = after.map((gap, at) => (at === after.length - 1 ? gap.slice(0, size) : gap));
     const before = [lead.slice(Math.max(0, lead.length - size)), ...after.slice(0, -1)];
-    const [best, other] = [behind, before]
-      .map((gaps) => {
-        const first = gaps[0] ?? [];
-        const shared = first.flatMap(({ classes }, at) =>
-          classes.filter((name) => gaps.every((gap) => gap[at]?.classes.includes(name) === true)),
-        );
-        const kinds = new Set(gaps.map((gap) => gap.map(({ kind }) => kind).join()));
-        const fits = kinds.size === 1 && first.some(({ said }) => said !== "");
-        return { gaps, fits, shared: shared.length };
-      })
-      .filter(({ fits }) => fits)
-      .toSorted((one, two) => two.shared - one.shared);
-    if (best === undefined || best.shared === other?.shared) return [];
-    return choices.map(({ input }, at) => ({ input, nodes: best.gaps[at] ?? [] }));
+    const [own, other] = [behind, before].filter(
+      (gaps) =>
+        new Set(gaps.map((gap) => gap.map(({ kind }) => kind).join())).size === 1 &&
+        gaps[0]?.some(({ said }) => said !== "") === true,
+    );
+    if (own === undefined) return [];
+    const [asksFirst = false, asksAfter = false] = [before.slice(0, 1), behind].map((gaps) =>
+      gaps.flat().some(({ said }) => /[?؟？]\s*[*✱]*\s*$/.test(said)),
+    );
+    if (other !== undefined && (!asksFirst || asksAfter)) return [];
+    return choices.map(({ input }, at) => ({ input, nodes: own[at] ?? [] }));
   };
 }
 

@@ -142,6 +142,7 @@ function runsOf(read: Read, found: readonly ElementLine[]): Run[] {
 
 // Words of these roles run on in one line of the page with the words beside them.
 const INLINE = /^\s*- (?:text|strong|emphasis|code|link|mark|subscript|superscript)\b/;
+const LINK = /^\s*- link\b/;
 // The mark at the end of a question, in Greek the one that is a semicolon elsewhere.
 const ENDS_ASKING = /[?؟？﹖\u037E]$|\p{sc=Greek}[^;]*;$/u;
 
@@ -168,6 +169,27 @@ function startOf({ lines }: Read, end: number): number {
     start = at;
   }
   return start;
+}
+
+/**
+ * `read` without the parts in the middle of a text that is too long for a question. Words in bold
+ * there ask as little as they do where the text is one line of the read.
+ */
+function withoutMiddles(read: Read): Read {
+  const lines = [...read.lines];
+  for (let end = lines.length - 1; end >= 0; end -= 1) {
+    const line = lines[end] ?? "";
+    // A link at the end, as "Why do we ask?", makes no question longer.
+    if (!INLINE.test(line) || LINK.test(line) || !/[\p{L}\p{N}]/u.test(wordsIn(line))) continue;
+    const start = startOf(read, end);
+    const text = lines
+      .slice(start, end + 1)
+      .map(wordsIn)
+      .join(" ");
+    if (!mayHead(text) && !isQuestion(text)) lines.fill("", start + 1, end);
+    end = start;
+  }
+  return { ...read, lines };
 }
 
 /** Words over the first of some choices, and the depth of the block they stand in. */
@@ -220,16 +242,18 @@ interface Asked {
 }
 
 /** What may be the question over `run`, its words as one and each by itself. */
-function questionsOver(read: Read, { choices, group }: Run): Asked | undefined {
+function questionsOver(read: Read, asking: Read, { choices, group }: Run): Asked | undefined {
   const [first, last] = [choices[0], choices.at(-1)];
   if (first === undefined || last === undefined) return undefined;
   const { buttons, question = 0 } = nearestTo(read, group?.index ?? -1, first);
+  const ofADate = choices.every(({ seen }) => mayBeADate(seen.name));
+  // No one agrees to a text with a month or a year, so each part of one counts over these.
+  const { lines } = ofADate ? read : asking;
   const from = (start: number): Read => ({
     ...read,
-    lines: read.lines.map((line, at) => (at < start ? "" : line)),
+    lines: lines.map((line, at) => (at < start ? "" : line)),
   });
   const reads = from(buttonBefore(read, -1, first) + 1);
-  const ofADate = choices.every(({ seen }) => mayBeADate(seen.name));
   const found: Over[] = [];
   let place: Pick<ElementLine, "index" | "depth"> | undefined = first;
   while (place !== undefined) {
@@ -291,10 +315,11 @@ export function withQuestions(read: Read, found: readonly ElementLine[]): Elemen
   const choices = found.filter(isChoice);
   if (choices.length === 0) return [...found];
   const bare = withoutLabels(read, choices);
+  const asking = withoutMiddles(bare);
   const theirs = new Map<number, string>();
   for (const run of runsOf(bare, found)) {
     if (beforeField(bare, run)) continue;
-    const asked = questionsOver(bare, run);
+    const asked = questionsOver(bare, asking, run);
     if (asked === undefined) continue;
     for (const choice of run.choices) {
       const { role, name, groups = [] } = choice.seen;

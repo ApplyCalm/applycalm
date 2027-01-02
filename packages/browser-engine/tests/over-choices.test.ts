@@ -114,6 +114,16 @@ void test("words of two lines and a long question count, and a text to read does
     theirsIn(`- paragraph ${ref()}: ${policy}`, ...choice("I agree", "checkbox")),
     [],
   );
+  // The same text with a part of it in bold, which the read shows on lines of their own.
+  const [start = "", end = ""] = policy.split("passport number");
+  const parts = [`- text: "${start}"`, `- strong ${ref()}: passport number`, `- text: "${end}"`];
+  assert.deepEqual(theirsIn(...parts, ...choice("I agree", "checkbox")), []);
+  // A link after a question makes it no longer, and over months a part of a text may be their question.
+  const why = `- link "Read in our privacy policy why we ask you for this" ${ref()}`;
+  const number = ["- text: Your", `- strong ${ref()}: passport number`, why];
+  assert.deepEqual(theirsIn(...number, ...choice("I have it", "checkbox")), ["I have it"]);
+  const born = ["- text: We ask this", `- strong ${ref()}: Date of birth`, `- text: ${policy}`];
+  assert.deepEqual(theirsIn(...born, ...months()), BOTH);
 });
 
 void test("a question that is not private, or is another control's, leaves the choices to the agent", () => {
