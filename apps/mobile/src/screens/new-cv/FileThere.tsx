@@ -14,10 +14,10 @@ import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { type NewCvNow, useDayNow, useFileOnItsWay } from "../../use.ts";
-import { WhyNot } from "../cv/FileParts.tsx";
-import { endedWords, goesToWords, whyNoNewFile } from "./new-cv-words.ts";
+import { endedWords, goesToWords } from "./new-cv-words.ts";
 import { Working } from "./Reading.tsx";
 import { usePickNew } from "./use-pick-new.ts";
+import { WhyNoNewFile } from "./WhyNoNewFile.tsx";
 
 type WithFile = Extract<ImportNow, { readonly kind: "file" }>;
 
@@ -87,7 +87,6 @@ export function FileThere({ now, at }: { readonly now: NewCvNow; readonly at: Wi
   const { file, opening, stopping, agent, ended } = at;
   if (opening === true) return <Working title={t("newCv.opening")} file={file.name} />;
   const off = old || sending !== undefined || told === "lost" || stopping === true;
-  const why = whyNoNewFile(t, told);
   return (
     <>
       {ended === undefined ? null : <LastRun ended={ended} />}
@@ -97,7 +96,7 @@ export function FileThere({ now, at }: { readonly now: NewCvNow; readonly at: Wi
           <Words size="small" tone="inkMuted">
             {stopping === true ? t("newCv.stopping") : t("newCv.ready")}
           </Words>
-          {why === undefined ? null : <WhyNot text={why} stopped={told === "fileStopped"} />}
+          <WhyNoNewFile told={told} />
         </View>
       </Card>
       <GoesTo agent={agent} />

@@ -1,5 +1,5 @@
 import { FIELD } from "@applycalm/core/import-fields";
-import { agentsEnd, endCheck, type ProblemsByField } from "@applycalm/core/import-read";
+import { endCheck, type FieldProblem, type ProblemsByField } from "@applycalm/core/import-read";
 import type { ReviewEntry, ReviewGroup } from "@applycalm/core/import-review";
 import { linesOf, skillsKept } from "@applycalm/core/profile-forms";
 import { useNavigation } from "@react-navigation/native";
@@ -19,7 +19,7 @@ import { useDirection, useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { TextPart } from "../cv/TextPart.tsx";
 import { Mended } from "../profile/FormFields.tsx";
-import { entryName, entryTime, jobTime, problemWords } from "./review-words.ts";
+import { endAskWords, entryName, entryTime, jobTime, problemWords } from "./review-words.ts";
 import { TheirPart } from "./TheirPart.tsx";
 
 /** What the fields of the review hold, how a change reaches them, and what Save can't take. */
@@ -34,11 +34,41 @@ export interface ReviewFields {
   readonly first: { readonly field: string | undefined; readonly tries: number };
   /** What the computer has in each field that was changed there and here. */
   readonly theirs: Readonly<Record<string, string>>;
+  /** The entries whose end the person has to give, by id. */
+  readonly asked: ReadonlySet<string>;
 }
 
 interface EntryProps {
   readonly entry: ReviewEntry;
   readonly fields: ReviewFields;
+}
+
+interface EndYearProps {
+  readonly name: string;
+  readonly wrong: FieldProblem | undefined;
+  readonly fields: ReviewFields;
+}
+
+/** The year an entry ended, where that is another than the file says. */
+function EndYear({ name, wrong, fields }: EndYearProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const { get, write, off, problems, first } = fields;
+  const met = problems[name] === undefined ? undefined : wrong;
+  return (
+    <TextPart
+      short
+      inCard
+      label={t("newCv.review.endYear")}
+      hint={t("profile.yearHint", { example: 2022 })}
+      keys="digits"
+      value={get(name)}
+      editable={!off}
+      problem={met === undefined ? undefined : problemWords(t, met, language)}
+      tries={first.field === name ? first.tries : 0}
+      onChange={(value) => write(name, value)}
+    />
+  );
 }
 
 /** Asks when the entry `name` ended, whose dates in the file can't both be right. */
@@ -47,9 +77,9 @@ function EndAsked({ entry, name: called, fields }: EntryProps & { readonly name:
   const language = useLanguage();
   const { get, write, off, problems, first } = fields;
   const [name, yearName] = [FIELD.entryEnd(entry.id), FIELD.entryEndYear(entry.id)];
-  if (entry.askedEnd === undefined || agentsEnd(entry) !== undefined) return null;
+  if (!fields.asked.has(entry.id)) return null;
   const isFirst = first.field === name;
-  const asks = t("newCv.review.endAsk", { entry: isolated(called) });
+  const asks = endAskWords(t, entry, called, language);
   const [, wrong] = endCheck(entry, get);
   const needed = problems[name] !== undefined && wrong === "required";
   const choices = [
@@ -75,24 +105,11 @@ function EndAsked({ entry, name: called, fields }: EntryProps & { readonly name:
             onChoose={() => write(name, value)}
           />
         ))}
+        <Words size="small" tone="inkMuted">
+          {t("newCv.review.endStart")}
+        </Words>
       </View>
-      {get(name) === "other" ? (
-        <TextPart
-          short
-          label={t("newCv.review.endYear")}
-          hint={t("profile.yearHint", { example: 2022 })}
-          keys="digits"
-          value={get(yearName)}
-          editable={!off}
-          problem={
-            problems[yearName] === undefined || wrong === undefined
-              ? undefined
-              : problemWords(t, wrong, language)
-          }
-          tries={first.field === yearName ? first.tries : 0}
-          onChange={(value) => write(yearName, value)}
-        />
-      ) : null}
+      {get(name) === "other" ? <EndYear name={yearName} wrong={wrong} fields={fields} /> : null}
       {needed ? (
         <Said size="small" tone="danger">
           {t("newCv.review.endNeeded")}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, Platform, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -33,6 +33,8 @@ interface TextPartProps {
   readonly value: string;
   /** One line, whose keyboard ends the typing. */
   readonly short?: boolean;
+  /** It stands in a card, where its words start with the card's others. */
+  readonly inCard?: boolean;
   readonly maxLength?: number;
   /** What it is, where that is no text in a language. */
   readonly keys?: Keys;
@@ -55,7 +57,8 @@ const onOneLine = (text: string) => text.replaceAll(/\s*[\r\n]+\s*/g, " ");
 /** One text of the CV under its name, which the page keeps over the keyboard while it is typed. */
 export function TextPart(props: TextPartProps) {
   const { label, hint, value, short = false, maxLength, editable, problem, theirs } = props;
-  const { tries = 0, keys, fills, onChange } = props;
+  const { tries = 0, keys, fills, onChange, inCard = false } = props;
+  const Around = inCard ? Fragment : Outside;
   const { t } = useTranslation();
   const { part, onLayout, brings, typing } = useOverKeyboard();
   const [typed, setTyped] = useState(false);
@@ -69,11 +72,11 @@ export function TextPart(props: TextPartProps) {
   };
   return (
     <View ref={part} collapsable={false} onLayout={onLayout} style={{ gap: SPACE.s }}>
-      <Outside>
+      <Around>
         <Words size="small" weight="strong" tone="inkMuted">
           {label}
         </Words>
-      </Outside>
+      </Around>
       <Field
         label={label}
         {...(keys === undefined ? {} : KEYS[keys])}
@@ -81,7 +84,7 @@ export function TextPart(props: TextPartProps) {
         {...(hint === undefined ? {} : { accessibilityHint: hint })}
         {...(maxLength === undefined ? {} : { maxLength })}
         {...(short ? { onSubmit: () => Keyboard.dismiss(), enter: "done" as const } : {})}
-        onPage
+        onPage={!inCard}
         short={short}
         editable={editable}
         value={value}
@@ -91,18 +94,18 @@ export function TextPart(props: TextPartProps) {
         onChange={(text) => onChange(short ? onOneLine(text) : text)}
       />
       {problem === undefined ? null : (
-        <Outside>
+        <Around>
           <Said size="small" tone="danger">
             {problem}
           </Said>
-        </Outside>
+        </Around>
       )}
       {hint === undefined || problem !== undefined ? null : (
-        <Outside>
+        <Around>
           <Words size="meta" tone="inkMuted">
             {hint}
           </Words>
-        </Outside>
+        </Around>
       )}
       {typed && !short ? (
         <Button label={t("job.cv.typed")} onPress={() => Keyboard.dismiss()} />
