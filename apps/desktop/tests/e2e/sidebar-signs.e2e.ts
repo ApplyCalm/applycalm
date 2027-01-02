@@ -159,7 +159,9 @@ async function opensList({ page, say, shot }: Look, atWork: string): Promise<str
   });
   await goTo(page, "#applications");
   await shown(listed(page, atWork).getByText(say("waiting.working"), { exact: true }));
-  await shown(listed(page, next).getByText(say("line.waitsForSiteOther"), { exact: true }));
+  // It waits for the website too, and nothing starts before someone is signed in.
+  const signIn = say("line.waitsForSignIn", { name: say("settings.providers.names.claude") });
+  await shown(listed(page, next).getByText(signIn, { exact: true }));
   await shot("works-list");
   return next;
 }
