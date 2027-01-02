@@ -423,7 +423,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   // Before anything hears the person's presses, as one the app takes is none of the page's.
   keepKeys(page, tabs.options.takesKey);
   keepMouse(page, tabs);
-  watchSent(page, tabs.options.forms, tabs.options.sends, tabs.options.menuOnly);
+  watchSent(page, tabs.options.forms, tabs.options.sends, tabs.options.noUse);
   watchPresses(page, Date.now, tabs.options.menuOnly);
   followForPhone(page);
   followHands(page, tabs.options.noUse);

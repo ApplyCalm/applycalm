@@ -7,7 +7,7 @@ import type { SendEnd } from "@applycalm/browser-engine/send-watch";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { WebContents } from "electron";
 import { takesFind } from "../../src/main/page-find.ts";
-import { takenByApp } from "../../src/main/page-keys.ts";
+import { menuOnly, noUse, takenByApp } from "../../src/main/page-keys.ts";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
 
 const ends: ((end: SendEnd) => void)[] = [];
@@ -28,7 +28,7 @@ async function presses(page: WebContents, key: string, then: string, held = fals
 const MAC = process.platform === "darwin";
 const findKey = takesFind(() => undefined);
 
-/** The person presses the shortcut of `mod` and `key` in the page, which the app takes from it. */
+/** The person presses the shortcut of `mod` and `key` in the page. */
 async function shortcut(page: WebContents, key: string): Promise<void> {
   const mod = MAC ? "meta" : "control";
   page.sendInputEvent({ type: "keyDown", keyCode: mod });
@@ -37,9 +37,13 @@ async function shortcut(page: WebContents, key: string): Promise<void> {
   await heard;
 }
 
+let opened = 0;
+
 /** Opens the form `form` names on a page of its own, runs `send`, and gives how the form ended. */
 async function endOf({ page, reader, run }: Tab, form: string, send: () => Promise<void>) {
-  const address = `${run.page}?form=${form.replaceAll(/\W/g, "")}#${form}`;
+  // One address twice in a row would stay on the page whose form left.
+  opened += 1;
+  const address = `${run.page}?form=${opened}#${form}`;
   await navigateTab(page, reader, address, { kind: "job-link" });
   page.focus();
   const end = nextEnd();
@@ -59,7 +63,6 @@ const SENDS = 'document.querySelector("form:not([hidden])").requestSubmit()';
 
 async function sendsIn(tab: Tab) {
   const { page } = tab;
-  // Two in a row at one address would stay on the page whose form left.
   return {
     // The shortcuts the app and its find take from the page change nothing on it.
     shortcut: await endOf(tab, "script=/sent/slow", async () => {
@@ -67,6 +70,19 @@ async function sendsIn(tab: Tab) {
       await presses(page, "Enter", SENDS);
       await shortcut(page, "k");
       await shortcut(page, "f");
+    }),
+    // The page hears a copy too, but nothing on it changes.
+    copies: await endOf(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+      await shortcut(page, "c");
+    }),
+    // Select all can choose in a list, and a page may show an older application for that.
+    chooses: await endOf(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+      await shortcut(page, "a");
+      await inPage(page, 'document.querySelector("#older").click(); null');
     }),
     enter: await endOf(tab, "loads=/sent/redirect", async () => {
       await inPage(page, FOCUS_EMAIL);
@@ -98,4 +114,6 @@ export const sendKeysOfTab = (run: Run): Promise<void> =>
   pressesOf(run, sendsIn, {
     sends: { begins: () => ({ application: 1, tell: (end) => ends.shift()?.(end) }) },
     takesKey: (input) => findKey(input) || takenByApp(input, MAC) !== undefined,
+    menuOnly: (input) => menuOnly(input, process.platform),
+    noUse: (input) => noUse(input, process.platform),
   });

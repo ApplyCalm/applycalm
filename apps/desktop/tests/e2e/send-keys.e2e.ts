@@ -18,6 +18,8 @@ void test(
       enter: "applied",
       stays: "applied",
       shortcut: "applied",
+      copies: "applied",
+      chooses: "unclear",
       beside: "unclear",
       older: "unclear",
     });

@@ -32,7 +32,8 @@ import { messagesOf } from "./messages.ts";
 import { copiesAndZooms, drawn, hears, MAIN, notes, pressIn } from "./page-keys-steps.ts";
 import { within } from "./waits.ts";
 
-const neverInFront = watchFront();
+// Each test starts Electron's own app.
+const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
 after(() => forms.close());
 
