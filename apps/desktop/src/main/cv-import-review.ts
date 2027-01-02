@@ -11,7 +11,7 @@ import {
   type ReviewEntry,
   type ReviewGroup,
 } from "@applycalm/core/import-review";
-import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
+import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { type GivenNotes, type GivenText, joinedBy } from "./cv-given.ts";
 
 export const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
@@ -33,8 +33,8 @@ function contactChoices(proposal: ImportProposal, profile: StoredProfile | undef
 }
 
 /**
- * Each contact fact a page or answers give that My profile lacks or has otherwise. The person sees
- * every one, and an empty choice leaves out a fact a CV can do without.
+ * Each contact fact a page, answers or a phone's file give that My profile lacks or has otherwise. The
+ * person sees every one, and an empty choice leaves out a fact a CV can do without.
  */
 function contactGiven(proposal: ImportProposal, profile: StoredProfile | undefined) {
   return CONTACT_FIELDS.flatMap((field): ContactChoice[] => {
@@ -46,18 +46,22 @@ function contactGiven(proposal: ImportProposal, profile: StoredProfile | undefin
   });
 }
 
-/** What a CV built with the agent was made from, and what the review says beside its proposal. */
+/** What a review that shows all it saves was made from, and what it says beside the proposal. */
 export interface Given extends GivenNotes {
-  readonly source: GivenText;
+  /** The page or the answers of a CV built with the agent, or nothing for a file from a phone. */
+  readonly source: GivenText | undefined;
 }
+
+/** A file from a phone. The words are the person's own, so the review says nothing of them. */
+export const PHONE_FILE: Given = { source: undefined, unsaid: [], openEnds: {}, under: {} };
 
 /** The end the files give `found` where it is before the start, so that one of the two is wrong. */
 const earlyEnd = ({ startDate, endDate }: ProposedEntry): string | undefined =>
   endDate !== null && endsEarly({ from: startDate }, endDate) ? endDate : undefined;
 
 function reviewEntry(found: ProposedEntry, given: Given | undefined): ReviewEntry {
-  const askedEnd = given === undefined ? earlyEnd(found) : given.openEnds[found.id];
-  // The review of files shows an entry's dates only where it asks about its end.
+  const askedEnd = given?.source === undefined ? earlyEnd(found) : given.openEnds[found.id];
+  // The review of the computer's own files shows an entry's dates only where it asks about its end.
   const dated = given !== undefined || askedEnd !== undefined;
   return {
     id: found.id,
@@ -73,8 +77,9 @@ function reviewEntry(found: ProposedEntry, given: Given | undefined): ReviewEntr
 }
 
 /**
- * A new job's own bullets and skills, as an entry the person can untick. A CV built with the agent
- * has one for every new job, so none is saved unasked. A job of files has one also for its end alone.
+ * A new job's own bullets and skills, as an entry the person can untick. A review that shows all it
+ * saves has one for every new job, so none is saved unasked. A job of the computer's own files has one
+ * also for its end alone.
  */
 function detailsOf({ role, held }: ImportJob, given: Given | undefined) {
   if (role === undefined || held !== undefined) return [];
@@ -132,6 +137,24 @@ const cvsOf = ({ cvs }: ImportProposal, given: Given | undefined): ImportReview[
         ...(given === undefined || summary === "" ? {} : { summary }),
       }));
 
+/** The links of the file that My profile lacks, and what it holds already that the new CV shows. */
+function wholeOf(
+  { cvs, entries }: ImportProposal,
+  profile: StoredProfile | undefined,
+  stored: readonly StoredEntry[],
+): NonNullable<ImportReview["whole"]> {
+  const before = new Set((profile?.links ?? []).map(same));
+  const found = cvs.flatMap((cv) => cv.contact.links.map((link) => link.trim()));
+  const links = found.filter((link, at) => {
+    const isFirst = found.findIndex((one) => same(one) === same(link)) === at;
+    return link !== "" && isFirst && !before.has(same(link));
+  });
+  const shown = new Set(cvs.flatMap(({ entryIds }) => entryIds));
+  const rows = entries.flatMap((one) => (shown.has(one.id) ? (heldAs(one, stored) ?? []) : []));
+  const held = [...new Set(rows)].filter(({ useInCvs }) => useInCvs);
+  return { links, held: held.map(({ org, title }) => ({ org, title })) };
+}
+
 /** What the page shows of `proposal`, against the profile and entries My profile holds. */
 export function reviewOf(
   proposal: ImportProposal,
@@ -149,6 +172,9 @@ export function reviewOf(
     nameMissing: ![profile?.fullName, ...proposal.cvs.map((cv) => cv.contact.fullName)].some(
       (name) => name?.trim(),
     ),
-    ...(given === undefined ? {} : { unsaid: given.unsaid }),
+    ...(given?.source === undefined ? {} : { unsaid: given.unsaid }),
+    ...(given === undefined || given.source !== undefined
+      ? {}
+      : { whole: wholeOf(proposal, profile, stored) }),
   };
 }

@@ -20,7 +20,7 @@ import {
   isGiven,
   joinedBy,
 } from "./cv-given.ts";
-import { type Given, reviewOf } from "./cv-import-review.ts";
+import { type Given, PHONE_FILE, reviewOf } from "./cv-import-review.ts";
 import {
   type ConfirmedProvider,
   findEntries,
@@ -105,10 +105,11 @@ export interface Found {
   readonly notes?: GivenNotes | undefined;
 }
 
-/** The page or the answers `found` was made from, or undefined for files. */
+/** What `found` was made from where its review shows all it saves, or undefined for other files. */
 const givenOf = ({ files, notes }: Found): Given | undefined => {
   const source = files.find(isGiven);
-  return source && { source, unsaid: [], openEnds: {}, under: {}, ...notes };
+  if (source !== undefined) return { ...PHONE_FILE, source, ...notes };
+  return files.every((file) => "phone" in file && file.phone) ? PHONE_FILE : undefined;
 };
 
 /** What the review shows of `found`, beside what the profile holds. */

@@ -42,11 +42,19 @@ void test("the review comes back as the person left it, but for a fact no longer
 
 void test("the main process takes the review's own field names, and no other", () => {
   const known = Schema.is(FieldNameSchema);
-  const names = [...Object.keys(startingFields(REVIEW)), FIELD.fullName];
+  const link = FIELD.link(`https://rana.example/${"a".repeat(470)}?of=1#2`);
+  const names = [...Object.keys(startingFields(REVIEW)), FIELD.fullName, FIELD.cvSummary(0), link];
   assert.deepEqual(
     names.filter((name) => !known(name)),
     [],
   );
-  for (const name of ["", "name", "cv-x-name", `keep-${"a".repeat(65)}`, "entry-help-dates"])
+  for (const name of [
+    "",
+    "name",
+    "cv-x-name",
+    `keep-${"a".repeat(65)}`,
+    "entry-help-dates",
+    "link-",
+  ])
     assert.equal(known(name), false, name);
 });

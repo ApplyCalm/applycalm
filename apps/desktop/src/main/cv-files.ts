@@ -13,6 +13,8 @@ export interface ReadCvFile {
   readonly kind: CvKind;
   readonly bytes: Uint8Array;
   readonly text: string;
+  /** It came from a phone the person allowed, so its review shows all that Save writes. */
+  readonly phone?: true;
 }
 
 /** What an import reads: files, or the page or the answers of a CV built with the agent. */

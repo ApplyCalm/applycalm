@@ -20,14 +20,13 @@ import { tempFolder } from "../temp-folder.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const FILE = "rana-support.pdf";
 const GIVEN = new TextEncoder().encode("%PDF-1.7 the file as Rana keeps it");
-const FILES = [
-  {
-    name: FILE,
-    kind: "pdf" as const,
-    bytes: GIVEN,
-    text: "Rana Example\nSupport engineer, Orchard Lane, 2021",
-  },
-];
+const CV = {
+  name: FILE,
+  kind: "pdf" as const,
+  bytes: GIVEN,
+  text: "Rana Example\nSupport engineer, Orchard Lane, 2021",
+};
+const FILES = [CV];
 const PROPOSAL: ImportProposal = {
   cvs: [
     {
@@ -143,6 +142,19 @@ void test("Read my CVs hands back the review, and Save keeps what was ticked, on
   assert.deepEqual(await flow.save(SAVE), { kind: "saved", cvs: [1] });
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" }, "a second Save adds nothing");
   assert.equal((await workspace(listEntries)).length, 2);
+});
+
+void test("a file from a phone has the review that shows all it saves, and no file beside it", async () => {
+  const { flow } = flowOn(() => fakeHarness(PROPOSE));
+  const sent = [{ ...CV, phone: true as const }];
+  const reviewed = async (files: Parameters<typeof flow.find>[0]) => {
+    const found = await flow.find(files);
+    return found.kind === "found" ? found.review.whole : found.kind;
+  };
+  assert.deepEqual(await reviewed(sent), { links: [], held: [] });
+  assert.deepEqual(await flow.save(SAVE), { kind: "refused" }, "it says nothing of the links");
+  // One of the computer's own beside it makes the import the computer's.
+  assert.equal(await reviewed([...sent, { ...CV, name: "other.pdf" }]), undefined);
 });
 
 void test("Save keeps the file the run read, byte for byte, and the agent gets its text alone", async () => {

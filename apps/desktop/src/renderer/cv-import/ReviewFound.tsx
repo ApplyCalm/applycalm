@@ -1,4 +1,3 @@
-import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ContactChoice,
@@ -9,7 +8,7 @@ import type {
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
-import { ChoiceGroup, ContentText, Dot, TextField } from "@applycalm/ui";
+import { ChoiceGroup, Dot, TextField } from "@applycalm/ui";
 import type { Fields } from "@applycalm/core/profile-forms";
 import { jobEnd, useJobTime } from "./EntryDates.tsx";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
@@ -19,20 +18,10 @@ import { isolated, listed, year } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
+import { Section } from "./ReviewSection.tsx";
 import { StartOver } from "./StartOver.tsx";
+import { CvSummary, HeldAlready, LinksFound } from "./WholeParts.tsx";
 import type { GivenKind } from "./view.ts";
-
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-heading font-medium">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 /** What the review's fields hold, how a change reaches the page, and what Save cannot take. */
 interface FieldsProps {
@@ -82,10 +71,7 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
         />
       </div>
       {cv.summary === undefined ? null : (
-        <div className="flex flex-col gap-1">
-          <p className="text-small text-ink-muted">{t("import.given.summary")}</p>
-          <ContentText className="text-body wrap-anywhere">{cv.summary}</ContentText>
-        </div>
+        <CvSummary at={at} text={cv.summary} {...(given ? {} : { fields, change })} />
       )}
     </li>
   );
@@ -103,7 +89,7 @@ const When = ({ shown }: { readonly shown: string | undefined }) =>
   );
 
 /** The years of a job, from the months the files give: its end alone with no start, or none. */
-function JobYears({ group, fields }: Omit<HeadingProps, "given">) {
+function JobYears({ group, fields }: Omit<HeadingProps, "whole">) {
   const { t } = useTranslation();
   const locale = useLocale();
   const end = jobEnd(group, fields);
@@ -115,30 +101,32 @@ function JobYears({ group, fields }: Omit<HeadingProps, "given">) {
 
 interface HeadingProps {
   readonly group: ReviewGroup;
-  readonly given: GivenKind | undefined;
+  /** The review shows all it saves, so a job has the months that are saved. */
+  readonly whole: boolean;
   readonly fields: Fields;
 }
 
 interface FoundJobProps extends FieldsProps {
   readonly given: GivenKind | undefined;
+  readonly whole: boolean;
   readonly group: ReviewGroup;
   readonly editing: EntryEditing;
 }
 
-/** When a job ran, with the months that are saved, which a CV built with the agent shows. */
-function JobMonths({ group, fields }: Omit<HeadingProps, "given">) {
+/** When a job ran, with the months that are saved. */
+function JobMonths({ group, fields }: Omit<HeadingProps, "whole">) {
   return <When shown={useJobTime(group, fields)} />;
 }
 
 /** A job's heading: where, the role, its years, and whether My profile holds it. */
-function JobHeading({ group, given, fields }: HeadingProps) {
+function JobHeading({ group, whole, fields }: HeadingProps) {
   const { t } = useTranslation();
   return (
     <h3 className="flex flex-wrap items-center gap-x-2 text-body font-medium">
       <bdi>{group.org}</bdi>
       <Dot />
       <bdi className="font-normal text-ink-muted">{group.role}</bdi>
-      {given ? <JobMonths {...{ group, fields }} /> : <JobYears {...{ group, fields }} />}
+      {whole ? <JobMonths {...{ group, fields }} /> : <JobYears {...{ group, fields }} />}
       <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
         {group.known ? t("import.knownJob") : t("import.newJob")}
       </span>
@@ -159,18 +147,18 @@ function GroupHeading(props: HeadingProps) {
 }
 
 /** Whether the person left out a job of their CV and kept something under it. */
-const isJobOnly = ({ group: { entries, known }, given, fields }: FoundJobProps): boolean => {
+const isJobOnly = ({ group: { entries, known }, whole, fields }: FoundJobProps): boolean => {
   const isKept = ({ id }: ReviewEntry) => fields(FIELD.keep(id)) === "on";
   const own = entries.find(({ type }) => type === "role");
-  return Boolean(given) && !known && own !== undefined && !isKept(own) && entries.some(isKept);
+  return whole && !known && own !== undefined && !isKept(own) && entries.some(isKept);
 };
 
 function FoundJobEntries(props: FoundJobProps) {
-  const { group, ...rest } = props;
+  const { group, whole, ...rest } = props;
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
-      <GroupHeading group={group} given={rest.given} fields={rest.fields} />
+      <GroupHeading group={group} whole={whole} fields={rest.fields} />
       {group.keptOut ? (
         <p className="text-small text-pretty text-ink-muted">{t("import.given.keptOut")}</p>
       ) : null}
@@ -198,9 +186,9 @@ function FoundJobEntries(props: FoundJobProps) {
 }
 
 /** The label of a fact with more than one value, each by its whole key (rule 23). */
-function useChoiceLabels(given: boolean): Record<ContactChoice["field"], string> {
+function useChoiceLabels(whole: boolean): Record<ContactChoice["field"], string> {
   const { t } = useTranslation();
-  if (given)
+  if (whole)
     return {
       fullName: t("import.given.fullName"),
       email: t("import.given.email"),
@@ -217,13 +205,13 @@ function useChoiceLabels(given: boolean): Record<ContactChoice["field"], string>
 
 interface ContactChoiceProps extends Omit<FieldsProps, "problems"> {
   readonly choice: ContactChoice;
-  readonly given: GivenKind | undefined;
+  readonly whole: boolean;
 }
 
 /** A fact the files, or a file and My profile, give differently: the person knows which one to keep. */
-function ContactChoiceField({ choice, given: from, fields, change }: ContactChoiceProps) {
+function ContactChoiceField({ choice, whole, fields, change }: ContactChoiceProps) {
   const { t } = useTranslation();
-  const labels = useChoiceLabels(from !== undefined);
+  const labels = useChoiceLabels(whole);
   const name = FIELD.contact(choice.field);
   return (
     <ChoiceGroup
@@ -245,6 +233,7 @@ function ContactChoiceField({ choice, given: from, fields, change }: ContactChoi
 
 interface GroupsProps extends FieldsProps {
   readonly given: GivenKind | undefined;
+  readonly whole: boolean;
   readonly title: string;
   readonly groups: readonly ReviewGroup[];
   readonly editing: EntryEditing;
@@ -288,7 +277,7 @@ type IntroProps = Pick<ReviewFoundProps, "review" | "startOver" | "saving" | "gi
 function FoundIntro({ review, startOver, saving, given }: IntroProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { unsaid = [], cvs } = review;
+  const { unsaid = [], cvs, whole } = review;
   const again = { title: t("import.given.startOverTitle"), body: t("import.given.startOverBody") };
   return (
     <div className="flex flex-col gap-1">
@@ -296,9 +285,11 @@ function FoundIntro({ review, startOver, saving, given }: IntroProps) {
         {given ? t("import.given.found") : t("import.found")}
         {given && cvs.length === 0 ? ` ${t("import.given.joins")}` : null}
       </p>
-      <p className="text-small text-ink-muted">
-        {given ? t("import.given.held") : t("import.leftOut")}
-      </p>
+      {whole === undefined ? (
+        <p className="text-small text-ink-muted">
+          {given ? t("import.given.held") : t("import.leftOut")}
+        </p>
+      ) : null}
       {unsaid.length === 0 ? null : (
         <p data-part="unsaid" className="text-small text-pretty wrap-anywhere">
           {t("import.given.unsaid", {
@@ -357,6 +348,9 @@ export function ReviewFound(props: ReviewFoundProps) {
   const { review, leftOut, editing, startOver, saving, given, ...state } = props;
   const { t } = useTranslation();
   const { fields, change } = state;
+  const { whole: parts } = review;
+  const whole = given !== undefined || parts !== undefined;
+  const groups = { editing, given, whole, ...state };
   return (
     <div className="flex flex-col gap-8">
       <FoundIntro {...{ review, startOver, saving, given }} />
@@ -369,7 +363,9 @@ export function ReviewFound(props: ReviewFoundProps) {
           </ul>
           <NoCvFrom files={leftOut} />
           {given ? null : (
-            <p className="text-small text-pretty text-ink-muted">{t("import.cvsKeepFile")}</p>
+            <p className="text-small text-pretty text-ink-muted">
+              {whole ? t("import.whole.keepsFile") : t("import.cvsKeepFile")}
+            </p>
           )}
         </Section>
       )}
@@ -380,28 +376,26 @@ export function ReviewFound(props: ReviewFoundProps) {
             <ContactChoiceField
               key={choice.field}
               choice={choice}
-              given={given}
+              whole={whole}
               fields={fields}
               change={change}
             />
           ))}
         </Section>
       )}
+      <LinksFound parts={parts} fields={fields} change={change} />
       <Groups
         title={t("profile.experience")}
         groups={review.groups.filter((group) => group.role !== "")}
-        editing={editing}
-        given={given}
-        {...state}
+        {...groups}
       />
       <Groups
         title={given ? t("import.given.others") : t("import.otherEntries")}
         groups={review.groups.filter((group) => group.role === "")}
-        editing={editing}
-        given={given}
-        {...state}
+        {...groups}
       />
       <NewSkills skills={review.newSkills} />
+      <HeldAlready parts={parts} />
     </div>
   );
 }
