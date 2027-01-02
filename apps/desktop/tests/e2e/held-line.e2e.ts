@@ -156,6 +156,38 @@ void test(
   },
 );
 
+void test(
+  "with ten tabs open, a form the page sends to a new window waits for Send it in one tab more",
+  LIMIT,
+  async () => {
+    const posts = forms.pageUrl("choice-posts");
+    const app = await appWith("held-past-tabs", "en", turnsIn("en", posts, [CHOICE_TURN]));
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: posts, form: posts });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click();
+      await shown(page.getByText(SUMMARY));
+      await tabPage(app, posts).evaluate(() => {
+        for (let i = 0; i < 9; i += 1) window.open("/account");
+      });
+      await page.getByRole("button", { name: say("workspace.approveCv") }).click();
+      const card = await heldCard(page, say);
+      const tabs = browserBar(page)
+        .getByRole("list", { name: say("browser.tabs") })
+        .getByRole("listitem");
+      assert.deepEqual([await tabs.count(), sent()], [11, before]);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await shown(tabs.filter({ hasText: "Application received" }), { timeout: STEP_MS });
+      assert.deepEqual([await tabs.count(), sent()], [11, before + 1]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 /** Reads the page until the form server has had `count` forms since it began. */
 async function untilSent(page: Page, count: number): Promise<void> {
   const deadline = Date.now() + STEP_MS;

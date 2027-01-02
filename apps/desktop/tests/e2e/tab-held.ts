@@ -72,13 +72,13 @@ async function openPage(tab: Tab, path: string): Promise<void> {
   await waitsFor(`${path} to load`, tab.page.mainFrame.executeJavaScript(LOADED));
 }
 
-/** Chooses March in the page's list, as the agent, and how long the act took to answer. */
-async function chooseMarch(tab: Tab) {
+/** Chooses `option` in the page's list, as the agent, and how long the act took to answer. */
+async function choose(tab: Tab, option: string) {
   const ref = await refOf(tab.reader, "combobox", "Start date");
   const scope = { folder: "", confirmedSites: [tab.server], ended: new AbortController().signal };
   const started = Date.now();
-  const acting = actTab(tab.reader, scope, { kind: "select", ref, option: "March" });
-  const answer = await waitsFor("the agent's choice of March", acting);
+  const acting = actTab(tab.reader, scope, { kind: "select", ref, option });
+  const answer = await waitsFor(`the agent's choice of ${option}`, acting);
   return { answer, actMs: Date.now() - started };
 }
 
@@ -101,7 +101,7 @@ const committed = (page: WebContents) => ({
 async function sameWindow(tab: Tab) {
   await openPage(tab, "/choice-posts-here");
   const held = nextHeld(tab.heard);
-  const chose = await chooseMarch(tab);
+  const chose = await choose(tab, "March");
   const form = await held;
   const heldTitle: unknown = await tab.page.mainFrame.executeJavaScript("document.title");
   const loaded = await afterLoad(tab.page, () => sendForm(form.id));
@@ -112,7 +112,7 @@ async function sameWindow(tab: Tab) {
 async function dropped(tab: Tab) {
   await openPage(tab, "/choice-posts-here");
   const held = nextHeld(tab.heard);
-  await chooseMarch(tab);
+  await choose(tab, "March");
   const form = await held;
   dropForms();
   const value: unknown = await tab.page.mainFrame.executeJavaScript(
@@ -134,7 +134,7 @@ async function opening(tab: Tab) {
     app.once("web-contents-created", (_event, opened) => resolve(opened));
   });
   const held = nextHeld(tab.heard);
-  const chose = await chooseMarch(tab);
+  const chose = await choose(tab, "March");
   const opened = await waitsFor("the new window's tab", made);
   const form = await held;
   return { chose, opened, form, committed: committed(opened) };
@@ -197,6 +197,31 @@ async function namedDropped(tab: Tab) {
   const stopped = once(opened, "did-stop-loading").then(() => "stopped");
   dropForms();
   return { end: await waitsFor("the new tab to close or stop", Promise.race([closed, stopped])) };
+}
+
+/**
+ * With every tab taken, the agent's choice sends its form to a new window, and so does its next one.
+ * Gives how many tabs opened for the two, whether a window without a form still gets one, and how
+ * the first form ended on Send it.
+ */
+async function atLimit(tab: Tab) {
+  await openPage(tab, "/choice-posts");
+  const inPage = (script: string) => tab.page.mainFrame.executeJavaScript(script, true);
+  await inPage('for (let i = 0; i < 12; i += 1) open("/account")');
+  const made: WebContents[] = [];
+  const opens = (_event: unknown, page: WebContents) => void made.push(page);
+  app.on("web-contents-created", opens);
+  const held = nextHeld(tab.heard);
+  const { answer } = await choose(tab, "March");
+  const [opened] = made;
+  if (opened === undefined) return { answer, tabs: 0 };
+  const form = await held;
+  const again = await choose(tab, "January");
+  const window: unknown = await inPage('open("/account") !== null');
+  app.off("web-contents-created", opens);
+  const { title } = await afterLoad(opened, () => sendForm(form.id));
+  const ended = await endOf(tab.heard, form.id);
+  return { answer, again: again.answer, tabs: made.length, window, title, ended };
 }
 
 /** The new window's tab, sent on Send it. */
@@ -482,6 +507,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     movedThenGone,
     closedOnItsWay,
     movedBackToHttp,
+    // The last one, as its windows stay open.
+    atLimit,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {

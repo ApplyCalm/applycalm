@@ -65,6 +65,7 @@ const readSeen = Schema.decodeUnknownSync(
       backToHttp: Schema.Array(Schema.Boolean),
       withinHttp: Schema.Array(Schema.Boolean),
     }),
+    atLimit: Schema.Unknown,
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -230,8 +231,19 @@ void test("a form Send it let go that its site moves to https goes back to http 
   });
 });
 
+void test("with every tab taken, a form the agent's act sends to a new window is held in one tab more, and nothing else gets one", () => {
+  assert.deepEqual(seen().atLimit, {
+    answer: PAGE_POSTED,
+    again: PAGE_POSTED,
+    tabs: 1,
+    window: false,
+    title: "Application received",
+    ended: "sent",
+  });
+});
+
 void test("only the forms Send it let go reached the server", () => {
-  assert.equal(forms.requests.filter((request) => request.submit).length, 6);
+  assert.equal(forms.requests.filter((request) => request.submit).length, 7);
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);

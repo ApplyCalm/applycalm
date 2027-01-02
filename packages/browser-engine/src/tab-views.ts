@@ -42,7 +42,9 @@ export function startsAsFirst({ views, sized }: TabViews, view: WebContentsView)
   lay(view, held ? sized.before : first.getBounds());
 }
 
-export const isFull = ({ views }: Pick<TabViews, "views">): boolean => views.length >= MOST_TABS;
+/** Whether no more tab fits. One for a form `held` for Send it may be one more than the most. */
+export const isFull = ({ views }: Pick<TabViews, "views">, held = false): boolean =>
+  views.length >= MOST_TABS + (held ? 1 : 0);
 
 /** Shows the tab on show at the bounds, or at the size of the phone that holds it, and no other. */
 export function arrange({ views, shown, bounds, sized }: TabViews): void {
