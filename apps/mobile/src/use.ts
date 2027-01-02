@@ -291,3 +291,14 @@ export function useHeld(now: boolean, ms: number, about?: number): boolean {
   }, [now, ms, about]);
   return now && held !== undefined && held.about === about;
 }
+
+/** Whether it was pressed within `ms`, and what a press calls. */
+export function usePressed(ms: number): readonly [boolean, () => void] {
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!pressed) return undefined;
+    const timer = setTimeout(() => setPressed(false), ms);
+    return () => clearTimeout(timer);
+  }, [pressed, ms]);
+  return [pressed, useCallback(() => setPressed(true), [])];
+}
