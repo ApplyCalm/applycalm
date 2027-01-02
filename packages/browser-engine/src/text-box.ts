@@ -5,6 +5,7 @@
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
 import { asName } from "./opens-list.ts";
+import { isPrompt } from "./unpicked.ts";
 
 /** What a frame shows of a node in such a box. */
 export interface BoxNode {
@@ -13,6 +14,8 @@ export interface BoxNode {
   readonly data?: unknown;
   readonly childNodes?: Iterable<BoxNode>;
   readonly isContentEditable?: unknown;
+  /** The control a label names. */
+  readonly control?: unknown;
   readonly getAttribute?: (name: string) => string | null;
   readonly matches?: (which: string) => boolean;
   readonly checkVisibility?: (how: object) => boolean;
@@ -30,7 +33,8 @@ type Look = ReturnType<typeof readLook>;
 /**
  * Whether `node` is an input, a text area or a list of the browser's own, whether its page lets a
  * person write in it, or did before it locked it, and each text on show in it that stands in no
- * control of its own. It runs in the page, so it calls nothing outside.
+ * control of its own, nor in the caption of a tick box where nobody can write. It runs in the page,
+ * so it calls nothing outside.
  */
 export function lookIn(node: BoxNode): Look {
   const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
@@ -38,6 +42,16 @@ export function lookIn(node: BoxNode): Look {
     return { isNative: true, isEditable: false, texts: [] };
   const apart =
     'button, input, textarea, select, option, script, style, [role~="button" i], [role~="option" i]';
+  const said = node.getAttribute?.("contenteditable") ?? null;
+  const isEditable = node.isContentEditable === true || said !== null;
+  const writes = (one: BoxNode) =>
+    one.isContentEditable === true ||
+    one.matches?.("[contenteditable], [contenteditable] *") === true;
+  const ticks = ({ control }: BoxNode) =>
+    typeof control === "object" &&
+    control !== null &&
+    "type" in control &&
+    (control.type === "checkbox" || control.type === "radio");
   const texts: string[] = [];
   const left = [node];
   for (let at = left.pop(); at !== undefined; at = left.pop())
@@ -46,11 +60,11 @@ export function lookIn(node: BoxNode): Look {
       const isShown =
         child.nodeType === 1 &&
         child.matches?.(apart) !== true &&
+        (isEditable || writes(child) || !ticks(child)) &&
         child.checkVisibility?.({ visibilityProperty: true }) !== false;
       if (isShown) left.push(child);
     }
-  const said = node.getAttribute?.("contenteditable") ?? null;
-  return { isNative: false, isEditable: node.isContentEditable === true || said !== null, texts };
+  return { isNative: false, isEditable, texts };
 }
 
 /** `lookIn` of `element`. */
@@ -63,15 +77,17 @@ export const mayBeBox = (role: string): boolean => TEXT_ROLES.has(role) || role 
 
 /**
  * The texts in such a box, as Playwright writes a name, or none where it holds none or is no such
- * box: one in a role that takes text, or a list a person may write in. `roles` are those it has and
- * had, as its page may change them.
+ * box: one in a role that takes text, or a list a person may write in. Where nobody can write, words
+ * that only say to choose are the page's. `roles` are those it has and had, as its page may change
+ * them.
  */
 export function textsInBox(
   { isNative, isEditable, texts }: Look,
   roles: readonly string[],
 ): readonly string[] {
   const isBox = roles.some((role) => TEXT_ROLES.has(role) || (role === "combobox" && isEditable));
-  return isNative || !isBox ? [] : texts.map(asName).filter((text) => text !== "");
+  if (isNative || !isBox) return [];
+  return texts.map(asName).filter((text) => text !== "" && (isEditable || !isPrompt(text)));
 }
 
 const wordsOf = (text: string): readonly string[] =>
