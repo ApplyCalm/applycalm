@@ -41,11 +41,11 @@ import {
   openRuns,
   type PendingProvider,
 } from "./cv-import-flow.ts";
-import { agentWatch, type KeptImport } from "./cv-import-kept.ts";
+import type { KeptImport } from "./cv-import-kept.ts";
 import { providerQuestion } from "./cv-import-run.ts";
 import { type OwnPage, readsOwn, whose } from "./cv-own-page.ts";
 import type { TurnHow } from "./find-turns.ts";
-import { type Agreed, ranBy, type RunAgent, shownAgent } from "./run-agent.ts";
+import { type Agreed, agentWatch, ranBy, type RunAgent, shownAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface CvBuildOptions extends AgentTurnOptions {

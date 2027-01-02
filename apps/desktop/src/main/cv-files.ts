@@ -20,6 +20,9 @@ export interface ReadCvFile {
 /** What an import reads: files, or the page or the answers of a CV built with the agent. */
 export type ReadSource = ReadCvFile | GivenText;
 
+/** Whether `source` is the file of a phone. */
+export const isSent = (source: ReadSource): boolean => "phone" in source && source.phone;
+
 interface Kept {
   readonly row: CvFileRow;
   readonly read: ReadSource | undefined;

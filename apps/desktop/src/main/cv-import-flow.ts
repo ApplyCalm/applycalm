@@ -11,7 +11,7 @@ import type { FindResult, SaveResult } from "../shared/import-review.ts";
 import type { Agent } from "../shared/job.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
-import type { ReadCvFile, ReadSource } from "./cv-files.ts";
+import { isSent, type ReadCvFile, type ReadSource } from "./cv-files.ts";
 import {
   foundIn,
   type GivenNotes,
@@ -75,6 +75,12 @@ export interface ImportFlow {
   readonly agent: () => RunAgent;
   /** One run with `agent`, or none when the page named `to` or Settings name another by now. */
   readonly find: (files: readonly ReadSource[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
+  /** One run for a phone, or none when one of `files` was added at the computer. */
+  readonly findSent: (
+    files: readonly ReadSource[],
+    agent: RunAgent,
+    to: Agent,
+  ) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
   readonly confirmProvider: (files: readonly ReadSource[], agent: RunAgent) => Promise<FindResult>;
   /** Saves what the person kept. A phone's Save tells whether the review `agrees` with the one it showed. */
@@ -110,7 +116,7 @@ export interface Found {
 const givenOf = ({ files, notes }: Found): Given | undefined => {
   const source = files.find(isGiven);
   if (source !== undefined) return { ...PHONE_FILE, source, ...notes };
-  return files.every((file) => "phone" in file && file.phone) ? PHONE_FILE : undefined;
+  return files.every(isSent) ? PHONE_FILE : undefined;
 };
 
 /** What the review shows of `found`, beside what the profile holds. */
@@ -244,6 +250,8 @@ interface Pressed {
   readonly to?: Agent | undefined;
   readonly confirmed?: PendingProvider;
   readonly agreed?: Agreed;
+  /** A phone pressed, whose files alone it may send. */
+  readonly sent?: true;
 }
 
 /** Why `files` go to no AI, or undefined when they go to `agent`. */
@@ -251,10 +259,11 @@ function notSent(
   options: ImportFlowOptions,
   files: readonly ReadSource[],
   agent: RunAgent,
-  { to, confirmed }: Pressed,
+  { to, confirmed, sent }: Pressed,
 ): FindResult | undefined {
   if (files.length === 0) return { kind: "nothing" };
   if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
+  if (sent && !files.every(isSent)) return { kind: "cancelled" };
   // Files can still be read after the press, and the person can pick another AI meanwhile.
   const now = options.agentOf(undefined);
   const named = to === undefined || sameFallback(shownAgent(agent), to);
@@ -343,6 +352,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   return {
     agent: () => options.agentOf(undefined),
     find: (files, agent, to) => runs.track(look(files, agent, begin(), { to })),
+    findSent: (files, agent, to) => runs.track(look(files, agent, begin(), { to, sent: true })),
     confirmProvider,
     save,
     review: async () => found && (await reviewFor(options.workspace, found)),
