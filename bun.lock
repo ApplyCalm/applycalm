@@ -41,7 +41,7 @@
         "@types/react-dom": "19.3.0",
         "@vitejs/plugin-react": "6.3.0",
         "axe-core": "4.14.1",
-        "electron": "45.7.0",
+        "electron": "45.8.3",
         "electron-builder": "26.18.0",
         "playwright-core": "1.66.0",
         "tailwindcss": "4.3.5",
@@ -93,7 +93,7 @@
         "playwright-core": "1.66.0",
       },
       "devDependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
       },
     },
     "packages/core": {
@@ -105,7 +105,7 @@
         "effect": "4.2.1",
       },
       "devDependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
       },
     },
     "packages/harness-bridge": {
@@ -120,7 +120,7 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
       },
     },
     "packages/resume-engine": {
@@ -170,7 +170,7 @@
     "spikes/electron-e2e": {
       "name": "spike-electron-e2e",
       "devDependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
         "electron-builder": "26.18.0",
         "playwright-core": "1.66.0",
       },
@@ -179,21 +179,21 @@
       "name": "electron-package-spike",
       "version": "0.0.1",
       "devDependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
         "electron-builder": "26.18.0",
       },
     },
     "spikes/electron-snapshot": {
       "name": "spike-electron-snapshot",
       "dependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
         "playwright-core": "1.66.0",
       },
     },
     "spikes/held-post": {
       "name": "spike-held-post",
       "dependencies": {
-        "electron": "45.7.0",
+        "electron": "45.8.3",
       },
     },
     "spikes/opencode-lockdown": {
@@ -209,7 +209,7 @@
       "dependencies": {
         "@effect/sql-sqlite-node": "4.2.1",
         "effect": "4.2.1",
-        "electron": "45.7.0",
+        "electron": "45.8.3",
       },
     },
   },
@@ -1092,7 +1092,7 @@
 
     "ejs": ["ejs@3.1.10", "", { "dependencies": { "jake": "^10.8.5" }, "bin": { "ejs": "bin/cli.js" } }, "sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA=="],
 
-    "electron": ["electron@45.7.0", "", { "dependencies": { "@electron-internal/extract-zip": "^1.0.1", "@electron/get": "^5.0.0", "@types/node": "^24.9.0" }, "bin": { "electron": "cli.js", "install-electron": "install.js" } }, "sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw=="],
+    "electron": ["electron@45.8.3", "", { "dependencies": { "@electron-internal/extract-zip": "^1.0.1", "@electron/get": "^5.0.0", "@types/node": "^24.9.0" }, "bin": { "electron": "cli.js", "install-electron": "install.js" } }, "sha512-Vw6IddBVwV6xCBpdLPOl7aPUUhLI7ZWbA7733YU1TXKj16d2tJ+5/6IsRA9K37Y9JtHNDE7NRn6ufcHYH8KrtA=="],
 
     "electron-builder": ["electron-builder@26.18.0", "", { "dependencies": { "app-builder-lib": "26.18.0", "builder-util": "26.16.0", "builder-util-runtime": "9.7.0", "chalk": "^4.1.2", "ci-info": "^4.2.0", "dmg-builder": "26.18.0", "fs-extra": "^10.1.0", "lazy-val": "^1.0.5", "simple-update-notifier": "2.0.0", "yargs": "^17.6.2" }, "bin": { "electron-builder": "./cli.js", "install-app-deps": "./install-app-deps.js" } }, "sha512-ASgIuQnOq4RuD8jMhS9hI0LS3EMRT1I/M5R6utqifB/BHN80IcCjBdt+DED+NmNPvmBgEtrlExXZitNdA7kXOg=="],
 

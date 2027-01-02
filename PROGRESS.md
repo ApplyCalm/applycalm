@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 Update Electron from 45.7.0 to 45.8.3, which brings the security fixes of Chromium and V8 up to 2026-12-29
 - 2027-01-02 Fix a test of the iPhone's status that failed on GitHub only: the phone's first language decides the side in a small function with a test of its own
 - 2027-01-02 The iPhone's Back arrow points the right way also when a tap on the lock screen starts the app in a language that reads the other way than the phone's.
 - 2027-01-02 The council read the fixes of the iPhone trial a second time. A tap on the iPhone's lock screen opens its application also where the app was started behind the lock, choices that a phone locked again could not give are read once more, "You marked it as applied" goes as soon as the person takes the application back, and `applycalm show` names that step too.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 On Windows, Ctrl+Q in a page counts as a use of that page, as the menu has no such key there and the page alone gets it. One rule says so for the press and for the page now (Next 480, council on `small-waits`).
 - 2027-01-02 A turn keeps 8 MB of its AI tool's output at most while the app is busy, and past that the tool waits, as it did before this branch. A program that writes without a pause could fill the app's memory until then. A broken pipe is told apart from a tool that closed again (Next 786, council on `small-waits`).
 - 2027-01-02 A zoom key counts as the menu's only where the menu of that system takes it. Ctrl+Q on Windows, and on Windows and Linux Ctrl with = alone or with a key of the number pad, count as a press in the page again, as the page alone gets them (Next 480, council on `small-waits`).
-- 2027-01-02 With ten or eleven tabs open, the row under the browser's bar says that no more tabs fit and to close some. Before, it said that ten were open and that closing one made room, which was untrue beside an eleventh tab that held a form (Next 1052, council on `small-waits`).
