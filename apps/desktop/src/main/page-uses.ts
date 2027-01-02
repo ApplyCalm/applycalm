@@ -1,11 +1,12 @@
 // The person's presses in the pages of the browser's tabs. One in a page of an application that
 // waits in the line with its page given back takes the page back, and one in the page of a site card
-// keeps that page, as they may have typed in it. One in a tab they opened takes nothing back.
+// keeps that page, as they may have typed in it. One in a tab they opened takes nothing back, and
+// neither does a key of the menu's that changes nothing in the page, such as copy.
 import { markStarted } from "@applycalm/browser-engine/page-started";
 import { agentPresses, type Heard, pressesIn, type Seen } from "@applycalm/browser-engine/presses";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { app, type WebContents } from "electron";
-import { quitsApp } from "./page-keys.ts";
+import { menuOnly } from "./page-keys.ts";
 
 /** Calls `used` at each press of the person's in a page of an application, in every tab opened. */
 export function watchUses(used: (application: number) => void): void {
@@ -24,7 +25,7 @@ export function watchUses(used: (application: number) => void): void {
     };
     page.on("before-mouse-event", input);
     page.on("before-input-event", (event, key) => {
-      if (!quitsApp(key, process.platform)) input(event, key);
+      if (!menuOnly(key, process.platform)) input(event, key);
     });
   });
 }

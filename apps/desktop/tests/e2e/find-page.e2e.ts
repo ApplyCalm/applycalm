@@ -26,7 +26,7 @@ import { endings, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { menuOf } from "./more-steps.ts";
 import { until } from "./until.ts";
-import { within } from "./waits.ts";
+import { drawn, MAIN, pressIn } from "./page-keys-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -289,26 +289,6 @@ void test("with no page drawn, More offers no find and keeps the keys", LIMIT, a
   }
 });
 
-/** Waits until the page has drawn its first words, since Chromium drops every key before that. */
-const drawn = (tab: Page) =>
-  within(
-    tab.evaluate(async () => {
-      await new Promise<void>((done) => {
-        new PerformanceObserver((list) => {
-          if (list.getEntriesByName("first-contentful-paint").length > 0) done();
-        }).observe({ type: "paint", buffered: true });
-      });
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }),
-    "The page drew no words",
-  );
-
-/** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
-const press = (tab: Page, keys: string) =>
-  tab.evaluate((asked) => {
-    console.log(`press ${asked}`);
-  }, keys);
-
 /** The page's own script sends a form, as on a timer, to a frame of its own so the page stays. */
 const sendsForm = (tab: Page) =>
   tab.evaluate(async () => {
@@ -327,22 +307,22 @@ const sent = () => forms.requests.filter((request) => request.submit).length;
 // Without this, a page could send its form for the five seconds after a shortcut it never saw.
 void test("a page's form stays after the find shortcut pressed in the page", LIMIT, async () => {
   const say = messagesOf("en");
-  const main = join(import.meta.dirname, "page-keys-main.ts");
   const settings = { language: "en", appearance: "light" } as const;
-  const app = await startApp(freshFolder("find-page-form"), settings, { main });
+  const app = await startApp(freshFolder("find-page-form"), settings, MAIN);
   const { page } = app;
   try {
     await openWords(app, say);
     const tab = tabPage(app, WORDS);
     await drawn(tab);
+    const press = pressIn(tab);
     const before = sent();
     // A person's Cmd or Ctrl goes down before the F does.
-    await press(tab, `${process.platform === "darwin" ? "meta" : "control"} mod`);
-    await press(tab, "F mod");
+    await press(`${process.platform === "darwin" ? "meta" : "control"} mod`);
+    await press("F mod");
     await shown(pageField(page, say));
     await sendsForm(tab);
     assert.equal(sent() - before, 0);
-    await press(tab, "A");
+    await press("A");
     await sendsForm(tab);
     const deadline = Date.now() + STEP_MS;
     while (sent() === before && Date.now() < deadline) await setImmediate();

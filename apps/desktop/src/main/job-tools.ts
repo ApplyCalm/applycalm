@@ -25,6 +25,7 @@ import type { Confirmed } from "./job-next.ts";
 import type { JobLine } from "./job-line.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { OwnSetup } from "./own-setup.ts";
+import { leavesToAgent } from "./page-keys.ts";
 import { leaveSteers, type TurnSteers, withSteers } from "./job-steer.ts";
 import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
@@ -245,9 +246,8 @@ export function watchFill(
   turn: { readonly turnId?: number | undefined; readonly page?: WebContents | undefined } = {},
 ): Driven {
   const { turnId = (nextFill -= 1), page = runs.options.tab(application) } = turn;
-  const owner = agentDrives(page, () => {
-    void tookControl(runs, application, driven).catch(runs.options.takeFailed);
-  });
+  const taken = () => void tookControl(runs, application, driven).catch(runs.options.takeFailed);
+  const owner = agentDrives(page, taken, (key) => leavesToAgent(key, process.platform));
   const driven: Driven = { turnId, owner, page, run: "waiting" };
   runs.driven.set(application, driven);
   try {
