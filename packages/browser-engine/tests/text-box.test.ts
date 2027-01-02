@@ -2,7 +2,7 @@
 // §4.4). What a real page does with one is tested in marks.e2e.ts of the desktop app.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type BoxNode, lookIn, standsIn, textsInBox } from "../src/text-box.ts";
+import { type BoxNode, holdsIn, lookIn, standsIn, textsInBox } from "../src/text-box.ts";
 
 const text = (data: string): BoxNode => ({ nodeName: "#text", nodeType: 3, data });
 const node = (more: Partial<BoxNode>): BoxNode => ({ nodeName: "DIV", nodeType: 1, ...more });
@@ -33,6 +33,31 @@ void test("the caption of a tick box in a box is the page's, and the person's wh
     const texts = textsInBox(lookIn(node({ childNodes, ...more })), ["textbox"]);
     assert.ok(texts.includes("Savings"));
   }
+});
+
+void test("what a person writes inside the caption of a tick box, or of a box nobody can write in, is theirs", () => {
+  const blank = node({
+    nodeName: "SPAN",
+    isContentEditable: true,
+    childNodes: [text("Mill Lane")],
+  });
+  const other = node({ control: { type: "radio" }, childNodes: [text("Other"), blank] });
+  assert.deepEqual(textsInBox(lookIn(node({ childNodes: [other] })), ["textbox"]), ["Mill Lane"]);
+  const initials = node({ isContentEditable: true, childNodes: [text("MM")] });
+  const look = lookIn(node({ childNodes: [text("DD"), initials] }));
+  assert.deepEqual(textsInBox(look, ["textbox"]), ["MM"]);
+});
+
+void test("a box with a chosen tick box in it holds something, though its caption is the page's", () => {
+  const box = (checked: boolean) => {
+    const control = { type: "radio", checked };
+    return lookIn(node({ childNodes: [node({ control, childNodes: [text("Savings")] })] }));
+  };
+  assert.deepEqual(textsInBox(box(true), ["textbox"]), []);
+  assert.equal(holdsIn(box(true), ["textbox"]), true);
+  assert.equal(holdsIn(box(true), ["group"]), false);
+  assert.equal(holdsIn(box(false), ["textbox"]), false);
+  assert.equal(holdsIn(lookIn(node({ childNodes: [text("PX-5520")] })), ["textbox"]), true);
 });
 
 void test("words that only say to choose are the page's, and the person's where they can write in it", () => {

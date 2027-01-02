@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 What a person types inside the caption of a tick box, or in an editable part of a box that is not editable itself, stays hidden from the AI, and such a box with a chosen option in it keeps its mark when its page renames it. An automatic security review found the three gaps in the commit before.
 - 2027-01-02 Two kinds of words the page itself draws in a text box of its own stay in the read, as before: the caption of a tick box in it, and words that only say to choose, as "Select...". Where a person can write in the box, both stay hidden. The guard's release suite found both.
 - 2027-01-02 Under an ID's heading "Enter the number" and "Write the date here" stay the person's, as "Number" and "Date" do, in every language of the word lists. "Enter the number of years" and "Enter your phone number" there stay the agent's.
 - 2027-01-02 The agent chooses an ordinary option such as "Ваше мiсто", written with a Latin "i", in a list a page draws and in a list with no name after a birth date. One that is odd for another reason, such as "ВIС", stays the person's (Next 879).
@@ -70,4 +71,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The waiting line goes by one answer for each sign-in, the newest, and looks again by itself when it changes. A run that worked ends the wait for every setup on that sign-in, and a refused Codex key frees nothing. The button says Sign in to the tool by name, and Pi and OpenCode ask for their API key.
 - 2027-01-02 The waiting line starts nothing on an AI account that nobody is signed in to. It says whose account it is, with a button to its page in Settings, and goes on by itself after a sign-in. A sign-in counts once the tool answers for the account (Next 1301).
 - 2027-01-02 The end-to-end test of Codex's traits looks for the model's name on the agent button, as the app shows it (Next 1395).
-- 2027-01-02 A workspace kept elsewhere behind a link is named after it moved aside, a restore that can still be undone leaves the notice, and a database that lost only the list of its migrations is not called damaged, as CodeRabbit asked.

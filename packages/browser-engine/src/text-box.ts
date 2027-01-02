@@ -25,7 +25,8 @@ const readLook = Schema.decodeUnknownSync(
   Schema.Struct({
     isNative: Schema.Boolean,
     isEditable: Schema.Boolean,
-    texts: Schema.Array(Schema.String),
+    isTicked: Schema.Boolean,
+    texts: Schema.Array(Schema.Struct({ text: Schema.String, isOpen: Schema.Boolean })),
   }),
 );
 type Look = ReturnType<typeof readLook>;
@@ -33,13 +34,14 @@ type Look = ReturnType<typeof readLook>;
 /**
  * Whether `node` is an input, a text area or a list of the browser's own, whether its page lets a
  * person write in it, or did before it locked it, and each text on show in it that stands in no
- * control of its own, nor in the caption of a tick box where nobody can write. It runs in the page,
- * so it calls nothing outside.
+ * control of its own, open where a person can write. The caption of a tick box is the page's but for
+ * what is open in it, so `isTicked` says that one of them is chosen. It runs in the page, so it
+ * calls nothing outside.
  */
 export function lookIn(node: BoxNode): Look {
   const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
   if (["INPUT", "TEXTAREA", "SELECT"].includes(tag))
-    return { isNative: true, isEditable: false, texts: [] };
+    return { isNative: true, isEditable: false, isTicked: false, texts: [] };
   const apart =
     'button, input, textarea, select, option, script, style, [role~="button" i], [role~="option" i]';
   const said = node.getAttribute?.("contenteditable") ?? null;
@@ -47,24 +49,35 @@ export function lookIn(node: BoxNode): Look {
   const writes = (one: BoxNode) =>
     one.isContentEditable === true ||
     one.matches?.("[contenteditable], [contenteditable] *") === true;
-  const ticks = ({ control }: BoxNode) =>
+  const tickOf = ({ control }: BoxNode) =>
     typeof control === "object" &&
     control !== null &&
     "type" in control &&
-    (control.type === "checkbox" || control.type === "radio");
-  const texts: string[] = [];
-  const left = [node];
-  for (let at = left.pop(); at !== undefined; at = left.pop())
-    for (const child of at.childNodes ?? []) {
-      if (child.nodeType === 3 && typeof child.data === "string") texts.push(child.data);
+    (control.type === "checkbox" || control.type === "radio")
+      ? { isChosen: "checked" in control && control.checked === true }
+      : undefined;
+  const texts: { text: string; isOpen: boolean }[] = [];
+  let isTicked = false;
+  const left = [{ at: node, isOpen: isEditable || writes(node), isCaption: false }];
+  for (let part = left.pop(); part !== undefined; part = left.pop())
+    for (const child of part.at.childNodes ?? []) {
+      const { isOpen, isCaption } = part;
+      if (child.nodeType === 3 && typeof child.data === "string" && (isOpen || !isCaption))
+        texts.push({ text: child.data, isOpen });
       const isShown =
         child.nodeType === 1 &&
         child.matches?.(apart) !== true &&
-        (isEditable || writes(child) || !ticks(child)) &&
         child.checkVisibility?.({ visibilityProperty: true }) !== false;
-      if (isShown) left.push(child);
+      if (!isShown) continue;
+      const tick = tickOf(child);
+      isTicked ||= tick?.isChosen === true;
+      left.push({
+        at: child,
+        isOpen: isOpen || writes(child),
+        isCaption: isCaption || tick !== undefined,
+      });
     }
-  return { isNative: false, isEditable, texts };
+  return { isNative: false, isEditable, isTicked, texts };
 }
 
 /** `lookIn` of `element`. */
@@ -75,20 +88,26 @@ const TEXT_ROLES = new Set(["searchbox", "spinbutton", "textbox"]);
 /** Whether an element in `role` may be such a box. */
 export const mayBeBox = (role: string): boolean => TEXT_ROLES.has(role) || role === "combobox";
 
+// Whether what was looked at is such a box: one in a role that takes text, or a list a person may
+// write in. `roles` are those it has and had, as its page may change them.
+const isBox = ({ isNative, isEditable }: Look, roles: readonly string[]): boolean =>
+  !isNative && roles.some((role) => TEXT_ROLES.has(role) || (role === "combobox" && isEditable));
+
 /**
  * The texts in such a box, as Playwright writes a name, or none where it holds none or is no such
- * box: one in a role that takes text, or a list a person may write in. Where nobody can write, words
- * that only say to choose are the page's. `roles` are those it has and had, as its page may change
- * them.
+ * box. Words that only say to choose are the page's, but where a person can write.
  */
-export function textsInBox(
-  { isNative, isEditable, texts }: Look,
-  roles: readonly string[],
-): readonly string[] {
-  const isBox = roles.some((role) => TEXT_ROLES.has(role) || (role === "combobox" && isEditable));
-  if (isNative || !isBox) return [];
-  return texts.map(asName).filter((text) => text !== "" && (isEditable || !isPrompt(text)));
-}
+export const textsInBox = (look: Look, roles: readonly string[]): readonly string[] =>
+  isBox(look, roles)
+    ? look.texts.flatMap(({ text, isOpen }) => {
+        const name = asName(text);
+        return name === "" || (!isOpen && isPrompt(name)) ? [] : [name];
+      })
+    : [];
+
+/** Whether such a box holds text, or a tick box that is chosen. */
+export const holdsIn = (look: Look, roles: readonly string[]): boolean =>
+  textsInBox(look, roles).length > 0 || (look.isTicked && isBox(look, roles));
 
 const wordsOf = (text: string): readonly string[] =>
   text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];

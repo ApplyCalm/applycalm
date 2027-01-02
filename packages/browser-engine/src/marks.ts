@@ -12,7 +12,7 @@ import { allOf } from "./labelled-found.ts";
 import { BATCH, withElement } from "./links.ts";
 import { type Now, nowOn } from "./list-captions.ts";
 import { listOnLabel } from "./lists-label.ts";
-import { lookOn, mayBeBox, textsInBox } from "./text-box.ts";
+import { holdsIn, lookOn, mayBeBox, textsInBox } from "./text-box.ts";
 import { keyOf } from "./values.ts";
 
 /** A field found the person's. */
@@ -171,7 +171,7 @@ async function compare(held: ElementHandle, element: ElementHandle, roles: reado
     .catch(() => ({ same: false, holds: false }));
   const { same, holds } = readSame(answer);
   if (!same || holds || roles.length === 0) return { same, holds };
-  const has = (look: Awaited<ReturnType<typeof lookOn>>) => textsInBox(look, roles).length > 0;
+  const has = (look: Awaited<ReturnType<typeof lookOn>>) => holdsIn(look, roles);
   return { same, holds: await lookOn(element).then(has, () => true) };
 }
 
