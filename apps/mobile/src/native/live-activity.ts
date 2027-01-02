@@ -8,6 +8,7 @@ import { addressOf } from "@applycalm/core/phone-link/app-address";
 import type { Drawn } from "../lock-screen/AtWork.tsx";
 import type { Content } from "@applycalm/core/phone-link/lock-screen";
 import type { Phone, Status } from "../lock-screen/lock-screen.ts";
+import { turnsAround } from "../languages.ts";
 import { COLOURS, SPACE } from "../theme/tokens.ts";
 
 /** Loaded once it is needed, as Android has no such part of the system. */
@@ -21,7 +22,7 @@ const themed = (name: "attention" | "progress") =>
 const looks = (): Omit<Drawn, keyof Content> => ({
   colours: { needs: themed("attention"), works: themed("progress") },
   space: SPACE,
-  turned: getLocales()[0]?.textDirection === "rtl",
+  turned: turnsAround(getLocales()),
 });
 const drawn = (content: Content): Drawn => ({ ...content, ...looks() });
 /** The same, as the part that draws gets them: it is given all of it as JSON. */
