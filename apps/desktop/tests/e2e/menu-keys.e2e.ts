@@ -1,6 +1,6 @@
-// The menu's shortcuts pressed in a page (ARCHITECTURE §4.3). Copy, select all and the zoom ask the
-// app for something, so they are no use of the page: they take neither the tab nor a box the page
-// opens from the agent, and begin no form.
+// The menu's shortcuts pressed in a page (ARCHITECTURE §4.3). Copy and the zoom only ask the app for
+// something, so they are no use of the page: they take neither the tab nor a box the page opens from
+// the agent, and begin no form. Select all can change an answer, so it does both.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts menu-keys
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -53,11 +53,10 @@ const hears = (tab: Page, code: string) =>
     { timeout: STEP_MS },
   );
 
-/** Selects all, copies it, zooms out and goes back to the actual size, in the page itself. */
+/** Copies, zooms out and goes back to the actual size. Nothing is selected, so no clipboard changes. */
 async function copiesAndZooms(tab: Page): Promise<void> {
   const press = pressIn(tab);
   for (const [keys, code] of [
-    ["A mod", "KeyA"],
     ["C mod", "KeyC"],
     ["- mod", "Minus"],
     ["0 mod", "Digit0"],
@@ -68,7 +67,7 @@ async function copiesAndZooms(tab: Page): Promise<void> {
 }
 
 void test(
-  "select all, copy and the zoom leave the tab with the agent, and a letter takes it",
+  "copy and the zoom leave the tab with the agent, and select all takes it",
   LIMIT,
   async () => {
     const say = messagesOf("en");
@@ -90,12 +89,12 @@ void test(
       const before = await endings(page);
       await notes(tab);
       await copiesAndZooms(tab);
-      assert.deepEqual(await endings(page), before);
-      await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
       // ApplyCalm closes a box only while the tab is the agent's, and Playwright one nobody hears.
       tab.on("dialog", () => undefined);
       assert.equal(await within(tab.evaluate(ASKS), "ApplyCalm closed no box"), false);
-      await pressIn(tab)("X");
+      assert.deepEqual(await endings(page), before);
+      await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
+      await pressIn(tab)("A mod");
       await untilEnded(page, "ended: tookControl");
       await shown(bar.getByRole("button", { name: say("browser.handBack") }));
     } finally {
@@ -104,7 +103,7 @@ void test(
   },
 );
 
-void test("these keys begin no form in a page the person opened", LIMIT, async () => {
+void test("copy and the zoom begin no form in a page the person opened", LIMIT, async () => {
   const say = messagesOf("en");
   const app = await startApp(freshFolder("menu-keys-page"), LOOK, MAIN);
   const { page } = app;
@@ -121,8 +120,8 @@ void test("these keys begin no form in a page the person opened", LIMIT, async (
   const noPage = () => shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }));
   try {
     const tab = await opens();
-    await pressIn(tab)("X");
-    await hears(tab, "KeyX");
+    await pressIn(tab)("A mod");
+    await hears(tab, "KeyA");
     await close.click();
     await shown(asks, { timeout: STEP_MS });
     await asks.getByRole("button", { name: say("browser.closeYes"), exact: true }).click();

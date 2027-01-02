@@ -58,10 +58,11 @@ export const pressOf = (input: Keys): KeyPress => ({
 export const quitsApp = (input: Keys, platform: NodeJS.Platform): boolean =>
   platform !== "win32" && pressedChord(pressOf(input), platform === "darwin", QUIT);
 
+const SELECT_ALL: Chord = { letter: "a", shift: false };
 // The menu's shortcuts that change nothing in the page (menu.ts): copy, select all and minimize.
 const MENU_ONLY: readonly Chord[] = [
   { letter: "c", shift: false },
-  { letter: "a", shift: false },
+  SELECT_ALL,
   { letter: "m", shift: false },
 ];
 /** Hide on a Mac, and with Option held Hide Others. */
@@ -96,6 +97,13 @@ export function menuOnly(input: Keys, platform: NodeJS.Platform): boolean {
     (ctrlKey && pressedChord({ ...press, ctrlKey: false }, mac, FIND))
   );
 }
+
+/**
+ * Whether `input` is such a shortcut that is no use of the page either. Select all does not count
+ * here: it chooses every answer of a list that takes several, and a paste from the menu may follow.
+ */
+export const noUse = (input: Keys, platform: NodeJS.Platform): boolean =>
+  menuOnly(input, platform) && !pressedChord(pressOf(input), platform === "darwin", SELECT_ALL);
 
 /** The press the app takes from the page, or undefined for a key that is the page's. */
 export function takenByApp(input: Keys, mac: boolean): KeyPress | undefined {

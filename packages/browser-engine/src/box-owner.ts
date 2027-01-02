@@ -41,15 +41,15 @@ export function byPerson(page: WebContents): void {
 
 /**
  * Hears the person's presses in `page` from now on, also those that count for no form while the
- * agent has the tab. A key of the app menu's alone is no use of the page.
+ * agent has the tab. A key of `noUse`, such as copy, only asks the app for something.
  */
-export function followHands(page: WebContents, menuOnly: MenuOnly = () => false): void {
+export function followHands(page: WebContents, noUse: MenuOnly = () => false): void {
   const input = (event: Heard, seen: Seen) => {
     if (pressesIn(event, seen) && !agentPresses(page)) byPerson(page);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", (event, key) => {
-    if (!menuOnly(key)) input(event, key);
+    if (!noUse(key)) input(event, key);
   });
 }
 

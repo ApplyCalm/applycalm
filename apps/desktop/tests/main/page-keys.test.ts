@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { MenuItemConstructorOptions } from "electron";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { menuTemplate } from "../../src/main/menu.ts";
-import { leavesPage, menuOnly, quitsApp, takenByApp } from "../../src/main/page-keys.ts";
+import { leavesPage, menuOnly, noUse, quitsApp, takenByApp } from "../../src/main/page-keys.ts";
 import { WIDE } from "../../src/shared/browser.ts";
 
 const input = (
@@ -159,6 +159,18 @@ void test("a shortcut of the menu that changes nothing in the page is told from 
       const only = key in NOTHING && !(key === "quit" && platform === "win32");
       assert.equal(menuOnly(pressed, platform), only, `${key} on ${platform}`);
     }
+  }
+});
+
+void test("the menu's shortcuts are no use of the page, but for select all", () => {
+  for (const platform of ["darwin", "win32", "linux"] as const) {
+    const held = mod(platform === "darwin");
+    assert.equal(noUse(input("c", "KeyC", held), platform), true, "copy");
+    assert.equal(noUse(input("-", "Minus", held), platform), true, "zoom out");
+    assert.equal(noUse(input("a", "KeyA", held), platform), false, "select all");
+    assert.equal(noUse(input("ش", "KeyA", held), platform), false, "on an Arabic layout");
+    assert.equal(noUse(input("v", "KeyV", held), platform), false, "paste");
+    assert.equal(noUse(input("c", "KeyC"), platform), false, "a letter");
   }
 });
 

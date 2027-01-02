@@ -48,7 +48,7 @@ import { panePlace } from "./pane-place.ts";
 import { serveJobPage } from "./job-page-ipc.ts";
 import type { NewTabOptions } from "./new-tab.ts";
 import { serveNewTab } from "./new-tab-ipc.ts";
-import { leavesPage, menuOnly, takenByApp } from "./page-keys.ts";
+import { leavesPage, menuOnly, noUse, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
 import { formsBegun, ownOnShow, type States, tabTells, type Tells } from "./tabs-told.ts";
@@ -310,6 +310,7 @@ function madeTab(
     profile,
     agentHas,
     menuOnly: (input) => menuOnly(input, process.platform),
+    noUse: (input) => noUse(input, process.platform),
     // A turn works in its own tabs alone, so a tab a page opens in others is the person's.
     personDrives: () => options.personDrives(tab.page.id),
     onState: (state, page) => told(tab, { state, page }),
