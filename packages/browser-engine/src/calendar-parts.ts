@@ -14,6 +14,8 @@ export interface Reader {
   readonly around: (part: unknown) => unknown;
   readonly is: (part: unknown, what: string) => boolean;
   readonly sees: (part: unknown) => boolean;
+  /** What a part has of a CSS property once the page's styles are applied. */
+  readonly styleOf: (part: unknown, name: string) => unknown;
   /** The words that stand in a part and in none of its parts. */
   readonly textIn: (part: unknown) => string;
   /** What a box holds, or the option a list shows, and nothing for another part. */
@@ -64,6 +66,7 @@ export function readerOnPage(_: unknown, kit: Kit): Reader {
     around: (part) => call("Node", "parentElement", part),
     is: (part, what) => call("Element", "matches", part, what) === true,
     sees,
+    styleOf,
     textIn,
     valueIn,
     stateOf: (part) =>

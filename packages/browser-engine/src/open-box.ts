@@ -52,6 +52,13 @@ async function staysShut(box: ElementHandle, ended: AbortSignal): Promise<boolea
   return readOnly(box);
 }
 
+/** A way to ask whether `page` sent something from now on that waits for the person. */
+export function sentSince(page: WebContents): () => boolean {
+  const [tried, refused] = [triedIn(page), postsRefused(page)];
+  // An older send may still wait, so a new one is told by the count too.
+  return () => (!tried && triedIn(page)) || postsRefused(page) !== refused;
+}
+
 /** What the agent types in the box, and whether the page draws a list for it. */
 interface Typing<R> extends Pick<Dated<R>, "text" | "judge"> {
   readonly list: boolean;
@@ -68,14 +75,12 @@ export async function openBox<R>(
   working: AtWork,
 ): Promise<Opened<R>> {
   const { page, ended } = working;
-  const [tried, refused] = [triedIn(page), postsRefused(page)];
+  const sent = sentSince(page);
   const opens = async (
     stillAtWork: () => void,
     pick: (at: Working) => Promise<DayPicked<R>>,
   ): Promise<Opened<R>> => {
     const at = { page, ended, stillAtWork };
-    // An older send may still wait, so a new one is told by the count too.
-    const sent = () => (!tried && triedIn(page)) || postsRefused(page) !== refused;
     // Each move ends once the page goes away, or the person's presses would pass for the agent's.
     const moves = <A>(move: (stillAtWork: () => void) => Promise<A>) =>
       focusChange(box, text, at, () => {

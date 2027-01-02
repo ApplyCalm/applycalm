@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A date typed in a box whose calendar opens stays once the box is left. Bootstrap's date picker emptied the box and daterangepicker wrote today's date, as both hear of typed text only when a key goes up. ApplyCalm now tells them so, in the same hold as the typing, and closes the calendar with Escape.
 - 2027-01-02 When a page's own new tab finds no room, the row under the browser's bar asks the person to look at the page before they press again, as its form may have gone out already. It says so once for each press, stays with the tabs it is about, and takes no question's place.
 - 2027-01-02 With ten tabs open, a press in a page that needs a new tab says under the browser's bar that no more fit. Before, it seemed to do nothing (Next 1496).
 - 2027-01-02 A quit waits until the app has saved how each form on its way ended, and asks about the form of a button that only moves on too, as its last step may send the application (Next 1517, last round of the council).

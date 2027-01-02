@@ -93,7 +93,7 @@ async function withHandles<A>(use: (keep: Keep) => Promise<A>): Promise<A> {
 }
 
 /** What the functions that read a calendar share in the page of `on` (calendar-parts.ts). */
-const readerOf = async (on: ElementHandle, keep: Keep) =>
+export const readerOf = async (on: ElementHandle, keep: Keep) =>
   keep(await on.evaluateHandle(readerOnPage, keep(await on.evaluateHandle(kitOnPage))));
 
 /** The calendar the page shows, when it shows one alone. */
