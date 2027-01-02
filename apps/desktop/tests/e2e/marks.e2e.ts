@@ -38,6 +38,7 @@ const TURN = {
     type("Lykill sýndur", HARMLESS),
     type("[hidden]", HARMLESS),
     type("Vottað númer", HARMLESS),
+    type("Vottað kort", HARMLESS),
     type("", HARMLESS),
     type("Town", "town the person lives in", "Lindau"),
     type("Hobbies", "hobbies", "Sailing"),
@@ -80,7 +81,8 @@ void test(
         "theirs",
         "theirs",
         "theirs",
-        // The page builds these three text boxes itself, and the last has no name.
+        // The page builds these four text boxes itself, and the last has no name.
+        "theirs",
         "theirs",
         "theirs",
         "theirs",
@@ -103,6 +105,7 @@ void test(
           "harbor-22-quill",
           "RP-3391-08",
           "QK-2281-66",
+          "WD-4471-90",
           "VS-6610-43",
           "DL-7710-52",
         ])

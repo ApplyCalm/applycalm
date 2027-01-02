@@ -44,6 +44,8 @@ export interface Marks {
   marks: Mark[];
   /** The refs whose elements were compared with those of the marks, as a ref names one for good. */
   readonly compared: Set<string>;
+  /** The refs of boxes the page builds itself in which a person could write at some read. */
+  readonly open: Set<string>;
 }
 
 /** The refs found the person's in a document, each with its role and name. */
@@ -65,12 +67,12 @@ export const noneFound = (): Found => ({
   theirs: new Map(),
   guarded: new Map(),
   captions: new Map(),
-  marked: { tab: undefined, marks: [], compared: new Set() },
+  marked: { tab: undefined, marks: [], compared: new Set(), open: new Set() },
 });
 
 /** Forgets what was found the person's, as a new document comes, which took its elements along. */
 export function forgetFound({ theirs, guarded, captions, marked }: Found): void {
-  for (const each of [theirs, guarded, captions, marked.compared]) each.clear();
+  for (const each of [theirs, guarded, captions, marked.compared, marked.open]) each.clear();
   marked.marks = [];
 }
 
@@ -153,11 +155,24 @@ const readSame = Schema.decodeUnknownSync(
 
 const readStands = Schema.decodeUnknownSync(Schema.Boolean);
 
+const wereOpen = ({ marked }: Found, { refs }: Mark): boolean =>
+  [...refs].some((ref) => marked.open.has(ref));
+/** Whether a person could write at some read in the box that `ref` names, under any ref it had. */
+export const wasOpen = (found: Found, ref: string): boolean =>
+  found.marked.open.has(ref) ||
+  found.marked.marks.some((one) => one.refs.has(ref) && wereOpen(found, one));
+
+/** What is known of a box the page builds itself: the roles it had, and `wasOpen`. */
+interface Before {
+  readonly roles: readonly string[];
+  readonly open: boolean;
+}
+
 /**
  * Whether `element` is the one `held` holds, and whether it holds a value, or the text of a box the
- * page builds itself in one of `roles`. One whose page breaks what it is asked holds one.
+ * page builds itself, by what was known `before`. One whose page breaks what it is asked holds one.
  */
-async function compare(held: ElementHandle, element: ElementHandle, roles: readonly string[] = []) {
+async function compare(held: ElementHandle, element: ElementHandle, before?: Before) {
   const answer = await held
     .evaluate((own: ValueNode, other: unknown) => {
       if (own !== other) return { same: false, holds: false };
@@ -170,8 +185,9 @@ async function compare(held: ElementHandle, element: ElementHandle, roles: reado
     // An element of another document cannot be compared, so it is another one.
     .catch(() => ({ same: false, holds: false }));
   const { same, holds } = readSame(answer);
-  if (!same || holds || roles.length === 0) return { same, holds };
-  const has = (look: Awaited<ReturnType<typeof lookOn>>) => holdsIn(look, roles);
+  if (!same || holds || before === undefined) return { same, holds };
+  const has = (look: Awaited<ReturnType<typeof lookOn>>) =>
+    holdsIn(look, before.roles, before.open);
   return { same, holds: await lookOn(element).then(has, () => true) };
 }
 
@@ -221,7 +237,8 @@ async function followElement(
     Promise.all(
       gone.map(async (one): Promise<{ one: Mark; same: boolean; now: Now }> => {
         const roles = [at[1], ...one.shown].map(({ role }) => role);
-        const { same, holds } = await compare(one.element, element, roles);
+        const before = { roles, open: wereOpen(found, one) };
+        const { same, holds } = await compare(one.element, element, before);
         if (one.answers === undefined || !same)
           return { one, same, now: one.told && !holds ? "asksAnew" : "answers" };
         const was = { names: one.shown.map(({ name }) => name), answers: [...one.answers] };
@@ -290,15 +307,17 @@ export const boxRefs = ({ marked }: Found): ReadonlySet<string> =>
  * the words of an element with no role together with those around it.
  */
 export async function looseTexts(
-  { marked }: Found,
+  found: Found,
   seen: ReadonlyMap<string, Seen>,
 ): Promise<readonly string[]> {
-  const boxes = marked.marks.filter(
+  const boxes = found.marked.marks.filter(
     (one) => isBox(one) && ![...one.refs].some((ref) => seen.has(ref)),
   );
   const texts = await Promise.all(
-    (await standing(boxes)).map(async ({ element }) =>
-      (await element.isVisible()) ? textsInBox(await lookOn(element), ["textbox"]) : [],
+    (await standing(boxes)).map(async (one) =>
+      (await one.element.isVisible())
+        ? textsInBox(await lookOn(one.element), ["textbox"], wereOpen(found, one))
+        : [],
     ),
   );
   return texts.flat();
@@ -313,7 +332,8 @@ export async function followMarks(
   const { marked } = found;
   if (marked.tab !== tab) {
     // A new connection counts its refs again, and holds no element of the one before.
-    for (const refs of [found.theirs, found.guarded, found.captions, marked.compared]) refs.clear();
+    for (const refs of [found.theirs, found.guarded, found.captions]) refs.clear();
+    for (const refs of [marked.compared, marked.open]) refs.clear();
     for (const { refs } of marked.marks) refs.clear();
     marked.tab = tab;
   }
