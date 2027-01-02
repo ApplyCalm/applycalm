@@ -91,16 +91,29 @@ export const keysNow = (userData: string): string | undefined => keysWent(userDa
 export const keysAt = (userData: string, address: string): Promise<true> =>
   until("the keyboard's page", () => keysNow(userData)?.startsWith(address) || undefined);
 
+/**
+ * Has the tab at `address` take the keyboard. On Linux it takes it from every program of the screen
+ * (open-url-main.ts), so nothing is asked on a desktop that someone may use.
+ */
+function takeKeys(page: Page, address: string): Promise<void> {
+  const desktop = process.platform === "linux" ? process.env["XDG_CURRENT_DESKTOP"] : undefined;
+  if (desktop)
+    throw new Error(
+      `This test takes the keyboard, and ${desktop} may be in use. Start it on a screen of its own: env -u XDG_CURRENT_DESKTOP xvfb-run`,
+    );
+  return tell(page, `keys-to ${address}`);
+}
+
 /** Gives the tab at `address` the keyboard, as a click in it does. */
 export async function tabTakesKeys(page: Page, userData: string, address: string): Promise<void> {
-  await tell(page, `keys-to ${address}`);
+  await takeKeys(page, address);
   await keysAt(userData, address);
 }
 
 /** Gives the tab at `address` the keyboard, and waits until the app's own page has it again. */
 export async function tabGivesKeysBack(page: Page, userData: string, address: string) {
   const before = keysWent(userData).length;
-  await tell(page, `keys-to ${address}`);
+  await takeKeys(page, address);
   await until("the keyboard back in the app", () => {
     const [tab, back] = keysWent(userData).slice(before);
     return (tab === address && back?.startsWith("applycalm://")) || undefined;

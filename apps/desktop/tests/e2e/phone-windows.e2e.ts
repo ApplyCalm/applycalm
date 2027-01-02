@@ -142,16 +142,19 @@ for (const place of PLACES)
       tellRates(t, place, seen);
       if (place === "in-view") streams(seen.untold, "the page as it is");
       else {
-        // The one picture is what the tab drew last, however much the page moved since.
-        const last = place === "never-shown" ? 0 : 1;
+        // The one picture is what the tab drew last, however much the page moved since. On X11 a bare
+        // Electron 45.7.0 gives none either of a window that is minimized or hidden. The stream here is
+        // Chromium's own, and no code of the app's is in it.
+        const gone = place === "minimized" && process.platform === "linux";
+        const last = place === "never-shown" || gone ? 0 : 1;
         assert.deepEqual(seen.untold, { answered: last, unanswered: last, draws: 0 });
       }
       streams(seen.told, "the page told of the focus");
       // The agent's reader hears of no picture, so it answers none, and the phone sets the pace.
       streams(seen.agent, "the page the agent reads");
-      // A single picture of a tab put away waits until Electron asks for a drawing. On Windows that
-      // of every tab out of sight does.
-      const alone = process.platform === "win32" ? place === "in-view" : place !== "put-away";
+      // A single picture of a tab put away waits until Electron asks for a drawing. On Windows and
+      // Linux that of every tab out of sight does.
+      const alone = process.platform === "darwin" ? place !== "put-away" : place === "in-view";
       assert.deepEqual(seen.told.shot, { alone, drawn: true });
       assert.ok(seen.told.shots >= FEW);
     },

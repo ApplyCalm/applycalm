@@ -58,8 +58,12 @@ const askSettings = (page: WebContents): void => {
 const inView = (window: BrowserWindow): boolean => window.isVisible() && window.getOpacity() > 0;
 
 const giveKeys = (address: string): void => {
+  const windows = BrowserWindow.getAllWindows();
+  // On Linux a tab has the keyboard only in a window that can take it, which a hidden run's can't
+  // (test-run.ts). It takes it from every program there (`takeKeys` in open-link-steps.ts).
+  if (process.platform === "linux") for (const window of windows) window.setFocusable(true);
   // Electron would bring a shown window forward with them.
-  if (BrowserWindow.getAllWindows().some(inView)) throw new Error("The window is shown");
+  else if (windows.some(inView)) throw new Error("The window is shown");
   tabAt(address).focus();
 };
 

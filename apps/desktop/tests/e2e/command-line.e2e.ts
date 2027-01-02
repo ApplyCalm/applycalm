@@ -43,9 +43,13 @@ const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const say = messagesOf("en");
 const WINDOWS = process.platform === "win32";
-const SCRIPT = WINDOWS
-  ? join(appExecutable(), "../resources/bin/applycalm-cli.cmd")
-  : join(appExecutable(), "../../Resources/bin/applycalm-cli");
+const RESOURCES = process.platform === "darwin" ? "../../Resources" : "../resources";
+const SCRIPT = join(
+  appExecutable(),
+  RESOURCES,
+  "bin",
+  WINDOWS ? "applycalm-cli.cmd" : "applycalm-cli",
+);
 
 /** Starts the script as a terminal does. Windows runs a command file in its command prompt alone. */
 function startTool(userData: string, words: readonly string[]) {
