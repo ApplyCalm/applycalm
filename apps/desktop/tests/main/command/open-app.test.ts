@@ -39,18 +39,19 @@ function rootAt(env: NodeJS.ProcessEnv, folder: string): void {
   env["SYSTEMROOT"] = folder;
 }
 
-/** Windows' own PowerShell in `env` is a program that runs `script`. A Mac finds it on the PATH. */
+/** Windows' own PowerShell in `env` is a program that runs `script`. The others find it on the PATH. */
 function plantPowerShell(folder: string, env: NodeJS.ProcessEnv, script: string): void {
   const file = join(folder, "powershell.ts");
-  writeFileSync(file, `#!${process.execPath}\n${script}\n`);
+  writeFileSync(file, `${script}\n`);
   if (process.platform === "win32") {
     rootAt(env, join(folder, "windows"));
     mkdirSync(dirname(powershell(env)), { recursive: true });
     plantProgram(file, powershell(env), []);
     return;
   }
+  // Its name holds backslashes, and Bun on Linux opens no script of such a name.
   const program = join(folder, powershell(env));
-  writeFileSync(program, readFileSync(file));
+  writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${file}"\n`);
   chmodSync(program, 0o755);
   env["PATH"] = [folder, env["PATH"] ?? ""].join(delimiter);
 }
