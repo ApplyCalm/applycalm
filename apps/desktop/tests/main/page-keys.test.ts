@@ -116,7 +116,8 @@ const CMD = { meta: true };
 const CTRL = { control: true };
 const mod = (mac: boolean) => (mac ? CMD : CTRL);
 
-// What each item of the menu does to a page that hears its shortcut, which Electron gives its role.
+// What each item of the menu does to a page that hears its shortcut, which Electron gives its role
+// (electron_api_menu_roles.cc of 45.7.0). Quit has none on Windows.
 const NOTHING: Readonly<Record<string, (mac: boolean) => Press>> = {
   copy: (mac) => input("c", "KeyC", mod(mac)),
   selectAll: (mac) => input("a", "KeyA", mod(mac)),
@@ -149,24 +150,44 @@ void test("a shortcut of the menu that changes nothing in the page is told from 
   const { t } = await startMainI18n("en");
   const presses = { inline: () => undefined, update: () => undefined };
   for (const platform of ["darwin", "win32", "linux"] as const) {
-    const mac = platform === "darwin";
     for (const key of keysOf(menuTemplate(t, platform, presses))) {
       if (NO_KEY.includes(key)) continue;
-      const pressed = NOTHING[key] ?? CHANGES[key];
+      const pressed = (NOTHING[key] ?? CHANGES[key])?.(platform === "darwin");
       assert.ok(pressed, `Say what ${key} of the menu does to a page`);
-      assert.equal(menuOnly(pressed(mac), mac), key in NOTHING, `${key} on ${platform}`);
+      const only = key in NOTHING && !(key === "quit" && platform === "win32");
+      assert.equal(menuOnly(pressed, platform), only, `${key} on ${platform}`);
     }
   }
 });
 
-void test("the zoom and copy are told on other keyboards, and a key the page alone gets is none of them", () => {
-  for (const shortcut of [
-    input("+", "BracketRight", CMD),
-    input("=", "Equal", CMD),
-    input("à", "Digit0", CMD),
-    input("ؤ", "KeyC", CMD),
-  ])
-    assert.equal(menuOnly(shortcut, true), true, shortcut.key);
+// Asked of AppKit on macOS 27.3 with such a menu, and read in Chromium's and Electron's source for
+// the others, which find an item by the key itself: a digit or a sign of the number pad is another
+// key, and a plus is the key beside Backspace with Shift.
+const ZOOMS: readonly (readonly [Parameters<typeof input>, mac: boolean, others: boolean])[] = [
+  [["+", "Equal", { shift: true }], true, true],
+  [["=", "Equal"], false, false],
+  [["+", "BracketRight"], true, false],
+  [["-", "Minus"], true, true],
+  [["-", "Slash"], true, true],
+  [["-", "Digit6"], true, false],
+  [["0", "Digit0"], true, true],
+  [["à", "Digit0"], true, true],
+  [["+", "NumpadAdd"], true, false],
+  [["-", "NumpadSubtract"], true, false],
+  [["0", "Numpad0"], true, false],
+];
+
+void test("a zoom key counts as the menu's only where its menu takes it", () => {
+  for (const [[key, code, held], onMac, onOthers] of ZOOMS)
+    for (const platform of ["darwin", "win32", "linux"] as const) {
+      const mac = platform === "darwin";
+      const pressed = input(key, code, { ...mod(mac), ...held });
+      assert.equal(menuOnly(pressed, platform), mac ? onMac : onOthers, `${code} on ${platform}`);
+    }
+});
+
+void test("copy is told on an Arabic keyboard, and a key the page alone gets is no shortcut of the menu", () => {
+  assert.equal(menuOnly(input("ؤ", "KeyC", CMD), "darwin"), true);
   for (const other of [
     input("Enter", "Enter"),
     input("Enter", "Enter", CMD),
@@ -178,7 +199,7 @@ void test("the zoom and copy are told on other keyboards, and a key the page alo
     input("f", "KeyF", CTRL),
     input("F11", "F11"),
   ])
-    assert.equal(menuOnly(other, true), false, other.key);
-  assert.equal(menuOnly(input("F11", "F11", CTRL), false), false);
-  assert.equal(menuOnly(input("h", "KeyH", CTRL), false), false);
+    assert.equal(menuOnly(other, "darwin"), false, other.key);
+  assert.equal(menuOnly(input("F11", "F11", CTRL), "win32"), false);
+  assert.equal(menuOnly(input("h", "KeyH", CTRL), "win32"), false);
 });

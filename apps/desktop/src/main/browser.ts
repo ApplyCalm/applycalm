@@ -309,7 +309,7 @@ function madeTab(
     ...options,
     profile,
     agentHas,
-    menuOnly: (input) => menuOnly(input, process.platform === "darwin"),
+    menuOnly: (input) => menuOnly(input, process.platform),
     // A turn works in its own tabs alone, so a tab a page opens in others is the person's.
     personDrives: () => options.personDrives(tab.page.id),
     onState: (state, page) => told(tab, { state, page }),
