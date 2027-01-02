@@ -40,6 +40,7 @@ export function NewCvEntry({ route, navigation }: NativeStackScreenProps<Screens
       value: get(name),
       editable: sending === undefined && draft.base.saving !== true,
       problem: problem === undefined ? undefined : problemWords(t, problem, language),
+      theirs: draft.theirs[name],
       onChange: (value: string) => open.write(name, value),
     };
   };

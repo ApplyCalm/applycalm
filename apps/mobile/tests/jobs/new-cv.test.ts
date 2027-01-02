@@ -198,6 +198,25 @@ void test("a review that changed on the computer keeps what the person changed h
 );
 
 void test(
+  "an edit made on both sides is before the person until they save over it or take it",
+  LIMIT,
+  () =>
+    openedNewCv(review(), async ({ cv, shown, moves }) => {
+      cv.write("cv-0-name", "Help desk");
+      const mark = "c".repeat(64);
+      await moves(2, review("a.2", { values: { "cv-0-name": "Desk" }, mark }));
+      const { draft, told } = await shown(({ draft: one }) => one?.base.mark === mark);
+      assert.deepEqual(
+        [draft?.changes, draft?.theirs, told],
+        [{ "cv-0-name": "Help desk" }, { "cv-0-name": "Desk" }, undefined],
+      );
+      cv.takeTheirs();
+      const taken = cv.shown().draft;
+      assert.deepEqual([taken?.changes, taken?.theirs, taken?.base.mark], [{}, {}, mark]);
+    }),
+);
+
+void test(
   "what was found is gone once someone starts over there, which the phone says",
   LIMIT,
   () =>

@@ -11,7 +11,7 @@ import type {
 import { isYear } from "@applycalm/core/profile-forms";
 import type { TFunction } from "i18next";
 import { isolated } from "../../isolated.ts";
-import { entriesIn, type NewCvDraft } from "../../jobs/new-cv-draft.ts";
+import { entriesIn, fieldsOfEntry, type NewCvDraft } from "../../jobs/new-cv-draft.ts";
 import type { Language } from "../../languages.ts";
 import { LOCALE } from "../../when.ts";
 
@@ -104,21 +104,32 @@ function calledIn(t: TFunction, review: ImportReview, get: Get, name: string): s
   const fact = review.contact.find(({ field }) => name === FIELD.contact(field));
   if (fact !== undefined) return contactLabels(t)[fact.field];
   if (review.whole?.links.some((link) => name === FIELD.link(link))) return t("profile.links");
-  const row = entriesIn(review).find(({ entry: { id } }) =>
-    [
-      FIELD.keep(id),
-      FIELD.entryName(id),
-      FIELD.entryText(id),
-      FIELD.entrySkills(id),
-      FIELD.entryEnd(id),
-      FIELD.entryEndYear(id),
-    ].includes(name),
+  const row = entriesIn(review).find(
+    ({ entry: { id } }) => name === FIELD.keep(id) || fieldsOfEntry(id).includes(name),
   );
   return row && entryName(t, row, get);
 }
 
-/** What the person changed here and has not saved, by name and once each. */
-export function changedNames(t: TFunction, { base, changes }: NewCvDraft, get: Get): string[] {
-  const names = Object.keys(changes).flatMap((name) => calledIn(t, base.review, get, name) ?? []);
+/** What the person changed here and has not saved, by name and once each, or only what of it stands in
+ * `fields`. */
+export function changedNames(
+  t: TFunction,
+  { base, changes }: NewCvDraft,
+  get: Get,
+  fields = changes,
+): string[] {
+  const names = Object.keys(fields).flatMap((name) => calledIn(t, base.review, get, name) ?? []);
   return [...new Set(names)];
+}
+
+/** What a field is, where the computer has something else in it: a switch, the end of an entry, a
+ * contact fact that can be left out, or a text. */
+export type Kind = "switch" | "end" | "fact" | "text";
+
+/** What the computer has in a field of `kind`, in words. */
+export function theirWords(t: TFunction, kind: Kind, there: string): string {
+  if (kind === "switch") return there === "on" ? t("newCv.review.kept") : t("newCv.review.leftOut");
+  if (kind === "end" && there === "now") return t("newCv.review.goesOn");
+  if (there !== "") return there;
+  return kind === "fact" ? t("newCv.review.leftOut") : t("cvs.theirsEmpty");
 }

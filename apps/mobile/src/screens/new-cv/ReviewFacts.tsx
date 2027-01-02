@@ -18,14 +18,16 @@ import { SPACE } from "../../theme/tokens.ts";
 import { TextPart } from "../cv/TextPart.tsx";
 import { contactLabels, problemWords } from "./review-words.ts";
 import type { ReviewFields } from "./ReviewEntries.tsx";
+import { TheirPart } from "./TheirPart.tsx";
 
 interface PartProps {
   readonly review: ImportReview;
   readonly fields: ReviewFields;
 }
 
-/** What is wrong with the field `name`, and how often the page has to move there for it. */
-function useMending({ problems, first }: ReviewFields) {
+/** What is wrong with the field `name`, how often the page has to move there for it, and what the
+ * computer has in it. */
+function useMending({ problems, first, theirs }: ReviewFields) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (name: string) => {
@@ -33,6 +35,7 @@ function useMending({ problems, first }: ReviewFields) {
     return {
       problem: problem === undefined ? undefined : problemWords(t, problem, language),
       tries: first.field === name ? first.tries : 0,
+      theirs: theirs[name],
     };
   };
 }
@@ -90,6 +93,7 @@ export function CvPart({ review, fields }: PartProps) {
                 {t("newCv.review.leftOut")}
               </Words>
             )}
+            <TheirPart kind="switch" there={fields.theirs[summary]} />
           </View>
         )}
       </Card>
@@ -134,6 +138,7 @@ function ContactFact({
           onChoose={() => write(name, choice)}
         />
       ))}
+      <TheirPart kind="fact" there={fields.theirs[name]} />
     </View>
   );
 }
@@ -169,20 +174,24 @@ export function ContactPart({ review, fields }: PartProps) {
 }
 
 /** The links of the file that My profile lacks, each with its switch. */
-export function LinksPart({ review, fields: { get, write, off } }: PartProps) {
+export function LinksPart({ review, fields: { get, write, off, theirs } }: PartProps) {
   const { t } = useTranslation();
   const links = review.whole?.links ?? [];
   if (links.length === 0) return null;
   return (
     <Card title={t("profile.links")}>
       {links.map((link) => (
-        <View key={link} style={{ paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}>
+        <View
+          key={link}
+          style={{ gap: SPACE.xs, paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}
+        >
           <Toggle
             label={link}
             on={get(FIELD.link(link)) === "on"}
             disabled={off}
             onTurn={(on) => write(FIELD.link(link), on ? "on" : "")}
           />
+          <TheirPart kind="switch" there={theirs[FIELD.link(link)]} />
         </View>
       ))}
     </Card>
