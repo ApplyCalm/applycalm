@@ -114,7 +114,7 @@ void test("where nothing encrypts, a sensitive value is refused and nothing is s
   assert.equal(services.settings().tools, undefined);
   assert.equal(existsSync(join(data, "provider-secrets.json")), false);
   assert.deepEqual(told, []);
-  assert.equal(checkTool(services, "claude").encrypts, false);
+  assert.equal((await checkTool(services, "claude")).encrypts, false);
 });
 
 void test("a path too long once ~ is written out is refused, and one that just fits is saved", async () => {
@@ -207,7 +207,7 @@ void test("values nobody can read stop only the provider that has one", async ()
   assert.equal(now.mark("grok"), services.tools.mark("grok"));
   assert.notEqual(now.mark("claude"), "");
   assert.throws(() => now.typed("claude"), SecretUnreadable);
-  assert.deepEqual(checkTool(next, "claude").unreadable, [TOKEN.name]);
+  assert.deepEqual((await checkTool(next, "claude")).unreadable, [TOKEN.name]);
   const variables = [{ name: "BASE_URL", sensitive: false, value: "https://ai.example.com" }];
   assert.equal((await saveTool(next, { provider: "grok", variables })).kind, "saved");
   assert.equal((await saveTool(next, { provider: "claude", args: "--chrome" })).kind, "saved");
@@ -301,7 +301,7 @@ void test("the check names each field that can't work on this computer", async (
   const { data, services } = computer();
   const check = async (change: Parameters<typeof saveTool>[1]) => {
     await saveTool(services, change);
-    const { encrypts: _encrypts, ...faults } = checkTool(services, change.provider);
+    const { encrypts: _encrypts, ...faults } = await checkTool(services, change.provider);
     return faults;
   };
   const program = join(data, "tool");
@@ -327,7 +327,7 @@ void test("the check names each field that can't work on this computer", async (
 void test("the check names a saved value the system no longer opens", async () => {
   const { data, services } = computer();
   await saveTool(services, { provider: "claude", variables: [{ ...TOKEN, value: "kept" }] });
-  assert.deepEqual(checkTool(services, "claude").unreadable, []);
+  assert.deepEqual((await checkTool(services, "claude")).unreadable, []);
   writeFileSync(join(data, "no-encryption"), "");
-  assert.deepEqual(checkTool(services, "claude").unreadable, [TOKEN.name]);
+  assert.deepEqual((await checkTool(services, "claude")).unreadable, [TOKEN.name]);
 });

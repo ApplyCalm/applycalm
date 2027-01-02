@@ -1,7 +1,9 @@
 // The sensitive variables of the providers' tools, each encrypted by the system's own key store. The
 // settings name them, and the page never gets a value back. Nothing here runs until one is saved.
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { rename } from "node:fs/promises";
+import { promisify } from "node:util";
 import { isMissing, writePrivateFile } from "@applycalm/core/private-file";
 import { Option, Schema } from "effect";
 import type { SafeStorage } from "electron";
@@ -10,25 +12,72 @@ import { isFileError } from "./file-errors.ts";
 
 /** Electron's `safeStorage`, or a test's stand-in. Encrypted text is base64. */
 export interface Encryption {
+  /** Whether a value can be locked now. On Linux the system may ask the person to open their store. */
   readonly available: () => boolean;
+  /** Whether this computer has a key store at all, which opens none and asks nobody. */
+  readonly there: () => Promise<boolean>;
   readonly encrypt: (text: string) => string;
   readonly decrypt: (text: string) => string;
 }
 
-type SystemStore = Pick<
+const ANSWER_MS = 2000;
+
+export type SystemStore = Pick<
   SafeStorage,
   "isEncryptionAvailable" | "getSelectedStorageBackend" | "encryptString" | "decryptString"
 >;
+type Backend = ReturnType<SystemStore["getSelectedStorageBackend"]>;
+
+/** What each key store that Electron can use is called on the session bus. It knows no other. */
+const STORES: Readonly<Partial<Record<Backend, string>>> = {
+  gnome_libsecret: "org.freedesktop.secrets",
+  kwallet: "org.kde.kwalletd",
+  kwallet5: "org.kde.kwalletd5",
+  kwallet6: "org.kde.kwalletd6",
+};
+
+/** The names on the session bus, those of the programs that run and of those it can start. */
+async function namesOnBus(): Promise<string> {
+  const bus = "org.freedesktop.DBus";
+  const ask = ["call", "--session", "--dest", bus, "--object-path", "/org/freedesktop/DBus"];
+  const said = await Promise.all(
+    ["ListNames", "ListActivatableNames"].map((method) =>
+      promisify(execFile)("gdbus", [...ask, "--method", `${bus}.${method}`], {
+        timeout: ANSWER_MS,
+      }),
+    ),
+  );
+  return said.map(({ stdout }) => stdout).join("");
+}
+
+async function isOnBus(store: string, names: () => Promise<string>): Promise<boolean> {
+  try {
+    return (await names()).includes(`'${store}'`);
+  } catch {
+    // With no way to ask, locking a value says whether it worked.
+    return true;
+  }
+}
 
 /** The system's own key store. A Linux desktop with none makes Electron use a key anyone knows. */
-export const systemEncryption = (store: SystemStore, platform: NodeJS.Platform): Encryption => ({
-  // macOS and Windows always have one, and asking for the Mac's Keychain may show the person a box.
-  available: () =>
-    platform !== "linux" ||
-    (store.isEncryptionAvailable() && store.getSelectedStorageBackend() !== "basic_text"),
-  encrypt: (text) => store.encryptString(text).toString("base64"),
-  decrypt: (text) => store.decryptString(Buffer.from(text, "base64")),
-});
+export function systemEncryption(
+  store: SystemStore,
+  platform: NodeJS.Platform,
+  names = namesOnBus,
+): Encryption {
+  const linux = platform === "linux";
+  const used = () => STORES[store.getSelectedStorageBackend()];
+  return {
+    there: async () => {
+      const name = linux ? used() : undefined;
+      return !linux || (name !== undefined && (await isOnBus(name, names)));
+    },
+    // macOS and Windows always have one, and asking for the Mac's Keychain may show the person a box.
+    available: () => !linux || (used() !== undefined && store.isEncryptionAvailable()),
+    encrypt: (text) => store.encryptString(text).toString("base64"),
+    decrypt: (text) => store.decryptString(Buffer.from(text, "base64")),
+  };
+}
 
 export class SecretUnreadable extends Error {
   readonly variable: string;
@@ -133,6 +182,7 @@ export function toolSecrets(file: string, encryption: Encryption) {
   const { of, open } = valuesIn(readable, encryption);
   return {
     available: encryption.available,
+    there: encryption.there,
     encrypt: encryption.encrypt,
     of,
     open,

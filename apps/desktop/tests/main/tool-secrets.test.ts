@@ -3,11 +3,18 @@ import { mkdir, mkdtemp, readFile, rm, rmdir, stat, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { type Encryption, SecretUnreadable, toolSecrets } from "../../src/main/tool-secrets.ts";
+import {
+  type Encryption,
+  SecretUnreadable,
+  systemEncryption,
+  type SystemStore,
+  toolSecrets,
+} from "../../src/main/tool-secrets.ts";
 
 /** An encryption of the test's own, which only a value it made opens. */
 const mirrored: Encryption = {
   available: () => true,
+  there: async () => true,
   encrypt: (text) => Buffer.from(`key:${text}`).toString("base64"),
   decrypt: (text) => {
     const read = Buffer.from(text, "base64").toString();
@@ -99,4 +106,54 @@ void test("nothing is written while nothing changes", async (context) => {
   const file = await fileIn(context);
   await toolSecrets(file, mirrored).set("pi", {});
   await rejects(stat(file), { code: "ENOENT" });
+});
+
+const opened = () => {
+  throw new Error("The system asked the person for the key store's password");
+};
+const idle: SystemStore = {
+  isEncryptionAvailable: opened,
+  encryptString: opened,
+  decryptString: opened,
+  getSelectedStorageBackend: () => "gnome_libsecret",
+};
+const SECRETS = "org.freedesktop.secrets";
+const fails = () => Promise.reject(new Error("No gdbus"));
+type Backend = ReturnType<SystemStore["getSelectedStorageBackend"]>;
+
+/** A desktop whose bus has `name`. A key store that is opened or used fails the test. */
+const desktop = (backend: Backend, name: string) =>
+  systemEncryption(
+    { ...idle, getSelectedStorageBackend: () => backend },
+    "linux",
+    async () => `(['org.freedesktop.DBus', '${name}'],)\n`,
+  );
+
+void test("only the key store that Electron uses counts as there, and none is asked to open", async () => {
+  equal(await desktop("gnome_libsecret", SECRETS).there(), true);
+  equal(await desktop("gnome_libsecret", "org.kde.kwalletd6").there(), false);
+  equal(await desktop("gnome_libsecret", "org.freedesktop.Notifications").there(), false);
+  for (const [backend, name] of [
+    ["kwallet", "org.kde.kwalletd"],
+    ["kwallet5", "org.kde.kwalletd5"],
+    ["kwallet6", "org.kde.kwalletd6"],
+  ] as const) {
+    equal(await desktop(backend, name).there(), true, backend);
+    equal(await desktop(backend, SECRETS).there(), false, backend);
+    equal(await desktop(backend, "org.kde.kwalletd4").there(), false, backend);
+  }
+});
+
+void test("a desktop Electron knows no key store of has none, whatever is on its bus", async () => {
+  for (const backend of ["basic_text", "unknown"] as const) {
+    const here = desktop(backend, SECRETS);
+    equal(await here.there(), false, backend);
+    equal(here.available(), false, backend);
+  }
+});
+
+void test("where nobody can say, a store counts as there, and a Mac and Windows have one", async () => {
+  equal(await systemEncryption(idle, "linux", fails).there(), true);
+  equal(await systemEncryption(idle, "darwin", fails).there(), true);
+  equal(await systemEncryption(idle, "win32", fails).there(), true);
 });

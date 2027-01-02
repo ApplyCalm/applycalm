@@ -176,7 +176,7 @@ function homeFault({ tools, searchRoots }: Looking, provider: ProviderId) {
 }
 
 /** What of the fields saved for the setup of `key` can't work here. */
-export function checkTool(services: ToolSetupServices, key: ToolKey): ToolCheck {
+export async function checkTool(services: ToolSetupServices, key: ToolKey): Promise<ToolCheck> {
   const { settings, secrets, searchRoots } = services;
   const provider = providerOfKey(key);
   if (provider === undefined) throw new Error("No provider is behind this setup.");
@@ -196,6 +196,8 @@ export function checkTool(services: ToolSetupServices, key: ToolKey): ToolCheck 
     ...pathFault(looking, provider),
     ...homeFault(looking, provider),
     unreadable: unreadable.map(({ name }) => name),
-    encrypts: secrets.available(),
+    // Looking at this must not have the system ask for the key store's password. A locked value that
+    // is saved still does, as the page starts the tool with it to ask its version.
+    encrypts: await secrets.there(),
   };
 }
