@@ -3,14 +3,17 @@ import type { TFunction } from "i18next";
 import Download from "lucide-react-native/icons/download";
 import Unplug from "lucide-react-native/icons/unplug";
 import { useTranslation } from "react-i18next";
-import { Linking } from "react-native";
+import { Linking, View } from "react-native";
 import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
+import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { link, SERVER_KNOWN } from "../phone.ts";
+import { SPACE } from "../theme/tokens.ts";
 import { useLink } from "../use.ts";
 import { awayWords } from "./away-words.ts";
+import { TailscaleSteps } from "./TailscaleSteps.tsx";
 
 export function useAwayWords() {
   const { t } = useTranslation();
@@ -60,10 +63,19 @@ export function AwayButtons({ off = false, onAgain }: AwayButtonsProps) {
 
 export function Away() {
   const { t } = useTranslation();
-  const { help } = useAwayWords();
+  const { help, steps } = useAwayWords();
   return (
     <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help}>
       <AwayButtons />
+      {steps.includes("help") ? (
+        <View style={{ paddingTop: SPACE.m }}>
+          <Card title={t("help.tailscale.title")}>
+            <View style={{ padding: SPACE.l }}>
+              <TailscaleSteps />
+            </View>
+          </Card>
+        </View>
+      ) : null}
     </Notice>
   );
 }

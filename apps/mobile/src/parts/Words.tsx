@@ -34,6 +34,8 @@ export interface WordsProps extends Pick<
   readonly struck?: boolean;
   /** Takes the room beside other parts of its row, and no more. */
   readonly fills?: boolean;
+  /** A number in front of a line: every digit is as wide, so the lines after them start level. */
+  readonly level?: boolean;
 }
 
 /** How far the two largest sizes grow. The others grow as far as the phone's own text does. */
@@ -55,6 +57,7 @@ export function Words(props: WordsProps) {
     centred,
     heading,
     fills,
+    level,
     struck,
     address,
     ...text
@@ -72,6 +75,7 @@ export function Words(props: WordsProps) {
         flexShrink: 1,
         ...(fills === true ? { flexGrow: 1 } : {}),
         fontSize: SIZE[size],
+        ...(level === true ? { fontVariant: ["tabular-nums" as const] } : {}),
         fontWeight: WEIGHT[weight],
         lineHeight: Math.round(
           SIZE[size] * LINE_HEIGHT[language] * lineShare(limits.maxFontSizeMultiplier),
