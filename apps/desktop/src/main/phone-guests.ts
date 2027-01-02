@@ -28,9 +28,8 @@ export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   readonly meeting: Pick<PhoneMeeting, "keyFor" | "kept"> | undefined;
   readonly live: PhoneLive;
   readonly changed: () => void;
-  /** Hears where `phone` came to this computer, or of its port alone where a phone that came
-   * through the server was told it. */
-  readonly cameTo: (phone: number, at: Partial<CameTo> & Pick<CameTo, "port">) => Promise<void>;
+  /** Hears where `phone` came to this computer itself, and not through the server. */
+  readonly cameTo: (phone: number, at: CameTo) => Promise<void>;
   /** Takes back what a phone the person removed still waits for. */
   readonly removed: (phone: number) => Promise<void>;
   readonly failed: (error: unknown) => void;
@@ -360,7 +359,7 @@ export class PhoneGuests {
     await guest.end.allow(welcome);
     guest.welcome = welcome;
     this.#sits(guest);
-    const at = guest.at ?? (here.hosts.length > 0 ? { port: here.port } : undefined);
+    const { at } = guest;
     // Only Settings shows it, so the phone does not wait for it and goes on without it.
     if (at !== undefined) void this.#options.cameTo(guest.phone, at).catch(this.#options.failed);
   }

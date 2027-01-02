@@ -132,9 +132,12 @@ export class PhoneAccess {
 
   /** Listens again as the app starts, when the person had Phone access on. */
   async start(): Promise<void> {
-    if (this.#saved()?.on === true) await this.#turns.inTurn(() => this.#begin());
+    const on = this.#saved()?.on === true;
+    if (on) await this.#turns.inTurn(() => this.#begin());
     // A workspace restored from a copy knows none of the phones from before.
     await this.#tailscale.sweep();
+    // With Phone access off nothing else reads which phones the server knows, as Settings says it.
+    if (!on && this.#atServer) await this.#meeting?.sweep();
   }
 
   turn(on: boolean): Promise<void> {
@@ -231,7 +234,6 @@ export class PhoneAccess {
       const listening = this.#listening;
       if (listening.state !== "portTaken" && !("taken" in listening)) return;
       const before = this.#saved()?.port;
-      if (before !== undefined) await this.#tailscale.leaves(before);
       const next = this.#newListener();
       try {
         const opened = await this.#firstPort(next, this.#options.addresses());
@@ -244,6 +246,9 @@ export class PhoneAccess {
       }
       this.#listener.close();
       this.#listener = next;
+      // That cut off a phone that was being let in, which takes it off the list again. So none that
+      // knows the old port comes after this note. Without it the new port is as good.
+      if (before !== undefined) await this.#tailscale.left(before).catch(this.#options.failed);
       this.#options.changed();
       // One that is here through the server hears the new port, and need not be added again.
       await this.#guests.moved();
@@ -332,17 +337,21 @@ export class PhoneAccess {
     notices: ReadonlyMap<number, PhoneNoticesGo>,
     hosts: readonly string[],
   ): Promise<Phone | undefined> {
-    const tailscale = await this.#tailscale.of(phone.id, { hosts, port: this.#saved()?.port });
-    if (tailscale === undefined) return undefined;
-    const away = (await this.#meeting?.knows(phone.id)) ?? null;
-    // It hears this computer's new port through the server, and needs no new code.
-    const served = away === true && this.#saved()?.throughServer === true;
+    const here = { hosts, port: this.#saved()?.port };
+    const [tailscale, known] = await Promise.all([
+      this.#tailscale.of(phone.id, here),
+      this.#meeting === undefined ? false : this.#meeting.knows(phone.id),
+    ]);
+    if (tailscale === undefined || known === undefined) return undefined;
+    // It hears this computer's new port through the server once Phone access is on, and needs no
+    // new code.
+    const served = known && this.#atServer;
     return {
       ...phone,
       id: String(phone.id),
       here: this.#guests.isHere(phone.id),
       notices: notices.get(phone.id) ?? null,
-      away,
+      away: this.#meeting?.waits === true ? known : null,
       tailscale: tailscale === "addAgain" && served ? "notYet" : tailscale,
     };
   }

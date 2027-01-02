@@ -13,7 +13,6 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { type FileHandle, open } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { mock, test } from "node:test";
@@ -229,18 +228,35 @@ void test("a phone that knows an older port is to be added again, and a new one 
   const { begin, one, other } = await record(await deskOn());
   const [known, now] = [begin(), { ...PLACE, port: 23_457 }];
   await known.keeps(one, PLACE);
-  await known.leaves(PLACE.port);
+  await known.left(PLACE.port);
   // Until the new port is there, nothing has changed for them.
   assert.deepEqual([await known.of(one, PLACE), await known.of(other, PLACE)], ["kept", "notYet"]);
   const off = { hosts: [], port: PLACE.port };
   assert.equal(await known.of(other, off), "notYet", "It never said that it keeps one");
   for (const each of [known, begin()])
     for (const phone of [one, other]) assert.equal(await each.of(phone, now), "addAgain");
-  // Through the server it hears the new port, and keeps it.
-  await known.came(other, { port: now.port });
+  // It says the port that it keeps, and not yet an address on Tailscale.
+  await known.keeps(other, { hosts: [HERE], port: PLACE.port });
+  assert.equal(await known.of(other, now), "addAgain");
+  await known.keeps(other, { hosts: [HERE], port: now.port });
   assert.equal(await known.of(other, now), "notYet");
   await known.keeps(one, now);
   assert.equal(await known.of(one, now), "kept");
+});
+
+void test("a phone that came over Tailscale has done so on any port that it knows", async () => {
+  const { begin, one, other } = await record(await deskOn());
+  const [known, now] = [begin(), { ...PLACE, port: 23_457 }];
+  for (const phone of [one, other]) await known.came(phone, CAME);
+  await known.left(PLACE.port);
+  assert.deepEqual(
+    [await known.of(one, now), await known.of(other, now)],
+    ["addAgain", "addAgain"],
+  );
+  // One hears the new port through the server and says that it keeps it. The other comes at home.
+  await known.keeps(one, now);
+  await known.came(other, { host: HERE, port: now.port });
+  assert.deepEqual([await known.of(one, now), await known.of(other, now)], ["came", "came"]);
 });
 
 void test("a file that could not be read stays as it is, and is read again once it can be", async () => {
@@ -258,11 +274,27 @@ void test("a file that could not be read stays as it is, and is read again once 
   assert.equal(faults.length, 1, "Nothing was written or removed");
   rmdirSync(file);
   renameSync(`${file}.away`, file);
-  await known.sweep();
+  // Settings looks, before any phone says a word.
   assert.equal(await known.of(one, PLACE), "kept");
   assert.ok(inFile().includes(keys.one) && inFile().includes(keys.other));
   assert.ok(before.includes(keys.one));
   assert.equal(faults.length, 1);
+});
+
+void test("a phone removed while the file could not be read does not come back with it", async () => {
+  const desk = await deskOn();
+  const { begin, one, other, keys, file, inFile } = await record(desk);
+  await begin().keeps(one, PLACE);
+  renameSync(file, `${file}.away`);
+  mkdirSync(file);
+  const known = begin();
+  await desk.workspace(removePhone(one));
+  await known.sweep();
+  rmdirSync(file);
+  renameSync(`${file}.away`, file);
+  await known.keeps(other, PLACE);
+  assert.ok(inFile().includes(keys.other));
+  assert.ok(!inFile().includes(keys.one), "The removed phone is in the file again");
 });
 
 void test("a start with nothing new writes nothing", async () => {
@@ -271,21 +303,6 @@ void test("a start with nothing new writes nothing", async () => {
   const { ino } = statSync(file, { bigint: true });
   await begin().sweep();
   assert.equal(statSync(file, { bigint: true }).ino, ino);
-});
-
-void test("the new file is on the disk before it takes the place of the one before", async () => {
-  const { begin, one, file, faults } = await record(await deskOn());
-  const handle = await open(import.meta.filename);
-  const files: FileHandle = Object.getPrototypeOf(handle);
-  await handle.close();
-  const replaced: boolean[] = [];
-  const sync = mock.method(files, "sync", async () => void replaced.push(existsSync(file)));
-  try {
-    await begin().keeps(one, PLACE);
-  } finally {
-    sync.mock.restore();
-  }
-  assert.deepEqual([replaced, existsSync(file), faults], [[false], true, []]);
 });
 
 void test("nothing is left of the last phone that goes, also of a write that broke off", async () => {

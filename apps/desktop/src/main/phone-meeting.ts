@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
 import { type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
-import { Redacted } from "effect";
+import { Effect, Redacted } from "effect";
 import { type AtServer, MeetingLine } from "./meeting-line.ts";
 import type { AwayTrouble } from "../shared/phones.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -96,10 +96,19 @@ export class PhoneMeeting {
     return TROUBLES.find(([state]) => states.has(state))?.[1];
   }
 
-  /** Whether `phone` keeps a key and can come this way. Nothing while this does not wait at all. */
+  /** Whether this waits at the server now, for the phones that keep a key. */
+  get waits(): boolean {
+    return this.#on;
+  }
+
+  /** Whether `phone` keeps a key and can come this way while this waits. Nothing once the person
+   * removed it. */
   async knows(phone: number): Promise<boolean | undefined> {
-    const publicKey = await this.#publicKey(phone);
-    return this.#on ? this.#keys?.get(publicKey)?.kept !== undefined : undefined;
+    const key = await this.#options.workspace(
+      keyOfPhone(phone).pipe(Effect.catchTag("PhoneNotFound", () => Effect.succeed(undefined))),
+    );
+    if (key === undefined) return undefined;
+    return this.#keys?.get(Buffer.from(key).toString("base64url"))?.kept !== undefined;
   }
 
   /** Leaves the server. The keys stay for the next start. */
