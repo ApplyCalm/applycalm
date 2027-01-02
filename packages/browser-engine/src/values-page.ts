@@ -18,6 +18,7 @@ import {
   mark,
   markCaption,
   overTheirs,
+  wasOpen,
 } from "./marks.ts";
 import { asName } from "./opens-list.ts";
 import { lookOn, mayBeBox, textsInBox } from "./text-box.ts";
@@ -158,7 +159,9 @@ async function withNames(
         if (field.ref === undefined) return true;
         const kept = found.theirs.get(field.ref) === keyOf(field.seen);
         const isNamed = await namesValue(tab, { field, inside: names }, kept);
-        return isNamed === false && mayBeBox(field.seen.role) ? holdsText(tab, field) : isNamed;
+        return isNamed === false && mayBeBox(field.seen.role)
+          ? holdsText(tab, field, found)
+          : isNamed;
       }),
     );
     if (answers.includes(undefined)) return undefined;
@@ -179,10 +182,11 @@ async function withNames(
 async function holdsText(
   tab: Page,
   { ref = "", seen }: Field,
+  found: Found,
 ): Promise<"text" | false | undefined> {
   const lookup = await withElement(tab, ref, lookOn);
   if (lookup.gone) return undefined;
-  return textsInBox(lookup.value, [seen.role]).length > 0 ? "text" : false;
+  return textsInBox(lookup.value, [seen.role], wasOpen(found, ref)).length > 0 ? "text" : false;
 }
 
 /** Whether the element `ref` names still has the role and the name the read shows. */
@@ -195,11 +199,13 @@ async function isNamedSo(tab: Page, ref: string, { role, name }: Seen): Promise<
 
 /**
  * `theirs`, each box the page builds itself with the texts in it, by which the read hides its name,
- * or nothing when one went. `boxes` holds the refs of those found theirs before, in any role by now.
+ * or nothing when one went. `boxes` holds the refs of those `found` theirs before, in any role by now,
+ * and `found` gains those a person can write in.
  */
 async function withTexts(
   tab: Page,
   theirs: readonly Field[],
+  found: Found,
   boxes: ReadonlySet<string>,
 ): Promise<Field[] | undefined> {
   const all: (Field | undefined)[] = [];
@@ -213,7 +219,8 @@ async function withTexts(
           const roles = boxes.has(ref) ? [seen.role, "textbox"] : [seen.role];
           const lookup = await withElement(tab, ref, lookOn);
           if (lookup.gone) return undefined;
-          const texts = textsInBox(lookup.value, roles);
+          if (lookup.value.canWrite) found.marked.open.add(ref);
+          const texts = textsInBox(lookup.value, roles, wasOpen(found, ref));
           if (texts.length === 0) return field;
           // Its name may hold what stood in it at the read, which the page does not tell any more.
           const isSame = await isNamedSo(tab, ref, seen);
@@ -444,7 +451,7 @@ export async function hideValues(
   if (captions === undefined) return undefined;
   if (!(await keepCaptions(tab, captions, found))) return undefined;
   guarded.push(...captions);
-  const withText = await withTexts(tab, withHolders(fields, marked), boxes);
+  const withText = await withTexts(tab, withHolders(fields, marked), found, boxes);
   if (withText === undefined) return undefined;
   const theirs = [...withText, ...captions];
   const unchosen = await unchosenOf(tab, theirs);

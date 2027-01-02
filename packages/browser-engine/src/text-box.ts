@@ -5,7 +5,7 @@
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
 import { asName } from "./opens-list.ts";
-import { isPrompt } from "./unpicked.ts";
+import { DIGIT, isPrompt } from "./unpicked.ts";
 
 /** What a frame shows of a node in such a box. */
 export interface BoxNode {
@@ -14,8 +14,10 @@ export interface BoxNode {
   readonly data?: unknown;
   readonly childNodes?: Iterable<BoxNode>;
   readonly shadowRoot?: { readonly childNodes: Iterable<BoxNode> } | null;
-  /** What a page puts in a slot. */
-  readonly assignedNodes?: () => Iterable<BoxNode>;
+  /** What a page puts in a slot. In a form it may be a field of that name. */
+  readonly assignedNodes?: unknown;
+  /** The slot it shows in. */
+  readonly assignedSlot?: unknown;
   readonly isContentEditable?: unknown;
   /** The control a label names. */
   readonly control?: unknown;
@@ -34,7 +36,10 @@ const readLook = Schema.decodeUnknownSync(
     isNative: Schema.Boolean,
     isEditable: Schema.Boolean,
     isTicked: Schema.Boolean,
-    texts: Schema.Array(Schema.Struct({ text: Schema.String, isOpen: Schema.Boolean })),
+    canWrite: Schema.Boolean,
+    texts: Schema.Array(
+      Schema.Struct({ text: Schema.String, isOpen: Schema.Boolean, isCaption: Schema.Boolean }),
+    ),
   }),
 );
 type Look = ReturnType<typeof readLook>;
@@ -42,14 +47,13 @@ type Look = ReturnType<typeof readLook>;
 /**
  * Whether `node` is an input, a text area or a list of the browser's own, whether its page lets a
  * person write in it, or did before it locked it, and each text on show in it that stands in no
- * control of its own, open where a person can write. The caption of a tick box is the page's but for
- * what is open in it, so `isTicked` says that one of them is chosen. It runs in the page, so it
- * calls nothing outside.
+ * control of its own, open where a person can write. `canWrite` says that they can in a part of it,
+ * and `isTicked` that a tick box in it is chosen. It runs in the page, so it calls nothing outside.
  */
 export function lookIn(node: BoxNode): Look {
   const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
   if (["INPUT", "TEXTAREA", "SELECT"].includes(tag))
-    return { isNative: true, isEditable: false, isTicked: false, texts: [] };
+    return { isNative: true, isEditable: false, isTicked: false, canWrite: false, texts: [] };
   const apart =
     'button, input, textarea, select, option, script, style, [role~="button" i], [role~="option" i]';
   const said = node.getAttribute?.("contenteditable") ?? null;
@@ -58,9 +62,13 @@ export function lookIn(node: BoxNode): Look {
     one.isContentEditable === true ||
     one.matches?.("[contenteditable], [contenteditable] *") === true;
   const partsIn = (one: BoxNode): Iterable<BoxNode> => {
-    if (one.shadowRoot) return one.shadowRoot.childNodes;
-    const given = [...(one.assignedNodes?.() ?? [])];
-    return given.length > 0 ? given : (one.childNodes ?? []);
+    const own = [...(one.childNodes ?? [])];
+    // The box's own text counts in whatever part of its shadow root it shows, also in a button.
+    const slotted = one === node ? own.filter(({ assignedSlot }) => Boolean(assignedSlot)) : [];
+    if (one.shadowRoot) return [...one.shadowRoot.childNodes, ...slotted];
+    const given: Iterable<BoxNode> =
+      typeof one.assignedNodes === "function" ? one.assignedNodes() : [];
+    return [...given].length > 0 ? given : own;
   };
   // Whether the text right in `one` shows, or nothing where no part of it can. A part with no box of
   // its own, as a slot, shows what it holds, and a part of a hidden one may show again.
@@ -78,20 +86,21 @@ export function lookIn(node: BoxNode): Look {
     (control.type === "checkbox" || control.type === "radio")
       ? { isChosen: "checked" in control && control.checked === true }
       : undefined;
-  const texts: { text: string; isOpen: boolean }[] = [];
+  const texts: { text: string; isOpen: boolean; isCaption: boolean }[] = [];
   let isTicked = false;
-  const left = [{ at: node, isOpen: isEditable || writes(node), isCaption: false, isSeen: true }];
+  let canWrite = isEditable || writes(node);
+  const left = [{ at: node, isOpen: canWrite, isCaption: false, isSeen: true }];
   for (let part = left.pop(); part !== undefined; part = left.pop())
     for (const child of partsIn(part.at)) {
       const { isOpen, isCaption } = part;
-      const counts = part.isSeen && (isOpen || !isCaption);
-      if (child.nodeType === 3 && typeof child.data === "string" && counts)
-        texts.push({ text: child.data, isOpen });
+      if (child.nodeType === 3 && typeof child.data === "string" && part.isSeen)
+        texts.push({ text: child.data, isOpen, isCaption });
       if (child.nodeType !== 1 || child.matches?.(apart) === true) continue;
       const isSeen = showsIn(child);
       if (isSeen === undefined) continue;
       const tick = tickOf(child);
       isTicked ||= tick?.isChosen === true;
+      canWrite ||= writes(child);
       left.push({
         at: child,
         isOpen: isOpen || writes(child),
@@ -99,7 +108,7 @@ export function lookIn(node: BoxNode): Look {
         isSeen,
       });
     }
-  return { isNative: false, isEditable, isTicked, texts };
+  return { isNative: false, isEditable, isTicked, canWrite, texts };
 }
 
 /** `lookIn` of `element`. */
@@ -110,26 +119,40 @@ const TEXT_ROLES = new Set(["searchbox", "spinbutton", "textbox"]);
 /** Whether an element in `role` may be such a box. */
 export const mayBeBox = (role: string): boolean => TEXT_ROLES.has(role) || role === "combobox";
 
+/** Whether its page locked the whole box, in which a person could write before (`wasOpen`). */
+const isLocked = ({ canWrite }: Look, wasOpen: boolean): boolean => wasOpen && !canWrite;
+
 // Whether what was looked at is such a box: one in a role that takes text, or a list a person may
-// write in. `roles` are those it has and had, as its page may change them.
-const isBox = ({ isNative, isEditable }: Look, roles: readonly string[]): boolean =>
-  !isNative && roles.some((role) => TEXT_ROLES.has(role) || (role === "combobox" && isEditable));
+// write in, or could. `roles` are those it has and had, as its page may change them.
+const isBox = (look: Look, roles: readonly string[], wasOpen: boolean): boolean =>
+  !look.isNative &&
+  roles.some(
+    (role) =>
+      TEXT_ROLES.has(role) || (role === "combobox" && (look.isEditable || isLocked(look, wasOpen))),
+  );
 
 /**
  * The texts in such a box, as Playwright writes a name, or none where it holds none or is no such
- * box. Words that only say to choose are the page's, but where a person can write.
+ * box. Words that only say to choose and the caption of a tick box are the page's, but where a
+ * person can write, or could (`wasOpen`) before the page locked the whole box.
  */
-export const textsInBox = (look: Look, roles: readonly string[]): readonly string[] =>
-  isBox(look, roles)
-    ? look.texts.flatMap(({ text, isOpen }) => {
-        const name = asName(text);
-        return name === "" || (!isOpen && isPrompt(name)) ? [] : [name];
-      })
-    : [];
+export function textsInBox(
+  look: Look,
+  roles: readonly string[],
+  wasOpen = false,
+): readonly string[] {
+  if (!isBox(look, roles, wasOpen)) return [];
+  const isTheirs = isLocked(look, wasOpen);
+  return look.texts.flatMap(({ text, isOpen, isCaption }) => {
+    const name = asName(text);
+    const isPages = isCaption || (isPrompt(name) && !DIGIT.test(name));
+    return name === "" || (isPages && !isOpen && !isTheirs) ? [] : [name];
+  });
+}
 
 /** Whether such a box holds text, or a tick box that is chosen. */
-export const holdsIn = (look: Look, roles: readonly string[]): boolean =>
-  textsInBox(look, roles).length > 0 || (look.isTicked && isBox(look, roles));
+export const holdsIn = (look: Look, roles: readonly string[], wasOpen = false): boolean =>
+  textsInBox(look, roles, wasOpen).length > 0 || (look.isTicked && isBox(look, roles, wasOpen));
 
 const wordsOf = (text: string): readonly string[] =>
   text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
