@@ -46,6 +46,9 @@ void test(
       await assert.rejects(on.phones.save(other, on.rana), Refused);
       assert.deepEqual(await on.saved(), { cvs: [], entries: [] });
     }
+    // A Save that names what the review did not offer is no failure of the computer's own.
+    const { phase } = await on.kept.look();
+    assert.ok(phase.kind === "review" && !phase.saveFailed);
     assert.ok(typeof (await on.phones.save(save, on.rana)) === "object");
   },
 );
@@ -98,6 +101,36 @@ void test(
       ["Help desk"],
     );
     assert.equal((await on.now()).saved?.here, false);
+  },
+);
+
+void test(
+  "the computer's Save beside one of a phone that is removed meanwhile keeps its own",
+  LIMIT,
+  async () => {
+    const on = phoneOn();
+    let allowed = true;
+    const lost = { ...on.rana, still: () => allowed };
+    await on.sends(BYTES, FILE, lost);
+    await on.reads(lost);
+    const shown = await on.reviewed();
+    const fails = async () => {
+      allowed = true;
+      const phones = on.phones.save(on.saveOf(shown), lost);
+      allowed = false;
+      await assert.rejects(phones, Refused);
+    };
+    await fails();
+    const { phase } = await on.kept.look();
+    assert.ok(phase.kind === "review" && !phase.saveFailed && !phase.saving);
+    const atComputer = on.saveOf(shown, { "cv-0-name": "Help desk" }).kept;
+    const [, came] = await Promise.all([fails(), on.kept.save(atComputer)]);
+    assert.equal(came.kind, "saved");
+    const { cvs } = await on.saved();
+    assert.deepEqual(
+      cvs.map(({ name }) => name),
+      ["Help desk"],
+    );
   },
 );
 

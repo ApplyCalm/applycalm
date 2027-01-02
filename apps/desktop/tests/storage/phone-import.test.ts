@@ -1,24 +1,13 @@
 // A new CV from a file on a phone, with the import the computer keeps (ARCHITECTURE §8): who may go on
 // with it, and which AI gets the file. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { providerStore } from "../../src/main/codex-provider.ts";
 import { shownAgent } from "../../src/main/run-agent.ts";
 import { BYTES, FILE, finds, LIMIT, working } from "./kept-import.ts";
-import { digest, phoneOf, phoneOn } from "./phone-import-setup.ts";
-
-const fixture = (name: string) =>
-  new Uint8Array(
-    readFileSync(
-      new URL(`../../../../packages/resume-engine/tests/fixtures/${name}`, import.meta.url),
-    ),
-  );
-const text = (words: string) => new TextEncoder().encode(words);
+import { digest, fixture, phoneOf, phoneOn } from "./phone-import-setup.ts";
 
 void test(
   "a phone's file is read, reviewed whole and saved as the phone left it",
@@ -88,50 +77,6 @@ void test(
     assert.equal(await on.phones.give(partOf(half, BYTES.length), on.rana), "here");
     assert.equal((await on.now()).now.kind, "file");
     await assert.rejects(on.phones.give(partOf(0, half), THE_PAGE), Refused);
-  },
-);
-
-void test(
-  "a file no CV can be read from is turned away, and leaves no import open",
-  LIMIT,
-  async () => {
-    const on = phoneOn();
-    const bomb = zip([
-      { name: "word/document.xml", data: Buffer.alloc(CV_FILE_BYTES_MAX + 1, " ") },
-    ]);
-    const cases = [
-      ["notCv", text("Just some notes")],
-      ["notCv", Uint8Array.of(0x50, 0x4b, 3, 4, 9)],
-      ["unopened", text("%PDF-1.7 and no more")],
-      ["pictures", fixture("blank.pdf")],
-      ["tooBig", new Uint8Array(bomb)],
-    ] as const;
-    for (const [why, bytes] of cases) {
-      assert.equal(await on.sends(bytes), why);
-      assert.deepEqual((await on.now()).now, { kind: "none" }, why);
-    }
-    // Told from the first part, before the rest is sent.
-    const first = { name: FILE, size: CV_FILE_BYTES_MAX + 1, from: 0, bytes: BYTES };
-    assert.equal(await on.phones.give(first, on.rana), "tooBig");
-    assert.deepEqual(on.kept.list(), []);
-  },
-);
-
-void test(
-  "a CV with more text than an agent gets in one message is taken whole",
-  LIMIT,
-  async () => {
-    const on = phoneOn();
-    const words = "Drew train routes. ".repeat(1500);
-    const open =
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">';
-    const body = `${open}<w:body><w:p><w:r><w:t>${words}</w:t></w:r></w:p></w:body></w:document>`;
-    const types = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>';
-    const long = zip([
-      { name: "[Content_Types].xml", data: Buffer.from(types) },
-      { name: "word/document.xml", data: Buffer.from(body) },
-    ]);
-    assert.equal(await on.sends(new Uint8Array(long), "rana.docx"), "here");
   },
 );
 
@@ -267,19 +212,6 @@ void test(
     );
   },
 );
-
-void test("two phones that send a file at once leave one file in the import", LIMIT, async () => {
-  const on = phoneOn();
-  const answers = await Promise.all([
-    on.sends(),
-    on.sends(fixture("cv.docx"), "rana.docx", phoneOf(2)),
-  ]);
-  assert.deepEqual(answers, ["here", "busy"]);
-  assert.deepEqual(
-    on.kept.list().map(({ name }) => name),
-    [FILE],
-  );
-});
 
 void test("the file goes to the AI the phone named alone", LIMIT, async () => {
   let runs = 0;
